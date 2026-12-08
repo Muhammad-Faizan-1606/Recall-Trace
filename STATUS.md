@@ -1,5 +1,18 @@
 # RecallTrace implementation status
 
+## Empty states and loading in the same language — 8 December 2026
+
+- **Empty lists, tables and lanes** open with one small drawing: a dotted trail ending in a hollow coral pin, meaning nothing has been traced here yet. It is a file served from 'self' (`brand/empty-trail.svg`), and its grey and coral read on both themes. In tables it sits centred above the message; in lists it sits beside the message. The mascot empty state now sits in a stitched pocket.
+- **Page loading:** if the next page takes longer than 180 ms, a trail runs along the top of the window with the coral pin leading. Fast pages never flash it. Downloads and exports are skipped, and the trail clears itself after 10 s and when the browser restores a page from its back/forward cache.
+- **Submitted forms:** the pressed button gets a running dotted underline, its arrow chip leans forward, and it is marked `aria-busy="true"`. A second submit of the same form is ignored while the first is in flight. The confirmation dialog runs first, so a cancelled delete never shows as busy.
+- **Reduced motion:** the trail and the button stay still but remain visible.
+- **Fix found while checking:** the table row-stripe rule had higher specificity and hid the table drawing. The empty-cell rule now names the row too.
+- **Checks:**
+  - `pytest tests/test_presentation.py tests/test_brand_icons.py tests/test_planner.py tests/test_factory.py tests/test_trend_charts.py`: 44 passed.
+  - A syntax check of `app.js` with `node` passed.
+  - Playwright at 1440 px in light and dark and at 390 px in light covered the empty states on Overview and Quality. A link click showed the loading class, which cleared after 10 s while the page stayed. The import button showed `is-busy`, `aria-busy="true"`, and its form blocked a second submit. No page errors.
+  - Real navigation was cancelled in this test by a window listener, because Playwright drops the page while a request is held. The code path tested is the same one that runs before a real navigation.
+
 ## Top bar and search in the same language — 8 December 2026
 
 - **Top bar:** a ticket with one sharp corner and a stitched inner seam.

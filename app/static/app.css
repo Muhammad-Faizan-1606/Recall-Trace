@@ -2044,3 +2044,68 @@ fieldset > legend.h6, fieldset > legend:not(.form-label):not(.visually-hidden) {
   .topbar-search input, .topbar-search::after, .topbar-search::before, .has-sidebar .topbar::after { transition: none; }
   .topbar-search:focus-within::after { transform: none; }
 }
+
+/* ---------- Empty states and loading in RecallTrace's own language (8 December 2026) ----------
+   Every empty list, table and panel opens with the same small drawing: a dotted trail that
+   ends in a hollow pin, meaning nothing has been traced here yet. The drawing is a file
+   served from 'self' (brand/empty-trail.svg); its grey and coral read on both themes. */
+.empty { --empty-art: url("brand/empty-trail.svg"); }
+p.empty, li.empty, .plain-list > li.empty, .stack-list > li.empty {
+  position: relative; min-height: 28px; padding-left: 4.5rem; color: var(--muted);
+}
+p.empty::before, li.empty::before {
+  content: ""; position: absolute; left: 0; top: 50%; width: 56px; height: 22px; margin-top: -11px;
+  background: var(--empty-art) center / contain no-repeat;
+}
+.stack-list > li.empty { padding-left: 5.25rem; }
+.stack-list > li.empty::before { left: 1rem; }
+.empty.p-3 { padding-left: 5.5rem !important; }
+.empty.p-3::before { left: 1rem; }
+/* Tables centre the drawing above the message. */
+.table td.empty, .table .empty { padding: 1.5rem 1rem 1.625rem; text-align: center; }
+.table td.empty::after { content: none; }
+.table td.empty::before, .table tbody tr > td.empty::before, .table tbody tr:hover > td.empty::before {
+  content: ""; display: block; width: 72px; height: 28px; margin: 0 auto .5rem; background: var(--empty-art) center / contain no-repeat;
+  position: static; transform: none; border-radius: 0; transition: none;
+}
+.lane-empty { padding: .75rem 0 0; }
+.lane-empty::before { content: ""; display: block; width: 48px; height: 19px; margin: 0 auto .25rem; background: url("brand/empty-trail.svg") center / contain no-repeat; opacity: .85; }
+/* The mascot empty state sits in a stitched pocket. */
+.empty-state { margin: .5rem; border: 1px dashed var(--line-strong); border-radius: 14px 14px 14px 4px; background: var(--sunken); }
+
+/* Page loading: while the next page is on its way, a trail runs along the top of the
+   window with the coral pin leading. app.js adds .is-navigating after a short delay so
+   fast pages never flash it, and clears it if the page stays (downloads, back/forward). */
+html.is-navigating::before {
+  content: ""; position: fixed; z-index: 2000; left: 0; right: 0; top: 0; height: 6px; pointer-events: none;
+  background:
+    radial-gradient(circle, var(--coral) 0 2.8px, transparent 3.2px) 0 center / 7px 6px no-repeat,
+    repeating-linear-gradient(90deg, var(--trail) 0 4px, transparent 4px 9px) 0 center / 0 2px no-repeat;
+  animation: nav-trail 1.6s cubic-bezier(.45, .05, .25, 1) infinite;
+}
+@keyframes nav-trail {
+  0% { background-position: 0 center, 0 center; background-size: 7px 6px, 0 2px; }
+  85% { background-position: 100% center, 0 center; background-size: 7px 6px, 100% 2px; opacity: 1; }
+  100% { background-position: 100% center, 0 center; background-size: 7px 6px, 100% 2px; opacity: 0; }
+}
+html.is-navigating, html.is-navigating * { cursor: progress; }
+
+/* A submitted button: its own trail runs under the label and the arrow chip leans on. */
+.btn.is-busy {
+  pointer-events: none;
+  background-image: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 7px);
+  background-repeat: repeat-x; background-size: 14px 2px; background-position: 0 calc(100% - 5px);
+  animation: btn-trail .55s linear infinite;
+}
+@keyframes btn-trail { to { background-position: 14px calc(100% - 5px); } }
+.btn-primary.is-busy::after { animation: chip-lean .8s var(--out) infinite; }
+@keyframes chip-lean { 0%, 100% { transform: none; } 50% { transform: translateX(4px); } }
+
+/* Cards saving in place (planning board, shop floor): a stitched rim that breathes. */
+.plan-card.is-busy, .bundle-box.is-busy { opacity: 1; outline: 2px dashed var(--trail); outline-offset: 2px; animation: busy-breathe 1.1s ease-in-out infinite; }
+@keyframes busy-breathe { 50% { outline-color: transparent; opacity: .7; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html.is-navigating::before { animation: none; background-size: 7px 6px, 100% 2px; background-position: 100% center, 0 center; }
+  .btn.is-busy, .btn-primary.is-busy::after, .plan-card.is-busy, .bundle-box.is-busy { animation: none; }
+}

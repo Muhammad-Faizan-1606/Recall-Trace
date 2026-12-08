@@ -240,6 +240,47 @@
     if (alert.classList.contains("alert-success")) window.setTimeout(dismiss, 6000);
   });
 
+  // Loading feedback. After 180 ms without a new page, a trail runs along the top of the
+  // window; a submitted form marks its button busy and ignores a second submit. Both clear
+  // themselves after 10 s (a CSV download never leaves the page) and when the browser
+  // restores this page from its back/forward cache.
+  var navTimer = null, resetTimer = null;
+  function clearLoading() {
+    window.clearTimeout(navTimer); window.clearTimeout(resetTimer);
+    root.classList.remove("is-navigating");
+    document.querySelectorAll(".is-busy[data-busy-by-submit]").forEach(function (el) {
+      el.classList.remove("is-busy"); el.removeAttribute("data-busy-by-submit"); el.removeAttribute("aria-busy");
+    });
+    document.querySelectorAll("form[data-submitting]").forEach(function (form) { form.removeAttribute("data-submitting"); });
+  }
+  function startLoading() {
+    window.clearTimeout(navTimer); window.clearTimeout(resetTimer);
+    navTimer = window.setTimeout(function () { root.classList.add("is-navigating"); }, 180);
+    resetTimer = window.setTimeout(clearLoading, 10000);
+  }
+  window.addEventListener("pageshow", clearLoading);
+  document.addEventListener("click", function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target.closest("a[href]");
+    if (!link || link.target || link.hasAttribute("download")) return;
+    var url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin) return;
+    if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+    if (/\.(csv|pdf|zip)$|\/export|download/i.test(url.pathname)) return;
+    startLoading();
+  });
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (event.defaultPrevented || form.target || (form.getAttribute("method") || "").toLowerCase() === "dialog") return;
+    if (form.hasAttribute("data-submitting")) { event.preventDefault(); return; }
+    form.setAttribute("data-submitting", "");
+    var button = event.submitter;
+    if (button && button.classList.contains("btn")) {
+      button.classList.add("is-busy"); button.setAttribute("aria-busy", "true"); button.setAttribute("data-busy-by-submit", "");
+    }
+    startLoading();
+  });
+
   if (reduceMotion) return;
 
   // Key figures count up once when the page opens.
