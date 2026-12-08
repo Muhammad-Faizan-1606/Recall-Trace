@@ -384,6 +384,7 @@ def test_share_link_over_http(factory, client, app):
     shared = anonymous.get(path)
     assert shared.status_code == 200 and "PO-1" in shared.text
     assert shared.headers["Cache-Control"].startswith("no-store")
+    assert shared.headers["Referrer-Policy"] == "no-referrer"
     assert anonymous.get(path + "&format=csv").text.startswith("Order,")
     page = client.get(base)
     revoked = client.post(

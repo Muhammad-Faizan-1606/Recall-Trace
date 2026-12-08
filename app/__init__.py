@@ -142,7 +142,8 @@ def create_app(config=None):
             "default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "same-origin"
+        # A page may tighten this (the public share page sends no-referrer).
+        response.headers.setdefault("Referrer-Policy", "same-origin")
         # Defence in depth: no page uses these browser features, and none may be framed or
         # share a window with another site (CSP frame-ancestors covers current browsers).
         response.headers["Permissions-Policy"] = (
