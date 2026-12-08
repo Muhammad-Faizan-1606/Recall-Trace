@@ -1805,3 +1805,84 @@ fieldset > legend.h6, fieldset > legend:not(.form-label):not(.visually-hidden) {
   .rt-dialog[open], .rt-dialog[open]::backdrop { animation: none; }
   .alert .alert-close::before, .alert .alert-close::after, .home-alerts { transition: none; }
 }
+
+/* ---------- Charts in RecallTrace's own language (8 December 2026) ----------
+   Trends are trail charts: one trail through weekly nodes that ends in the coral pin,
+   which is the logo's own mark. The trail colour passes the palette validator in both
+   themes (lightness band and 3:1 against the card surface). */
+:root, [data-theme="light"] { --trail: #1a8a66; --trail-wash: rgba(26, 138, 102, .12); }
+[data-theme="dark"] { --trail: #46b58a; --trail-wash: rgba(70, 181, 138, .14); }
+
+.chart-card { display: flex; flex-direction: column; }
+.chart-card > h2 { margin-bottom: .25rem; }
+.chart-latest { display: flex; align-items: baseline; flex-wrap: wrap; gap: .375rem .625rem; font-size: 1.625rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.chart-latest .fine-print { font-size: .75rem; font-weight: 500; letter-spacing: 0; padding: .125rem .5rem; border: 1px dashed var(--line-strong); border-radius: 999px; }
+.trail-chart { display: block; width: 100%; height: auto; margin-top: auto; overflow: visible; font-family: inherit; }
+.trail-chart text { font-size: 9px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.tc-grid { stroke: var(--line); stroke-width: 1; }
+.tc-base { stroke: var(--line-strong); stroke-width: 1.25; }
+.tc-target { stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 2 3; stroke-linecap: round; }
+.trail-chart .tc-target-label { font-weight: 600; }
+.tc-area { fill: var(--trail-wash); }
+.tc-line { fill: none; stroke: var(--trail); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tc-node { fill: var(--surface); stroke: var(--trail); stroke-width: 2; }
+/* A week with no data: a hollow ring on the baseline, never a value of zero. */
+.tc-gap { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.5; }
+.tc-pin { fill: var(--coral); stroke: var(--surface); stroke-width: 2; }
+.tc-ping { fill: none; stroke: var(--coral); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: tc-ping 2.6s var(--out) infinite; }
+@keyframes tc-ping { 0% { opacity: .7; transform: scale(1); } 75%, 100% { opacity: 0; transform: scale(2.4); } }
+
+/* Hover: a crosshair, a ring on the week's node and a label with the week and value. */
+.tc-hit { fill: transparent; }
+.tc-xhair { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0; }
+.tc-focus { fill: none; stroke: var(--ink); stroke-width: 1.5; opacity: 0; }
+.tc-tip { opacity: 0; pointer-events: none; transition: opacity .15s var(--out); }
+.tc-tip rect { fill: var(--ink); }
+.trail-chart .tc-tip text { fill: var(--surface); font-weight: 600; }
+.tc-hover:hover .tc-xhair, .tc-hover:hover .tc-focus, .tc-hover:hover .tc-tip { opacity: 1; }
+
+/* Load and progress bars: a dotted trail track; the filled part ends in a node. */
+.load-track {
+  height: 10px; overflow: visible; background: transparent;
+  background-image: radial-gradient(circle, var(--line-strong) 0 1.4px, transparent 1.8px);
+  background-size: 7px 10px; background-repeat: repeat-x; background-position: left center;
+}
+.load-bar { min-width: 10px; }
+.load-bar.lb-0 { min-width: 0; }
+.load-bar:not(.lb-0)::after {
+  content: ""; position: absolute; right: -1px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%;
+  background: var(--surface); border: 2.5px solid currentColor; color: inherit;
+}
+.load-bar { color: var(--accent); }
+.station-under .load-bar { color: var(--line-strong); }
+.station-over .load-bar { color: var(--coral); }
+.station-bottleneck .load-bar { color: var(--bad); }
+.progress-trail { max-width: 520px; margin: 0 0 1rem; }
+.progress-trail .load-bar { background: var(--trail); color: var(--trail); }
+
+/* Heat-map cells and Gantt bars are fabric swatches: a stitched seam inside the fill. */
+.heat td.cell > span:not(.u0) { outline: 1px dashed rgba(255, 255, 255, .55); outline-offset: -3px; }
+[data-theme="dark"] .heat td.cell > span:not(.u0) { outline-color: rgba(0, 0, 0, .3); }
+.heat td.cell > span.u4 { box-shadow: inset 0 0 0 1px rgba(164, 38, 28, .35); }
+.heat-legend span { border-radius: 4px 4px 4px 1px; outline: 1px dashed rgba(255, 255, 255, .55); outline-offset: -2px; }
+.gantt-track .bar { position: relative; border-radius: 6px 6px 6px 2px; outline: 1px dashed rgba(255, 255, 255, .5); outline-offset: -3px; }
+.gantt-legend span { border-radius: 4px 4px 4px 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-ping { animation: none; opacity: 0; }
+  .tc-tip { transition: none; }
+}
+
+/* Line-balance skylines: the trail colour for balanced stations, a paler trail for
+   under-loaded, amber for over-loaded and coral for the
+   bottleneck, which also wears a coral cap so it does not rely on colour alone. Every state is named in the legend. */
+.sky-bar, .sk-ok { fill: var(--trail); background: var(--trail); }
+.sky-under, .sk-under { fill: color-mix(in srgb, var(--trail) 38%, var(--surface)); background: color-mix(in srgb, var(--trail) 38%, var(--surface)); }
+.sky-over, .sk-over { fill: #e0a63a; background: #e0a63a; }
+.sky-bottleneck, .sk-bottleneck { fill: var(--coral); background: var(--coral); }
+.sky-node { fill: var(--coral); }
+.sky-pitch { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 2 3; stroke-linecap: round; }
+.sky-belt { fill: var(--sunken); stroke: var(--line-strong); stroke-width: .8; stroke-dasharray: 3 2; }
+.sk { border-radius: 3px 3px 1px 1px; }
+.sk-pitch { border-top-style: dotted; }
+.sky-card { border-radius: 16px 16px 16px 5px; }

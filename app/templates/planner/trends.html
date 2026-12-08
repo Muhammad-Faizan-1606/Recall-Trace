@@ -6,17 +6,31 @@
   <p>Weekly results from recorded data: orders completed by their ex-factory date, plan adherence against locked baselines, sewing efficiency (earned ÷ available minutes), end-line defects per hundred pieces and changeovers.</p></div>
   <div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('planner.trend_csv', company_id=company_id) }}">Download CSV</a></div>
 </div>
-<div class="chart-grid">{% for chart in charts %}
+<div class="chart-grid">{% for chart in charts %}{% set g = chart.plot() %}
 <section class="panel chart-card" aria-labelledby="chart-{{ loop.index }}">
   <h2 class="h6" id="chart-{{ loop.index }}">{{ chart.title }}</h2>
-  <p class="chart-latest">{% if chart.latest is not none %}{{ '%.1f'|format(chart.latest) if chart.unit == '%' or chart.title == 'End-line DHU' else chart.latest }}{{ chart.unit }}{% else %}—{% endif %}{% if chart.target is not none %} <span class="fine-print">target {{ chart.target }}{{ chart.unit }}</span>{% endif %}</p>
-  <svg viewBox="0 0 240 90" width="240" height="90" role="img" aria-label="{{ chart.title }} by week">
-    <line class="axis" x1="0" y1="80" x2="240" y2="80" stroke="#c9ced6" stroke-width="1"/>
-    {% for label, value, height in chart.bars %}{% set x = loop.index0 * 20 + 3 %}
-      {% if value is none %}<rect class="bar is-empty" x="{{ x }}" y="78" width="14" height="2" fill="#d5d9df"><title>{{ label }}: no data</title></rect>
-      {% else %}<rect x="{{ x }}" y="{{ 80 - height * 0.75 }}" width="14" height="{{ height * 0.75 }}" rx="2" class="bar{{ ' is-last' if loop.last }}" fill="{{ '#2f6db5' if loop.last else '#8fb1dc' }}"><title>{{ label }}: {{ value }}{{ chart.unit }}</title></rect>{% endif %}
-    {% endfor %}
-    <text class="axis-label" x="0" y="89" font-size="7" fill="#6b7280">{{ chart.bars[0][0] if chart.bars }}</text><text class="axis-label" x="240" y="89" font-size="7" fill="#6b7280" text-anchor="end">{{ chart.bars[-1][0] if chart.bars }}</text>
+  <p class="chart-latest">{% if chart.latest is not none %}{{ chart.display(chart.latest) }}{% else %}—{% endif %}{% if chart.target is not none %} <span class="fine-print">target {{ g.target_text }}</span>{% endif %}</p>
+  {# A trail chart: weekly nodes on one trail that ends in the coral pin. The weekly table below has every value. #}
+  <svg class="trail-chart" viewBox="0 0 {{ g.width }} {{ g.height }}" role="img" aria-label="{{ chart.title }} by week, latest {{ chart.display(chart.latest) }}. Every value is in the By week table.">
+    <line class="tc-grid" x1="{{ g.left }}" y1="{{ g.top }}" x2="{{ g.right }}" y2="{{ g.top }}"/>
+    <text class="tc-axis" x="{{ g.left }}" y="{{ g.top - 5 }}">{{ g.scale_top }}</text>
+    <line class="tc-base" x1="{{ g.left }}" y1="{{ g.base }}" x2="{{ g.right }}" y2="{{ g.base }}"/>
+    {% if g.target_y is not none %}<line class="tc-target" x1="{{ g.left }}" y1="{{ g.target_y }}" x2="{{ g.right }}" y2="{{ g.target_y }}"/>
+    <text class="tc-target-label" x="{{ g.right }}" y="{{ g.target_y - 4 if g.target_y - g.top > 12 else g.target_y + 11 }}" text-anchor="end">target</text>{% endif %}
+    {% for d in g.areas %}<path class="tc-area" d="{{ d }}"/>{% endfor %}
+    {% for d in g.lines %}<path class="tc-line" d="{{ d }}"/>{% endfor %}
+    {% for p in g.points %}{% if p.value is none %}<circle class="tc-gap" cx="{{ p.x }}" cy="{{ g.base }}" r="2.5"/>{% endif %}{% endfor %}
+    {% for p in g.points %}{% if p.value is not none and p is not sameas g.last %}<circle class="tc-node" cx="{{ p.x }}" cy="{{ p.y }}" r="3.5"/>{% endif %}{% endfor %}
+    {% if g.last %}<circle class="tc-ping" cx="{{ g.last.x }}" cy="{{ g.last.y }}" r="5.5"/><circle class="tc-pin" cx="{{ g.last.x }}" cy="{{ g.last.y }}" r="5.5"/>{% endif %}
+    <text class="tc-axis" x="{{ g.left }}" y="{{ g.height - 8 }}">{{ g.points[0].label if g.points }}</text>
+    <text class="tc-axis" x="{{ g.right }}" y="{{ g.height - 8 }}" text-anchor="end">{{ g.points[-1].label if g.points }}</text>
+    {% for p in g.points %}{% set text = p.label ~ ' · ' ~ p.text %}{% set w = (text|length) * 5.4 + 14 %}{% set tx = [[p.x - w / 2, g.left - 6]|max, g.right + 6 - w]|min %}{% set ty = p.y - 30 if p.y - 30 > 0 else p.y + 10 %}
+    <g class="tc-hover">
+      <rect class="tc-hit" x="{{ p.x - 11 }}" y="0" width="22" height="{{ g.base + 4 }}"/>
+      <line class="tc-xhair" x1="{{ p.x }}" y1="{{ g.top }}" x2="{{ p.x }}" y2="{{ g.base }}"/>
+      <circle class="tc-focus" cx="{{ p.x }}" cy="{{ p.y }}" r="5"/>
+      <g class="tc-tip"><rect x="{{ tx|round(1) }}" y="{{ ty }}" width="{{ w|round(1) }}" height="20" rx="7"/><text x="{{ (tx + w / 2)|round(1) }}" y="{{ ty + 13.5 }}" text-anchor="middle">{{ text }}</text></g>
+    </g>{% endfor %}
   </svg>
 </section>{% endfor %}</div>
 <section class="section" aria-labelledby="t-heading">

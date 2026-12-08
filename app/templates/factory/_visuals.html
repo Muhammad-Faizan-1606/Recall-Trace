@@ -67,14 +67,14 @@
 {# ---------- Line balancing: each line's stations as a skyline against pitch time ---------- #}
 {% macro line_skylines(skylines, company_id) %}
 <section class="viz viz-skylines" aria-labelledby="viz-sky-title">
-  <div class="viz-head"><h2 id="viz-sky-title">Every line's balance at a glance</h2><span class="viz-legend"><span class="sk sk-ok"></span>station load <span class="sk sk-bottleneck"></span>bottleneck <span class="sk sk-pitch"></span>pitch time</span></div>
+  <div class="viz-head"><h2 id="viz-sky-title">Every line's balance at a glance</h2><span class="viz-legend"><span class="sk sk-ok"></span>balanced <span class="sk sk-under"></span>under-loaded <span class="sk sk-over"></span>over-loaded <span class="sk sk-bottleneck"></span>bottleneck <span class="sk sk-pitch"></span>pitch time</span></div>
   <ul class="sky-grid">
     {% for sky in skylines %}
     <li><a class="sky-card" href="{{ url_for('balancing.visual', company_id=company_id, line_id=sky.line.id) }}">
       <span class="sky-head"><strong>{{ sky.line.code }}</strong><span class="fine-print">{{ sky.style or 'no balance' }}</span>{% if sky.efficiency is not none %}<span class="sky-eff">{{ sky.efficiency|round|int }}%</span>{% endif %}</span>
       <svg class="sky-svg" viewBox="0 0 200 76" preserveAspectRatio="none" role="img" aria-label="{{ sky.line.code }}: {{ sky.bars|length }} stations{% if sky.efficiency is not none %}, {{ sky.efficiency|round|int }}% balanced{% endif %}">
         {% set n = sky.bars|length %}{% set w = (196 / n) if n else 0 %}
-        {% for number, height, state in sky.bars %}<rect class="sky-bar sky-{{ state }}" x="{{ (2 + (loop.index0 * w))|round(2) }}" y="{{ (66 - height * 0.62)|round(2) }}" width="{{ (w - 1.5)|round(2) if w > 2 else w }}" height="{{ (height * 0.62)|round(2) }}" rx="1.5"/>{% endfor %}
+        {% for number, height, state in sky.bars %}<rect class="sky-bar sky-{{ state }}" x="{{ (2 + (loop.index0 * w))|round(2) }}" y="{{ (66 - height * 0.62)|round(2) }}" width="{{ (w - 1.5)|round(2) if w > 2 else w }}" height="{{ (height * 0.62)|round(2) }}" rx="1.5"/>{% if state == 'bottleneck' %}<rect class="sky-node" x="{{ (2 + (loop.index0 * w))|round(2) }}" y="{{ (66 - height * 0.62 - 5.5)|round(2) }}" width="{{ (w - 1.5)|round(2) if w > 2 else w }}" height="3" rx="1.5"/>{% endif %}{% endfor %}
         {% if n %}<line class="sky-pitch" x1="0" x2="200" y1="{{ (66 - sky.pitch_level * 0.62)|round(2) }}" y2="{{ (66 - sky.pitch_level * 0.62)|round(2) }}"/>{% else %}<text class="sky-empty" x="100" y="40" text-anchor="middle">No published balance</text>{% endif %}
         <rect class="sky-belt" x="0" y="68" width="200" height="8" rx="2"/>
       </svg>

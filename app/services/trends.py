@@ -170,6 +170,77 @@ class Chart:
         values = [v for _, v, _ in self.bars if v is not None]
         return values[-1] if values else None
 
+    def display(self, value):
+        """A value as the page shows it: one decimal for percentages and DHU."""
+        if value is None:
+            return "—"
+        if self.unit == "%" or self.title == "End-line DHU":
+            return f"{Decimal(value):.1f}{self.unit}"
+        return f"{value}{self.unit}"
+
+    def plot(self, width=300, height=128):
+        """Geometry for the trail chart in viewBox units.
+
+        The y-scale starts at zero and reaches the larger of 100 for percentages, the
+        highest value and the target, so the target line is always on the chart. Weeks
+        with no data break the trail; nothing is interpolated across a gap.
+        """
+        left, right, top, base = 10, width - 10, 18, height - 26
+        values = [v for _, v, _ in self.bars]
+        known = [Decimal(v) for v in values if v is not None]
+        ceiling = Decimal(100) if self.unit == "%" else Decimal(0)
+        scale_top = max(known + [ceiling, Decimal(self.target or 0), Decimal(1)])
+        step = (right - left) / max(len(values) - 1, 1)
+
+        def y_of(value):
+            return round(base - float(Decimal(value) / scale_top) * (base - top), 2)
+
+        points, runs, run = [], [], []
+        for index, (label, value, _) in enumerate(self.bars):
+            x = round(left + index * step, 2)
+            if value is None:
+                points.append({"x": x, "y": base, "label": label, "value": None, "text": "no data"})
+                if run:
+                    runs.append(run)
+                run = []
+                continue
+            point = {
+                "x": x,
+                "y": y_of(value),
+                "label": label,
+                "value": value,
+                "text": self.display(value),
+            }
+            points.append(point)
+            run.append(point)
+        if run:
+            runs.append(run)
+        lines = ["M" + " L".join(f"{p['x']} {p['y']}" for p in r) for r in runs if len(r) > 1]
+        areas = [
+            f"M{r[0]['x']} {base} L"
+            + " L".join(f"{p['x']} {p['y']}" for p in r)
+            + f" L{r[-1]['x']} {base} Z"
+            for r in runs
+            if len(r) > 1
+        ]
+        last = next((p for p in reversed(points) if p["value"] is not None), None)
+        return {
+            "width": width,
+            "height": height,
+            "left": left,
+            "right": right,
+            "top": top,
+            "base": base,
+            "scale_top": f"{float(scale_top):g}{self.unit}",
+            "points": points,
+            "lines": lines,
+            "areas": areas,
+            "singles": [r[0] for r in runs if len(r) == 1],
+            "last": last,
+            "target_y": y_of(self.target) if self.target is not None else None,
+            "target_text": self.display(self.target) if self.target is not None else None,
+        }
+
 
 def _chart(title, unit, weeks, getter, ceiling=None, target=None, higher_is_better=True):
     values = [getter(w) for w in weeks]

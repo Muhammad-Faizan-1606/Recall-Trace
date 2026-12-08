@@ -6,7 +6,7 @@
   <p>Ten steps from an empty factory to a plan you can measure. Each step is ticked from the records that exist, not from a checkbox.</p></div>
 </div>
 <p><strong>{{ done }} of {{ steps|length }}</strong> steps done.</p>
-<svg class="progress-bar-svg" width="100%" height="10" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="{{ done }} of {{ steps|length }} steps done"><rect class="track" width="100" height="10" rx="5" fill="#e6e8ec"/><rect width="{{ (done * 100 / steps|length)|round|int if steps else 0 }}" height="10" rx="5" class="done" fill="#2f7d4f"/></svg>
+<p class="progress-trail" role="img" aria-label="{{ done }} of {{ steps|length }} steps done"><span class="load-track"><span class="load-bar lb-{{ (done * 20 / steps|length)|round|int if steps else 0 }}"></span></span></p>
 <ol class="steps-list">{% for s in steps %}
   <li class="{{ 'is-done' if s.done }}"><div><span class="tag {{ 'tag-good' if s.done else 'tag-waiting' }}">{{ 'Done' if s.done else 'To do' }}</span> <strong>{{ s.title }}</strong>{% if s.done %} <span class="fine-print">{{ s.count }} {{ s.unit }}</span>{% endif %}</div>
   <p class="fine-print">{{ s.detail }}</p><a href="{{ s.link }}">{{ s.link_text }}</a></li>

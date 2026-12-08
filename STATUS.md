@@ -1,5 +1,26 @@
 # RecallTrace implementation status
 
+## Charts in the same language — 8 December 2026
+
+- **Trends:** the twelve-week bar charts are now trail charts. A trail runs through weekly nodes and ends in the coral pin at the latest week.
+  - A soft wash sits under the trail, with a dotted target line and label.
+  - A week without data is a hollow ring on the baseline. The trail breaks there and is never drawn through it or as zero.
+  - Hovering a week shows a crosshair and a label with the week and value. The "By week" table under the charts keeps every value.
+  - The geometry is computed in `Chart.plot()` in `app/services/trends.py`. The scale starts at zero and always includes the target.
+  - The trail colour is `#1a8a66` in light mode and `#46b58a` in dark. Both pass the palette validator's lightness band and 3:1 contrast with the card surface.
+- **Line-balance skylines:**
+  - Balanced stations use the trail colour, under-loaded a paler trail, over-loaded amber and the bottleneck coral.
+  - The bottleneck also has a coral cap, so it doesn't rely on colour alone.
+  - The legend now names all four states; before, it listed two.
+  - The conveyor belt is stitched.
+- **Load and progress bars:** a dotted trail track, with a node at the end of the filled part. The getting-started progress bar uses the same markup instead of a separate SVG.
+- **Heat-map cells and Gantt bars:** a stitched seam inside the fill, like a fabric swatch.
+- **Checks:**
+  - New `tests/test_trend_charts.py` (4 tests): gaps break the trail, a lone week is a single node, the target stays on the scale, and values are formatted as the page shows them.
+  - With the presentation, icon, planner, factory and balancing tests: 54 passed. `ruff check` and `ruff format --check` are clean.
+  - Playwright on trends, getting started, the dashboard heat map, the planning board and line balancing, at 1440 px in light and dark and at 390 px in light: no console errors and no horizontal overflow.
+  - The local demo has few weekly records, so most trend cards show only the latest point.
+
 ## Alerts and confirmation dialogs in the same language — 8 December 2026
 
 - **Messages:** every `.alert` is drawn as a lot label.
