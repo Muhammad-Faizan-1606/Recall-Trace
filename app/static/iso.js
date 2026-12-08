@@ -285,7 +285,7 @@
     if (document.hidden) return;
     fetchJSON(stage.getAttribute("data-map-source")).then(function (data) {
       applyScene(data);
-      if (stamp) stamp.textContent = "Live · updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      if (stamp) stamp.textContent = "updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }).catch(function () { if (stamp) stamp.textContent = "Offline · will retry"; });
   }
 

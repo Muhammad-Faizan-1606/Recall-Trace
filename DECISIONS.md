@@ -343,3 +343,9 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Share links are bearer tokens with a short life.** The token is never stored or logged; it can be revoked and expires within 30 days. Anyone holding the link sees one client's schedule (no prices, no other clients). No email is sent; the planner copies the link.
 - **The optimizer refuses a stale apply.** Its results are tied to a fingerprint of the open orders and attendance, so applying after someone else changed the plan asks for a new run.
 
+## 8 December 2026 — A visual language of RecallTrace's own
+
+- **Taken from the logo, not a UI kit.** The hang-tag (a lot label), the trail and the pin (trace and location) and the stitch (garments) all describe what the product does. Coral marks trace nodes and attention, and never replaces a status colour.
+- **Status never relies on colour alone.** Each state has its own glyph shape.
+- **CSP stays strict.** Glyphs are files served from `'self'` and applied as CSS masks; there are no inline styles or `data:` URIs.
+

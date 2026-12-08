@@ -1,5 +1,5 @@
 {# The draggable sewing floor (static/floor.js), shared by the factory map and the shop floor. #}
-{% macro icon(name) %}<svg class="icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='vendor/icons/sprite.svg') }}#i-{{ name }}"></use></svg>{% endmacro %}
+{% macro icon(name) %}<svg class="icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='brand/icons.svg') }}#i-{{ name }}"></use></svg>{% endmacro %}
 {% macro sewing_floor(sites, can_move, company_id) %}{% if sites %}
 <section class="section floor-section" aria-labelledby="floor-heading"
   data-floor-source="{{ url_for('insights.floor_data', company_id=company_id) }}"

@@ -1,5 +1,17 @@
 # RecallTrace implementation status
 
+## RecallTrace's own icons, status tags and buttons — 8 December 2026
+
+- **Why:** the owner found the status pills, the "Live" badge and the icons generic. Everything now uses one visual language taken from the logo: the coral runner, the mint trail and the map pin.
+- **Icons:** a new sprite at `app/static/brand/icons.svg` has 42 icons drawn for this project on a 24 px grid. Most carry a coral "trace node", which lights up in the menu on hover and on the current page. The Lucide set and its licence were removed. Eight menu items that shared icons now have their own: factory map, trends, getting started, critical path, attendance, delay risk, changeovers and optimizer.
+- **Status tags:** each tag is a lot hang-tag with a pointed end, a real punched eyelet and a glyph per state: a rosette tick for good, a half-dial for waiting, a stop octagon for bad and a ring for neutral. The state therefore reads without colour too.
+- **Live badge:** an animated mint trail that ends in a pinging coral pin, then "LIVE" and the time.
+- **Buttons:** squircle corners instead of pills. The primary chip is a trail-arrow cut out of the chip, so it takes the button's own colour in both themes. Quiet buttons show a stitched seam on hover. Count badges are shaped like map pins.
+- **Checks:**
+  - `tests/test_brand_icons.py`: the sprite and glyphs parse, every icon a template asks for exists, and lines and nodes are kept apart. An XML comment containing `--` had blanked every icon; this test now catches that.
+  - Playwright at 1440 px, light and dark themes: no console errors.
+  - Reduced motion stops the trail and pin animations.
+
 ## Planner features from the MCM base project — 8 December 2026
 
 - **Source:** the owner supplied the Falconic Tech MCM project (`MCM.zip`) as the base to improve on. It was read only, never run, and none of its code was copied. `documentation/docs/15_MCM_Comparison.md` lists the twelve gaps (G1–G12) and how each was built.

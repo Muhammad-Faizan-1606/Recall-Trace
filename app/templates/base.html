@@ -12,7 +12,7 @@
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
-{% set sprite = url_for('static', filename='vendor/icons/sprite.svg') %}
+{% set sprite = url_for('static', filename='brand/icons.svg') %}
 {% macro brand_logo(on_navy=False) %}<a class="brand" href="{{ url_for('catalog.companies') }}">{% if on_navy %}<img class="logo" src="{{ url_for('static', filename='brand/recalltrace-logo-dark.webp') }}" width="520" height="156" alt="RecallTrace">{% else %}<img class="logo logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-logo.webp') }}" width="520" height="156" alt="RecallTrace"><img class="logo logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-logo-dark.webp') }}" width="520" height="156" alt="RecallTrace">{% endif %}</a>{% endmacro %}
 {% macro icon(name) %}<svg class="icon" aria-hidden="true" focusable="false"><use href="{{ sprite }}#i-{{ name }}"></use></svg>{% endmacro %}
 {% macro nav_link(href, text, glyph, match=None) %}{% set prefixes = match if (match is sequence and match is not string) else [match or href] %}{% set ns = namespace(current=request.path == href) %}{% for prefix in prefixes %}{% if request.path.startswith(prefix ~ '/') %}{% set ns.current = true %}{% endif %}{% endfor %}{% set current = ns.current %}<a class="side-link{{ ' is-current' if current }}" href="{{ href }}" title="{{ text }}"{% if current %} aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ text }}</span></a>{% endmacro %}
@@ -37,23 +37,23 @@
     {% if sees(company_id, 'dashboard') %}
     <div class="side-group">
       <p class="side-heading">Factory</p>
-      {{ nav_link(url_for('insights.map', company_id=company_id), 'Factory map', 'activity', [fbase ~ 'map']) }}
+      {{ nav_link(url_for('insights.map', company_id=company_id), 'Factory map', 'map-pin', [fbase ~ 'map']) }}
       {{ nav_link(url_for('insights.board', company_id=company_id), 'Dashboard', 'layout-dashboard', [fbase ~ 'dashboard']) }}
       {% set alert_count = factory_alert_count(company_id) %}<a class="side-link{{ ' is-current' if request.path.startswith(fbase ~ 'alerts') }}" href="{{ url_for('insights.listing', company_id=company_id) }}" title="Alerts"{% if request.path.startswith(fbase ~ 'alerts') %} aria-current="page"{% endif %}>{{ icon('alert-triangle') }}<span>Alerts</span>{% if alert_count %}<span class="count-pill side-count">{{ alert_count }}<span class="visually-hidden"> unresolved</span></span>{% endif %}</a>
       {{ nav_link(url_for('clients.listing', company_id=company_id), 'Clients', 'building-2', [fbase ~ 'clients']) }}
-      {{ nav_link(url_for('planner.trend_page', company_id=company_id), 'Trends', 'activity', [fbase ~ 'trends']) }}
-      {{ nav_link(url_for('planner.getting_started', company_id=company_id), 'Getting started', 'list-checks', [fbase ~ 'getting-started']) }}
+      {{ nav_link(url_for('planner.trend_page', company_id=company_id), 'Trends', 'trending-up', [fbase ~ 'trends']) }}
+      {{ nav_link(url_for('planner.getting_started', company_id=company_id), 'Getting started', 'compass', [fbase ~ 'getting-started']) }}
       {% if sees(company_id, 'planning') %}
       {{ nav_link(url_for('planning.board', company_id=company_id), 'Planning board', 'calendar', [fbase ~ 'planning']) }}
       {{ nav_link(url_for('planning.orders', company_id=company_id), 'Production orders', 'clipboard-check', [fbase ~ 'orders']) }}
       {{ nav_link(url_for('balancing.lines', company_id=company_id), 'Line balancing', 'ruler', [fbase ~ 'lines', fbase ~ 'balances']) }}
       {{ nav_link(url_for('factory.overview', company_id=company_id), 'Capacity', 'layers', fbase ~ '__none__') }}
-      {{ nav_link(url_for('planner.critical_path', company_id=company_id), 'Critical path', 'list-checks', [fbase ~ 'critical-path']) }}
-      {{ nav_link(url_for('planner.attendance_grid', company_id=company_id), 'Attendance & OT', 'users', [fbase ~ 'attendance']) }}
+      {{ nav_link(url_for('planner.critical_path', company_id=company_id), 'Critical path', 'flag', [fbase ~ 'critical-path']) }}
+      {{ nav_link(url_for('planner.attendance_grid', company_id=company_id), 'Attendance & OT', 'user-clock', [fbase ~ 'attendance']) }}
       {{ nav_link(url_for('planner.adherence_week', company_id=company_id), 'Plan vs actual', 'gauge', [fbase ~ 'adherence']) }}
-      {{ nav_link(url_for('planner.risk', company_id=company_id), 'Delay risk', 'alert-triangle', [fbase ~ 'risk']) }}
-      {{ nav_link(url_for('planner.changeovers', company_id=company_id), 'Changeovers', 'wrench', [fbase ~ 'changeovers']) }}
-      {{ nav_link(url_for('planner.optimizer_page', company_id=company_id), 'Optimizer', 'activity', [fbase ~ 'optimizer']) }}
+      {{ nav_link(url_for('planner.risk', company_id=company_id), 'Delay risk', 'hourglass', [fbase ~ 'risk']) }}
+      {{ nav_link(url_for('planner.changeovers', company_id=company_id), 'Changeovers', 'swap', [fbase ~ 'changeovers']) }}
+      {{ nav_link(url_for('planner.optimizer_page', company_id=company_id), 'Optimizer', 'sliders', [fbase ~ 'optimizer']) }}
       {{ nav_link(url_for('buyer.index', company_id=company_id), 'Buyer schedules', 'truck', [fbase ~ 'buyer-schedule']) }}
       {% endif %}
       {% if sees(company_id, 'floor') %}
