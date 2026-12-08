@@ -20,6 +20,7 @@
   - The demo seed test now also opens every new screen.
   - Full suite: 604 passed, 16 failed. The 16 are the known `test_database_access` checks that need PostgreSQL 17; CI runs them.
   - Playwright at 1440 px against the seeded demo: all twelve new pages returned 200 with no console errors and no horizontal overflow.
+- **Dependency:** CI's `pip-audit` flagged new advisories in `filelock 4.2.6`, which is used only in development. The dev lockfile was regenerated with `uv pip compile --upgrade-package filelock`, changing only `filelock` to 4.3.3; `pip-audit` on both lockfiles finds no known vulnerabilities.
 - **Not done:** no email of schedules or digests (outbound mail stays unconfigured); changeover minutes are estimates and are not deducted from capacity.
 
 ## Security review against the claude-red web, API and supply-chain checklists — 18 November 2026
