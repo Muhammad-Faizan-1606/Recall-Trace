@@ -1,5 +1,20 @@
 # RecallTrace implementation status
 
+## Navigation and sidebar in the same language — 8 December 2026
+
+- **Sidebar as a route map:** a dotted trail runs down each menu group, and every page is a stop on it. A stop turns mint on hover. The current page is the coral pin with a slow ping, on a mint wash, and the existing page transition slides the pin to the next stop.
+- **Sidebar details:**
+  - Group headings are small caps with a stitched rule.
+  - The company switcher is a hang-tag with a dashed seam, a punched eyelet and a pin-shaped initial.
+  - The profile area is sewn off with a stitched rule.
+  - In the collapsed menu, the trail is hidden and the current page keeps a coral node.
+- **Breadcrumbs:** the "/" separators are short dotted trails, and the last one ends in a coral node.
+- **Back links:** "← Planning board" style links use a new back glyph (`brand/glyphs/back-trail.svg`, an arrowhead with a short trail), which nudges left on hover.
+- **Tabs:** the active underline is a line ending in a coral node, and hovering another tab shows a dotted preview.
+- **Checks:**
+  - `pytest tests/test_presentation.py tests/test_brand_icons.py tests/test_planner.py tests/test_factory.py`: 40 passed. The glyph test covers the new back glyph.
+  - Playwright on plan vs actual: at 1440 px in light and dark, the sidebar with hover, and the collapsed menu; at 390 px, the slide-out menu. No console errors and no horizontal overflow.
+
 ## Charts in the same language — 8 December 2026
 
 - **Trends:** the twelve-week bar charts are now trail charts. A trail runs through weekly nodes and ends in the coral pin at the latest week.

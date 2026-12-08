@@ -1886,3 +1886,90 @@ fieldset > legend.h6, fieldset > legend:not(.form-label):not(.visually-hidden) {
 .sk { border-radius: 3px 3px 1px 1px; }
 .sk-pitch { border-top-style: dotted; }
 .sky-card { border-radius: 16px 16px 16px 5px; }
+
+/* ---------- Navigation and sidebar in RecallTrace's own language (8 December 2026) ----------
+   The menu is a route map: a dotted trail runs down each group, every page is a stop on
+   it, and the current page is the coral pin. The pin rides the existing view transition,
+   so it slides to the new stop between pages. */
+.sidebar .side-group { position: relative; padding-left: 14px; }
+.sidebar .side-group::before {
+  content: ""; position: absolute; left: 4px; top: .75rem; bottom: .75rem; width: 2px;
+  background: radial-gradient(circle, rgba(255, 255, 255, .2) 0 1px, transparent 1.3px) center top / 2px 6px repeat-y;
+}
+.sidebar .side-group:has(> .side-heading)::before { top: 2.125rem; }
+.sidebar .side-link { position: relative; }
+.sidebar .side-link::before {
+  content: ""; position: absolute; left: -14px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+  background: var(--navy); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22);
+  transition: box-shadow .2s var(--out), background-color .2s var(--out), transform .3s var(--spring);
+}
+.sidebar .side-link:hover::before { box-shadow: inset 0 0 0 2px var(--mint); transform: scale(1.15); }
+.sidebar .side-link.is-current::before {
+  background: var(--coral); box-shadow: 0 0 0 3px var(--navy), 0 0 0 4px rgba(237, 91, 63, .45);
+  transform: scale(1.2); animation: nav-ping 2.8s var(--out) infinite;
+}
+@keyframes nav-ping {
+  0%, 100% { box-shadow: 0 0 0 3px var(--navy), 0 0 0 4px rgba(237, 91, 63, .45); }
+  60% { box-shadow: 0 0 0 3px var(--navy), 0 0 0 8px rgba(237, 91, 63, 0); }
+}
+/* The current stop: a mint wash that fades out to the right, like the trail arriving. */
+.sidebar .side-link.is-current {
+  background: linear-gradient(90deg, rgba(109, 209, 168, .17), rgba(255, 255, 255, .05) 70%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.sidebar .side-link { border-radius: 10px 10px 10px 3px; }
+
+/* Group headings: small caps with a stitched rule running out to the edge. */
+.sidebar .side-heading { display: flex; align-items: center; gap: .5rem; margin-left: -14px; padding-left: .5rem; font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; }
+.sidebar .side-heading::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, .16) 0 5px, transparent 5px 9px) left center / 9px 1px repeat-x; }
+
+/* Company switcher: a hang-tag with a punched eyelet and a pin-shaped initial. */
+.sidebar .company-chip { position: relative; border-radius: 14px 14px 14px 4px; }
+.sidebar .company-chip::before { content: ""; position: absolute; inset: 4px; border: 1px dashed rgba(255, 255, 255, .1); border-radius: 10px 10px 10px 2px; pointer-events: none; }
+.sidebar .company-chip::after { content: ""; position: absolute; right: 10px; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--navy); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .2); }
+.sidebar .company-initial { border-radius: 50% 50% 50% 18%; }
+.sidebar .profile-card { border-top: 0; background: linear-gradient(90deg, rgba(255, 255, 255, .14) 0 5px, transparent 5px 9px) left top / 9px 1px repeat-x; }
+
+/* Collapsed menu: no room for the trail; the current page keeps a coral node. */
+@media (min-width: 992px) {
+  [data-sidebar="collapsed"] .sidebar .side-group { padding-left: 0; }
+  [data-sidebar="collapsed"] .sidebar .side-group::before, [data-sidebar="collapsed"] .sidebar .side-heading::after,
+  [data-sidebar="collapsed"] .sidebar .company-chip::after, [data-sidebar="collapsed"] .sidebar .company-chip::before { display: none; }
+  [data-sidebar="collapsed"] .sidebar .side-heading { margin-left: .5rem; }
+  [data-sidebar="collapsed"] .sidebar .side-link::before { display: none; }
+  [data-sidebar="collapsed"] .sidebar .side-link.is-current::before { display: block; left: 3px; top: 6px; width: 6px; height: 6px; margin: 0; transform: none; animation: none; box-shadow: none; }
+}
+
+/* Breadcrumbs: a short dotted trail between steps instead of a slash. */
+.crumbs li + li::before {
+  content: ""; flex: none; width: 14px; height: 6px;
+  background: radial-gradient(circle, var(--line-strong) 0 1.1px, transparent 1.4px) left center / 4px 6px repeat-x;
+}
+.crumbs li:last-child::before { background:
+  radial-gradient(circle, var(--line-strong) 0 1.1px, transparent 1.4px) left center / 4px 6px repeat-x,
+  radial-gradient(circle, var(--coral) 0 2.4px, transparent 2.8px) right center / 6px 6px no-repeat;
+  background-clip: content-box, border-box; padding-right: 4px; width: 18px; }
+
+/* Back links: our own back glyph, a short trail behind an arrowhead. */
+.back-link a, .breadcrumb-link a { display: inline-flex; align-items: center; gap: .375rem; }
+.back-link a::before, .breadcrumb-link a::before {
+  content: ""; width: 22px; height: 11px; background: currentColor;
+  -webkit-mask: url("brand/glyphs/back-trail.svg") center / contain no-repeat; mask: url("brand/glyphs/back-trail.svg") center / contain no-repeat;
+  transition: transform .25s var(--out);
+}
+.back-link a:hover::before, .breadcrumb-link a:hover::before { transform: translateX(-3px); }
+
+/* Tabs: the underline is a trail that ends in a node; hover shows a dotted preview. */
+.tabs a::after {
+  height: 7px; bottom: -4px; border-radius: 0; transform-origin: left;
+  background: radial-gradient(circle, var(--coral) 0 2.6px, transparent 3px) right center / 6px 6px no-repeat,
+              linear-gradient(var(--accent), var(--accent)) left center / calc(100% - 7px) 2px no-repeat;
+}
+.tabs a:not([aria-current]):hover::after {
+  background: radial-gradient(circle, var(--line-strong) 0 1.1px, transparent 1.4px) left center / 5px 7px repeat-x;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .side-link.is-current::before { animation: none; }
+  .sidebar .side-link::before, .back-link a::before, .breadcrumb-link a::before { transition: none; }
+}
