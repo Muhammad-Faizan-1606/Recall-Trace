@@ -1,5 +1,25 @@
 # RecallTrace implementation status
 
+## Alerts and confirmation dialogs in the same language — 8 December 2026
+
+- **Messages:** every `.alert` is drawn as a lot label.
+  - A tinted stub with a perforated edge carries the state's glyph: the rosette tick, half-dial, stop octagon or ring the status tags already use.
+  - Success notes show a mint trail that runs out over the 6 seconds before they leave; hovering pauses the trail.
+  - The close button is a drawn cross that turns coral on hover.
+- **Factory alert cards:** the plain coloured left border is now a perforated tag stub with an eyelet. The eyelet pings on critical alerts that are not cleared. The home page's unresolved-alerts link is pin-shaped with a pinging coral node.
+- **Shop-floor toasts:** they carry the good or bad glyph.
+- **Confirmation dialog:** destructive buttons (`.btn-danger` and `.btn-outline-danger`) used the browser's plain `window.confirm`. `app.js` now opens a RecallTrace `<dialog>` instead.
+  - It names the action and the record. The record comes from a `data-record` label, else the first row cell that is not just a number, else the page title.
+  - Cancel has the focus. Escape or a click on the backdrop cancels.
+  - Confirming resubmits the same form with the same button.
+  - Browsers without `<dialog>` keep the plain confirm box.
+  - It is built with `textContent` only (no HTML injection), and the server still checks every request.
+- **Checks:**
+  - `pytest tests/test_presentation.py tests/test_brand_icons.py tests/test_planner.py tests/test_factory.py`: 40 passed.
+  - Playwright at 1440 px in light and dark and at 390 px in light, on the home page with injected flash notes of all four kinds, the factory alerts page and a real "Stop using" milestone button.
+  - The dialog opened with Cancel focused. Escape sent no request. Confirm sent the POST to the right archive URL; the test aborted it, so no data changed.
+  - No JS or console errors, no native dialogs and no horizontal overflow.
+
 ## Forms in the same language — 8 December 2026
 
 - **Labels:** each label starts with a mint trace node. The node fills coral while its field has focus and turns red when the field has an error.

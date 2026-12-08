@@ -49,7 +49,7 @@
   <div class="table-responsive"><table class="table">
     <thead><tr><th scope="col">Order</th><th scope="col">Code</th><th scope="col">Milestone</th><th scope="col">Owner</th><th scope="col">Due</th>{% if can_plan %}<th scope="col"><span class="visually-hidden">Change</span></th>{% endif %}</tr></thead>
     <tbody>{% for t in templates %}
-      <tr><td>{{ t.sequence }}</td><td>{{ t.code }}</td><td>{{ t.name }}</td><td>{{ t.owner }}</td><td>{{ t.days_before }} days before {{ anchors[t.anchor] }}</td>
+      <tr data-record="{{ t.code }} · {{ t.name }}"><td>{{ t.sequence }}</td><td>{{ t.code }}</td><td>{{ t.name }}</td><td>{{ t.owner }}</td><td>{{ t.days_before }} days before {{ anchors[t.anchor] }}</td>
       {% if can_plan %}<td>
         <details class="inline-form"><summary class="btn btn-sm btn-link p-0">Edit</summary>
           <form method="post" action="{{ url_for('planner.milestone_template', company_id=company_id, template_id=t.id) }}">{% set row = t %}{% include 'planner/_template_fields.html' %}<input type="hidden" name="version" value="{{ t.version }}"><button class="btn btn-sm btn-primary" type="submit">Save</button></form>

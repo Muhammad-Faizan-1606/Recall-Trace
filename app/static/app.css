@@ -1671,3 +1671,137 @@ fieldset > legend.h6, fieldset > legend:not(.form-label):not(.visually-hidden) {
   .form-control, .form-select, .form-label::before, .form-check-input { transition: none !important; }
   .form-check-input:checked, .form-check-input:active { transform: none; }
 }
+
+/* ---------- Alerts and dialogs in RecallTrace's own language (8 December 2026) ----------
+   A message is a lot label: a tinted stub with the state's glyph, a stitched seam, and
+   the same four glyphs the status tags use, so the state reads without colour. */
+.alert {
+  --alert-tone: var(--accent); --alert-wash: var(--surface); --alert-line: var(--line-strong);
+  --alert-glyph: url("brand/glyphs/neutral.svg");
+  position: relative; min-height: 2.875rem; padding: .75rem 1rem .75rem 3.25rem;
+  border: 1px solid var(--alert-line); border-radius: 14px 14px 14px 4px; background-color: var(--alert-wash); color: var(--ink);
+}
+.alert-success { --alert-tone: var(--good); --alert-wash: var(--good-wash); --alert-line: var(--good-line); --alert-glyph: url("brand/glyphs/good.svg"); }
+.alert-warning { --alert-tone: var(--hold); --alert-wash: var(--hold-wash); --alert-line: var(--hold-line); --alert-glyph: url("brand/glyphs/waiting.svg"); }
+.alert-danger { --alert-tone: var(--bad); --alert-wash: var(--bad-wash); --alert-line: var(--bad-line); --alert-glyph: url("brand/glyphs/bad.svg"); }
+.alert-info, .alert-secondary { --alert-wash: var(--neutral-wash); --alert-line: var(--line-strong); }
+.alert::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2.375rem; border-radius: 13px 0 0 3px;
+  background: color-mix(in srgb, var(--alert-tone) 13%, transparent);
+  /* The stub's edge is a perforation, like a tear-off ticket. */
+  border-right: 1.5px dashed var(--alert-line);
+}
+.alert::after {
+  content: ""; position: absolute; left: .6875rem; top: .875rem; width: 1rem; height: 1rem; background: var(--alert-tone);
+  -webkit-mask: var(--alert-glyph) center / contain no-repeat; mask: var(--alert-glyph) center / contain no-repeat;
+}
+.alert > :last-child { margin-bottom: 0; }
+.alert a { color: inherit; font-weight: 600; }
+
+/* Flash notes: success notes show a mint trail that runs out as they count down to leaving
+   (6 s, matching app.js). */
+.content > .alert { padding-right: 3rem; border-radius: 14px 14px 14px 4px; }
+.content > .alert-success {
+  background-image: repeating-linear-gradient(90deg, var(--good) 0 3px, transparent 3px 7px);
+  background-repeat: no-repeat; background-position: 3.25rem calc(100% - 6px); background-size: calc(100% - 4.5rem) 2px;
+  animation: toast-in .5s var(--spring) both, alert-timer 6s linear both;
+}
+.content > .alert-success:hover { animation-play-state: running, paused; }
+@keyframes alert-timer { to { background-size: 0 2px; } }
+
+/* Close button: a drawn cross in a squircle, coral on hover. */
+.alert .alert-close {
+  top: 50%; right: .5rem; width: 1.875rem; height: 1.875rem; margin-top: -.9375rem; padding: 0;
+  border-radius: 9px; font-size: 0; opacity: .7; transition: background-color .2s var(--out), opacity .2s var(--out);
+}
+.alert .alert-close::before, .alert .alert-close::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 1.75px; margin: -.875px 0 0 -6px;
+  border-radius: 2px; background: currentColor; transform: rotate(45deg); transition: background-color .2s var(--out), transform .3s var(--spring);
+}
+.alert .alert-close::after { transform: rotate(-45deg); }
+.alert .alert-close:hover { opacity: 1; background: var(--hover); }
+.alert .alert-close:hover::before { background: var(--coral); transform: rotate(135deg); }
+.alert .alert-close:hover::after { background: var(--coral); transform: rotate(45deg); }
+.alert .alert-close:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Alert cards (factory alerts): the severity edge is a perforated tag stub with an eyelet. */
+.alert-card { --sev: var(--line-strong); position: relative; border-left: 1px solid var(--line); padding-left: 1.875rem; border-radius: 16px 16px 16px 5px; }
+.alert-card.sev-critical { --sev: var(--bad); border-left-color: var(--line); }
+.alert-card.sev-warning { --sev: var(--hold); border-left-color: var(--line); }
+.alert-card.sev-info { --sev: var(--good); border-left-color: var(--line); }
+.alert-card::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; border-radius: 15px 0 0 4px; background: var(--sev);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 1.6px, #000 2.1px) center 4px / 10px 9px repeat-y;
+          mask: radial-gradient(circle at 50% 50%, transparent 1.6px, #000 2.1px) center 4px / 10px 9px repeat-y;
+}
+.alert-card::after {
+  content: ""; position: absolute; left: 15px; top: 1.25rem; width: 7px; height: 7px; border-radius: 50%;
+  border: 1.5px solid var(--sev); background: var(--surface);
+}
+.alert-card.sev-critical:not(.is-cleared)::after { background: var(--coral); border-color: var(--coral); animation: alert-ping 2.4s var(--out) infinite; }
+@keyframes alert-ping { 0% { box-shadow: 0 0 0 0 rgba(237, 91, 63, .45); } 70%, 100% { box-shadow: 0 0 0 7px rgba(237, 91, 63, 0); } }
+.alert-card.is-cleared::before { opacity: .45; }
+
+/* Home banner: a map pin, with the count on a coral node. */
+.home-alerts { position: relative; border: 1px solid var(--bad-line); border-radius: 999px 999px 999px .375rem; padding-right: 1.5rem; transition: transform .25s var(--spring), box-shadow .2s var(--out); }
+.home-alerts::after { content: ""; position: absolute; right: .625rem; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--coral); animation: alert-ping 2.4s var(--out) infinite; }
+.home-alerts:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -10px rgba(164, 38, 28, .45); }
+
+/* Shop-floor toasts carry the same glyphs. */
+.floor-toast { display: flex; align-items: center; gap: .4375rem; }
+.floor-toast.is-shown::before {
+  content: ""; flex: none; width: 15px; height: 15px; background: currentColor;
+  -webkit-mask: url("brand/glyphs/good.svg") center / contain no-repeat; mask: url("brand/glyphs/good.svg") center / contain no-repeat;
+}
+.floor-toast.is-shown.is-bad::before { -webkit-mask-image: url("brand/glyphs/bad.svg"); mask-image: url("brand/glyphs/bad.svg"); }
+
+/* ---- Confirmation dialog (app.js builds it; the server still checks every request) ---- */
+.rt-dialog {
+  width: min(28rem, calc(100vw - 2rem)); max-width: none; padding: 0; border: 1px solid var(--line);
+  border-radius: 20px 20px 20px 6px; background: var(--surface); color: var(--ink);
+  box-shadow: 0 30px 80px -24px rgba(9, 20, 35, .6), 0 2px 6px rgba(9, 20, 35, .08);
+}
+.rt-dialog::backdrop { background: rgba(9, 20, 35, .52); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.rt-dialog[open] { animation: dialog-in .38s var(--spring) both; }
+.rt-dialog[open]::backdrop { animation: dialog-fade .25s var(--out) both; }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes dialog-fade { from { opacity: 0; } }
+.rt-dialog-body { position: relative; margin: 0; padding: 1.5rem 1.5rem 1.25rem; }
+.rt-dialog-body::before { content: ""; position: absolute; inset: 6px; border: 1px dashed var(--line); border-radius: 15px 15px 15px 3px; pointer-events: none; }
+.rt-dialog-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .875rem; }
+.rt-dialog-head h2 { margin: 0; font-size: 1.1875rem; font-weight: 700; letter-spacing: -.01em; }
+/* The mark is a map pin holding the stop glyph, with a short trail leading into it. */
+.rt-dialog-mark {
+  position: relative; flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: 1rem;
+  border: 1px solid var(--bad-line); border-radius: 50% 50% 50% 14%; background: var(--bad-wash);
+}
+.rt-dialog-mark::before {
+  content: ""; width: 1.25rem; height: 1.25rem; background: var(--bad);
+  -webkit-mask: url("brand/glyphs/bad.svg") center / contain no-repeat; mask: url("brand/glyphs/bad.svg") center / contain no-repeat;
+}
+.rt-dialog-mark::after {
+  content: ""; position: absolute; right: 100%; top: 50%; width: 1rem; height: 4px; margin: -2px .25rem 0 0;
+  background: radial-gradient(circle, var(--mint) 0 1.2px, transparent 1.5px) left center / 5px 4px repeat-x;
+}
+.rt-dialog-record {
+  display: inline-block; max-width: 100%; margin: 0 0 .625rem; padding: .25rem .75rem .25rem 1.375rem; position: relative;
+  border: 1px solid var(--line-strong); border-radius: 999px 8px 8px 999px; background: var(--sunken);
+  font-weight: 600; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rt-dialog-record::before { content: ""; position: absolute; left: .5625rem; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--surface); }
+.rt-dialog-text { margin: 0; color: var(--muted); font-size: .9375rem; }
+.rt-dialog-actions {
+  display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; padding-top: 1rem;
+  background: linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 10px) left top / 10px 1.5px repeat-x;
+}
+@media (max-width: 480px) {
+  .rt-dialog-actions { flex-direction: column-reverse; }
+  .rt-dialog-actions .btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content > .alert-success { animation: none; background-image: none; }
+  .alert-card.sev-critical::after, .home-alerts::after { animation: none; }
+  .rt-dialog[open], .rt-dialog[open]::backdrop { animation: none; }
+  .alert .alert-close::before, .alert .alert-close::after, .home-alerts { transition: none; }
+}

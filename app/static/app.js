@@ -3,13 +3,95 @@
   "use strict";
 
   // Ask before destructive actions (delete, archive, remove, revoke, reject).
-  document.addEventListener("submit", function (event) {
-    var button = event.submitter || event.target.querySelector("button[type=submit], button:not([type])");
-    if (!button || !button.matches(".btn-outline-danger, .btn-danger")) return;
-    var action = button.textContent.trim();
-    if (!window.confirm(action + "?\n\nCheck this is the right record before continuing.")) {
-      event.preventDefault();
+  // A RecallTrace dialog names the action and the record; browsers without <dialog>
+  // fall back to the plain confirm box. The server still checks every request.
+  var confirmDialog = null;
+
+  // Which record is about to change: a data-record label if the template gives one,
+  // else the first table cell in the row that is not just a number, else the page title.
+  function recordName(button) {
+    var labelled = button.closest("[data-record]");
+    var text = labelled ? labelled.getAttribute("data-record") : "";
+    var row = button.closest("tr");
+    if (!text && row) {
+      Array.prototype.some.call(row.querySelectorAll("th, td"), function (cell) {
+        var value = cell.contains(button) ? "" : cell.textContent.replace(/\s+/g, " ").trim();
+        if (value && !/^[\d.,\s%-]+$/.test(value)) { text = value; return true; }
+        return false;
+      });
     }
+    var heading = document.querySelector("main h1");
+    text = text || (heading && heading.textContent) || "";
+    text = text.replace(/\s+/g, " ").trim();
+    return text.length > 60 ? text.slice(0, 57) + "…" : text;
+  }
+
+  function buildDialog() {
+    var dialog = document.createElement("dialog");
+    dialog.className = "rt-dialog";
+    dialog.setAttribute("aria-labelledby", "rt-dialog-title");
+    dialog.setAttribute("aria-describedby", "rt-dialog-text");
+    var form = document.createElement("form");
+    form.method = "dialog";
+    form.className = "rt-dialog-body";
+    var head = document.createElement("div");
+    head.className = "rt-dialog-head";
+    var mark = document.createElement("span");
+    mark.className = "rt-dialog-mark";
+    mark.setAttribute("aria-hidden", "true");
+    var title = document.createElement("h2");
+    title.id = "rt-dialog-title";
+    head.append(mark, title);
+    var record = document.createElement("p");
+    record.className = "rt-dialog-record";
+    var text = document.createElement("p");
+    text.id = "rt-dialog-text";
+    text.className = "rt-dialog-text";
+    text.textContent = "Check this is the right record before continuing.";
+    var actions = document.createElement("div");
+    actions.className = "rt-dialog-actions";
+    var cancel = document.createElement("button");
+    cancel.className = "btn btn-outline-secondary";
+    cancel.value = "cancel";
+    cancel.textContent = "Cancel";
+    cancel.autofocus = true;
+    var go = document.createElement("button");
+    go.className = "btn btn-danger";
+    go.value = "confirm";
+    actions.append(cancel, go);
+    form.append(head, record, text, actions);
+    dialog.append(form);
+    // A click on the dimmed backdrop lands on the dialog itself: treat it as Cancel.
+    dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.close("cancel"); });
+    document.body.append(dialog);
+    return { dialog: dialog, title: title, record: record, go: go };
+  }
+
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if ((form.getAttribute("method") || "").toLowerCase() === "dialog") return;
+    var button = event.submitter || form.querySelector("button[type=submit], button:not([type])");
+    if (!button || !button.matches(".btn-outline-danger, .btn-danger")) return;
+    if (form.dataset.confirmed === "1") { delete form.dataset.confirmed; return; }
+    var action = button.textContent.replace(/\s+/g, " ").trim();
+    if (typeof HTMLDialogElement !== "function" || !form.requestSubmit) {
+      if (!window.confirm(action + "?\n\nCheck this is the right record before continuing.")) event.preventDefault();
+      return;
+    }
+    event.preventDefault();
+    confirmDialog = confirmDialog || buildDialog();
+    var name = recordName(button);
+    confirmDialog.title.textContent = action + "?";
+    confirmDialog.record.textContent = name;
+    confirmDialog.record.hidden = !name;
+    confirmDialog.go.textContent = action;
+    confirmDialog.dialog.returnValue = "";
+    confirmDialog.dialog.addEventListener("close", function () {
+      if (confirmDialog.dialog.returnValue !== "confirm") return;
+      form.dataset.confirmed = "1";
+      form.requestSubmit(button);
+    }, { once: true });
+    confirmDialog.dialog.showModal();
   });
 
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
