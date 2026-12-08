@@ -348,4 +348,4 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Taken from the logo, not a UI kit.** The hang-tag (a lot label), the trail and the pin (trace and location) and the stitch (garments) all describe what the product does. Coral marks trace nodes and attention, and never replaces a status colour.
 - **Status never relies on colour alone.** Each state has its own glyph shape.
 - **CSP stays strict.** Glyphs are files served from `'self'` and applied as CSS masks; there are no inline styles or `data:` URIs.
-
+- **Cards and tables follow the same language (8 December 2026).** Summary strips are drawn as perforated batch tickets, panels and table headers as stitched seams, and row hover as a coral trace rail. All of it is plain CSS on existing markup, so no template or data changed. Every hover movement is disabled under reduced motion.

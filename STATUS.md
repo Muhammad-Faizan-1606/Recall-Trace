@@ -1,5 +1,15 @@
 # RecallTrace implementation status
 
+## Cards and tables in the same language — 8 December 2026
+
+- **Summary cards (`.facts`):** each strip reads as a batch ticket. It has notched ends, punched-dot perforations between cells, uppercase labels with a mint trace-node ring and a dotted trail under each figure that widens on hover. Alert cells get a coral pin and a red wash.
+- **Panels:** a dashed inner stitch seam, and headings marked by a short mint trail that ends in a coral node.
+- **Tables:** squircle frame, small uppercase headers over a stitched rule and tabular figures. A coral rail slides in on the hovered row; the best row keeps a green rail. Empty states end in a trail and node.
+- **Fix:** on phones the critical-path page scrolled sideways. This problem existed before the restyle. The cause was a `.visually-hidden` header label that escaped its table's scroll box. `.table-responsive` is now the positioning box.
+- **Checks:**
+  - `pytest tests/test_presentation.py tests/test_brand_icons.py tests/test_planner.py tests/test_factory.py`: 40 passed.
+  - Playwright on the delay-risk, plan-vs-actual and critical-path pages, at 1440 px in light and dark and at 390 px in light: no console errors and no horizontal page overflow.
+
 ## RecallTrace's own icons, status tags and buttons — 8 December 2026
 
 - **Why:** the owner found the status pills, the "Live" badge and the icons generic. Everything now uses one visual language taken from the logo: the coral runner, the mint trail and the map pin.

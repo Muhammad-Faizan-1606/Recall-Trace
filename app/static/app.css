@@ -1441,3 +1441,110 @@ a.vessel-link:hover { color: var(--ink); box-shadow: var(--raise); }
 .chart-card .axis { stroke: var(--line-strong); }
 .chart-card .axis-label { fill: var(--muted); }
 tr.is-best td { background: var(--good-wash); }
+
+/* ==========================================================================
+   Cards and tables in RecallTrace's own language (8 December 2026)
+   - Stat strips are a batch ticket: notched ends, perforated dividers, each
+     figure labelled like a lot field with a trace node.
+   - Panels carry a sewn-label seam.
+   - Tables read as a trace manifest: stitched header rule, field-style column
+     labels, and a coral trace rail on the row under the pointer.
+   ========================================================================== */
+
+/* ---- Stat strip: a batch ticket ---- */
+.facts {
+  position: relative; border-radius: 16px; overflow: hidden;
+  /* Ticket notches bitten out of both ends (real holes: the page shows through). */
+  -webkit-mask: radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
+                radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
+        radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
+}
+.facts > div { position: relative; border-left: 0; padding: 1rem 1.25rem 1.0625rem; }
+/* Perforation between figures: a column of punched dots, not a ruled line. */
+.facts > div + div::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px;
+  background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) center top / 2px 6px repeat-y;
+}
+.facts dt {
+  display: flex; align-items: center; gap: .4375rem;
+  font-size: .6875rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+}
+/* The trace node: a mint ring on every figure, a solid coral pin when it needs attention. */
+.facts dt::before {
+  content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.75px var(--mint);
+}
+.facts .is-alert { background: linear-gradient(180deg, var(--bad-wash), transparent 85%); }
+.facts .is-alert dt { color: var(--bad); }
+.facts .is-alert dt::before { box-shadow: none; background: var(--coral); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.facts dd { font-variant-numeric: tabular-nums lining-nums; }
+/* A short mint trail under each figure, like the logo's run line. */
+.facts dd::after {
+  content: ""; display: block; width: 2.25rem; height: 2px; margin-top: .5rem; border-radius: 1px;
+  background: radial-gradient(circle, var(--mint) 0 1px, transparent 1.3px) left center / 5px 2px repeat-x;
+  opacity: .9; transition: width .35s var(--out);
+}
+.facts > div:hover dd::after { width: 3.5rem; }
+.facts .is-alert dd::after { background-image: radial-gradient(circle, var(--coral) 0 1px, transparent 1.3px); }
+.facts-compact dd::after { display: none; }
+
+/* ---- Panels: a sewn label ---- */
+.panel, .form-panel { position: relative; border-radius: 16px; }
+.panel::before, .form-panel::before {
+  content: ""; position: absolute; inset: 5px; border: 1px dashed var(--line); border-radius: 12px; pointer-events: none;
+}
+.next-step::before { border-color: rgba(255, 255, 255, .16); }
+.panel > h2, .panel-head h2, .next-step h2 { display: flex; align-items: center; gap: .5rem; }
+.panel > h2::before, .panel-head h2::before, .next-step h2::before {
+  content: ""; flex: none; width: 14px; height: 6px;
+  background: radial-gradient(circle, var(--mint) 0 1px, transparent 1.3px) left center / 4px 2px repeat-x,
+              radial-gradient(circle, var(--coral) 0 2.5px, transparent 3px) right center / 6px 6px no-repeat;
+}
+.stack-list { border-radius: 16px; }
+
+/* ---- Tables: a trace manifest ---- */
+.table-responsive, .table:not(.table-responsive .table) { border-radius: 16px; }
+.table-responsive > .table thead th:first-child { border-top-left-radius: 16px; }
+.table-responsive > .table thead th:last-child { border-top-right-radius: 16px; }
+.table thead th {
+  font-size: .6875rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+  padding-top: .6875rem; padding-bottom: .6875rem;
+  border-bottom: 0;
+  /* Stitched rule under the header row. */
+  background-image: linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 10px);
+  background-size: 10px 1.5px; background-repeat: repeat-x; background-position: left bottom;
+}
+.table > tbody > tr > * { border-bottom-color: var(--line); }
+.table td, .table .num { font-variant-numeric: tabular-nums; }
+.table tbody td:first-child a { font-weight: 600; }
+/* Trace rail: the row under the pointer gets a coral node on a mint run line. */
+.table tbody tr > :first-child { position: relative; }
+.table tbody tr > :first-child::before {
+  content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--coral); transform: scaleY(0); transform-origin: center; transition: transform .25s var(--spring);
+}
+.table tbody tr:hover > :first-child::before { transform: scaleY(1); }
+.table tbody tr:hover { background: var(--hover); }
+.table tbody tr.is-best > :first-child::before { transform: scaleY(1); background: var(--good); }
+.table td.empty, .table .empty { padding: 1.75rem 1rem; text-align: center; color: var(--muted); }
+.table td.empty::after { content: ""; display: block; width: 64px; height: 8px; margin: .625rem auto 0;
+  background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.3px) left center / 5px 2px repeat-x,
+              radial-gradient(circle, var(--coral) 0 3px, transparent 3.5px) right center / 8px 8px no-repeat; opacity: .8; }
+
+/* ---- Home tiles share the seam ---- */
+.tile { position: relative; }
+.tile::after { content: ""; position: absolute; inset: 5px; border: 1px dashed var(--line); border-radius: 15px; opacity: 0; transition: opacity .2s var(--out); pointer-events: none; }
+.tile:hover::after, .tile:focus-visible::after { opacity: 1; }
+
+@media (max-width: 760px) {
+  .facts > div { border-top: 0 !important; border-left: 0 !important; }
+  .facts > div + div::before { left: 12px; right: 12px; top: 0; bottom: auto; width: auto; height: 2px; background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) left center / 6px 2px repeat-x; }
+  .facts > div:nth-child(2)::before { display: none; }
+  .facts > div:nth-child(even)::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) center top / 2px 6px repeat-y; }
+}
+@media (prefers-reduced-motion: reduce) { .table tbody tr > :first-child::before, .facts dd::after { transition: none; } }
+
+/* Keep absolutely positioned helpers (e.g. a .visually-hidden header label) inside the
+   scroll box, so a wide table never widens the page on a phone. */
+.table-responsive { position: relative; }
