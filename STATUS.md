@@ -1,5 +1,20 @@
 # RecallTrace implementation status
 
+## Forms in the same language — 8 December 2026
+
+- **Labels:** each label starts with a mint trace node. The node fills coral while its field has focus and turns red when the field has an error.
+- **Fields:** a focused field draws a mint dotted trail along its bottom edge, ending in a coral node.
+  - Selects use our own chevron (`brand/glyphs/select-trail.svg`) instead of the browser's.
+  - Checkboxes are coral tag-shaped boxes with a tick (`brand/glyphs/tick.svg`).
+  - Radios are a ring around a coral node.
+  - The file picker has a stitched button.
+  - Units such as "%" sit in a stitched pocket.
+- **Errors and help:** errors show the same stop glyph as the "bad" status tag, with a red wash on the field. Help text starts with a short trail. Form titles carry the panel's trail-and-node mark.
+- **Fix:** the dye-batch roll checklist sits on the navy panel. Its roll names inherited the panel's white text and could not be read on the light list; they now use normal ink, and checked rows are tinted. This problem existed before the restyle.
+- **Checks:**
+  - `pytest tests/test_presentation.py tests/test_brand_icons.py tests/test_planner.py tests/test_factory.py`: 40 passed. The glyph test covers the two new files.
+  - Playwright on sign-in, new order (submitted empty, so it shows errors), order import and dye batches, at 1440 px in light and dark and at 390 px in light. No unexpected failed requests and no horizontal overflow. The only error status was the deliberate 422 from the empty submit.
+
 ## Cards and tables in the same language — 8 December 2026
 
 - **Summary cards (`.facts`):** each strip reads as a batch ticket. It has notched ends, punched-dot perforations between cells, uppercase labels with a mint trace-node ring and a dotted trail under each figure that widens on hover. Alert cells get a coral pin and a red wash.
