@@ -1,0 +1,3 @@
+{%- set labels = {'done': ('tag-good', 'Done'), 'done_late': ('tag-waiting', 'Done late'), 'overdue': ('tag-bad', 'Overdue'), 'soon': ('tag-waiting', 'Due soon'), 'upcoming': ('', 'Upcoming'), 'unplanned': ('', 'Waits for the plan')} -%}
+{%- set cls, text = labels[m.state] -%}
+<span class="tag {{ cls }}">{{ text }}</span>{% if m.done %}<div class="fine-print">{{ m.done.completed_on|day }}{% if m.done.note %} · {{ m.done.note }}{% endif %}</div>{% elif m.state == 'overdue' %}<div class="fine-print">{{ (today - m.due).days }} day{{ 's' if (today - m.due).days != 1 }} late</div>{% endif %}

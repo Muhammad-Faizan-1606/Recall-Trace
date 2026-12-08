@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Scenario optimizer · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
+<div class="page-head">
+  <div><h1>Scenario optimizer</h1>
+  <p>Tries every combination of four levers on a copy of the plan and ranks them by fewest unplanned orders, then fewest late orders, then fewest days late, then the fewest levers. Nothing changes until you apply a scenario.</p></div>
+</div>
+<ul class="list-plain">{% for key, text in levers.items() %}<li><strong>{{ key|capitalize }}</strong>: {{ text }}</li>{% endfor %}</ul>
+{% if not result %}
+<a class="btn btn-primary mt-2" href="{{ url_for('planner.optimizer_page', company_id=company_id, run=1) }}">{{ icon('gauge') }}Run the scenarios</a>
+<p class="fine-print">This simulates the whole plan sixteen times and can take a few seconds.</p>
+{% else %}
+{% set cur = result.current %}
+<dl class="facts mt-3">
+  <div class="{{ 'is-alert' if cur.late }}"><dt>Late now</dt><dd>{{ cur.late }}</dd></div>
+  <div><dt>Days late in total</dt><dd>{{ cur.late_days }}</dd></div>
+  <div><dt>Not plannable</dt><dd>{{ cur.unplanned }}</dd></div>
+  <div><dt>Last finish</dt><dd>{{ cur.last_finish|day if cur.last_finish else '—' }}</dd></div>
+</dl>
+{% if cur.late_refs %}<p class="fine-print">Late: {{ cur.late_refs|join(', ') }}</p>{% endif %}
+<div class="table-responsive"><table class="table">
+  <thead><tr><th scope="col">Levers</th><th scope="col" class="num">Late</th><th scope="col" class="num">Days late</th><th scope="col" class="num">Not plannable</th><th scope="col">Last finish</th>{% if can_plan %}<th scope="col"><span class="visually-hidden">Apply</span></th>{% endif %}</tr></thead>
+  <tbody>{% for s in result.scenarios %}
+    <tr{% if loop.first %} class="is-best"{% endif %}><td>{% for key in s.levers %}<span class="tag">{{ key }}</span> {% endfor %}{% if loop.first %}<span class="tag tag-good">Best</span>{% endif %}</td>
+    <td class="num">{{ s.late }}</td><td class="num">{{ s.late_days }}</td><td class="num">{{ s.unplanned }}</td><td>{{ s.last_finish|day if s.last_finish else '—' }}</td>
+    {% if can_plan %}<td><form class="m-0" method="post" action="{{ url_for('planner.optimizer_apply', company_id=company_id) }}">{{ action_form.hidden_tag() }}<input type="hidden" name="fingerprint" value="{{ result.fingerprint }}">{% for key in s.levers %}<input type="hidden" name="lever" value="{{ key }}">{% endfor %}<button class="btn btn-sm {{ 'btn-primary' if loop.first else 'btn-outline-secondary' }}" type="submit">Apply</button></form></td>{% endif %}</tr>
+  {% else %}<tr><td colspan="6" class="empty">No combination changes anything: there are no late orders to help.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="fine-print">Scenarios are ranked best first; compare them with the current figures above. If the plan changes before you apply, you are asked to run the scenarios again.</p>
+{% endif %}
+{% endblock %}

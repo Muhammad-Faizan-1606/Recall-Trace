@@ -266,6 +266,13 @@ def create_app(config=None):
     from app.blueprints.clients import bp as clients_bp
 
     app.register_blueprint(clients_bp)
+    from app.blueprints.buyer import bp as buyer_bp
+    from app.blueprints.buyer import shared_bp
+    from app.blueprints.planner import bp as planner_bp
+
+    app.register_blueprint(planner_bp)
+    app.register_blueprint(buyer_bp)
+    app.register_blueprint(shared_bp)
     from app.cli import register
 
     register(app)

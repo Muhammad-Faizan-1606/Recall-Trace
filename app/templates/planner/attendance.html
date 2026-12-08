@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Attendance and overtime · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
+<div class="page-head">
+  <div><h1>Attendance, overtime and frozen weeks</h1>
+  <p>Absent operators and overtime change what each sewing line can make that week; every open order is re-planned when you save. A frozen week is locked: nothing new is placed in it and orders already there keep their plan.</p></div>
+</div>
+<p class="fine-print">Line capacity = rate × present ÷ stations × (shift hours + overtime). Stations are the line's available sewing machines.</p>
+
+<div class="table-responsive"><table class="table attendance-grid">
+  <thead><tr><th scope="col">Line</th>{% for monday in mondays %}<th scope="col">{{ monday.strftime('%d %b') }}{% if monday in frozen %}<div><span class="tag tag-waiting">Frozen</span></div>{% endif %}
+    {% if can_plan %}<form class="m-0" method="post" action="{{ url_for('planner.week_lock', company_id=company_id, action='unfreeze' if monday in frozen else 'freeze') }}">{{ action_form.hidden_tag() }}<input type="hidden" name="week_start" value="{{ monday.isoformat() }}"><button class="btn btn-sm btn-link p-0" type="submit">{{ 'Unfreeze' if monday in frozen else 'Freeze' }}</button></form>{% endif %}</th>{% endfor %}</tr></thead>
+  <tbody>{% for line, stations, cells in rows %}
+    <tr>
+      <th scope="row">{{ line.code }}<div class="fine-print">{{ stations }} station{{ 's' if stations != 1 }}</div></th>
+      {% for cell in cells %}{% set monday = mondays[loop.index0] %}
+      <td class="{{ 'is-frozen' if monday in frozen }}">
+        {% if cell %}<div class="att-now">{% if cell.absent_operators %}<span class="tag tag-waiting">−{{ cell.absent_operators }} absent</span>{% endif %}{% if cell.overtime_minutes %}<span class="tag tag-good">+{{ cell.overtime_minutes }} min OT</span>{% endif %}{% if cell.note %}<div class="fine-print">{{ cell.note }}</div>{% endif %}</div>{% else %}<span class="fine-print">Full crew</span>{% endif %}
+        {% if can_plan and monday not in frozen %}
+        <details class="inline-form"><summary class="btn btn-sm btn-link p-0">Change</summary>
+          <form method="post" action="{{ url_for('planner.attendance_save', company_id=company_id, line_id=line.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="week_start" value="{{ monday.isoformat() }}"><input type="hidden" name="version" value="{{ cell.version if cell else '' }}">
+            <label class="form-label" for="a-{{ line.id }}-{{ loop.index }}">Absent operators</label>
+            <input class="form-control form-control-sm mb-1" id="a-{{ line.id }}-{{ loop.index }}" name="absent_operators" type="number" min="0" max="{{ stations }}" value="{{ cell.absent_operators if cell else 0 }}">
+            <label class="form-label" for="o-{{ line.id }}-{{ loop.index }}">Overtime minutes a day</label>
+            <input class="form-control form-control-sm mb-1" id="o-{{ line.id }}-{{ loop.index }}" name="overtime_minutes" type="number" min="0" max="240" step="15" value="{{ cell.overtime_minutes if cell else 0 }}">
+            <label class="form-label" for="n-{{ line.id }}-{{ loop.index }}">Note</label>
+            <input class="form-control form-control-sm mb-2" id="n-{{ line.id }}-{{ loop.index }}" name="note" maxlength="200" value="{{ cell.note if cell and cell.note else '' }}">
+            <button class="btn btn-sm btn-primary" type="submit">Save and re-plan</button>
+          </form>
+        </details>
+        {% endif %}
+      </td>{% endfor %}
+    </tr>
+  {% else %}<tr><td colspan="{{ mondays|length + 1 }}" class="empty">No sewing lines yet. Add sewing work centres in Factory setup.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

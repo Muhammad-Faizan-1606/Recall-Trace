@@ -1,0 +1,10 @@
+<div class="table-responsive"><table class="table">
+  <thead><tr><th scope="col">Order</th><th scope="col">Style</th><th scope="col">Colour</th><th scope="col" class="num">Pieces</th><th scope="col">Sewing</th><th scope="col">Planned finish</th><th scope="col">Ex-factory</th><th scope="col">Status</th></tr></thead>
+  <tbody>{% for line in lines %}
+    <tr><td>{% if internal %}<a href="{{ url_for('planning.order', company_id=company_id, order_id=line.order.id) }}">{{ line.order.reference }}</a>{% else %}{{ line.order.reference }}{% endif %}</td>
+    <td>{{ line.style.code }}<div class="fine-print">{{ line.style.name }}</div></td><td>{{ line.order.colour }}</td><td class="num">{{ line.order.quantity|qty }}</td>
+    <td>{% if line.sewing_start %}{{ line.sewing_start|day }} – {{ line.sewing_end|day }}{% else %}—{% endif %}</td>
+    <td>{{ line.order.planned_finish_on|day if line.order.planned_finish_on else '—' }}</td><td>{{ line.order.ex_factory_on|day }}</td>
+    <td><span class="tag {{ {'shipped': 'tag-good', 'on_track': 'tag-good', 'at_risk': 'tag-waiting', 'late': 'tag-bad', 'unplanned': ''}[line.status] }}">{{ line.status_name }}</span></td></tr>
+  {% else %}<tr><td colspan="8" class="empty">No orders for this client.</td></tr>{% endfor %}</tbody>
+</table></div>

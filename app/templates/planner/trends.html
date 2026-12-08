@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Trends · {{ company.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Twelve-week trends</h1>
+  <p>Weekly results from recorded data: orders completed by their ex-factory date, plan adherence against locked baselines, sewing efficiency (earned ÷ available minutes), end-line defects per hundred pieces and changeovers.</p></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('planner.trend_csv', company_id=company_id) }}">Download CSV</a></div>
+</div>
+<div class="chart-grid">{% for chart in charts %}
+<section class="panel chart-card" aria-labelledby="chart-{{ loop.index }}">
+  <h2 class="h6" id="chart-{{ loop.index }}">{{ chart.title }}</h2>
+  <p class="chart-latest">{% if chart.latest is not none %}{{ '%.1f'|format(chart.latest) if chart.unit == '%' or chart.title == 'End-line DHU' else chart.latest }}{{ chart.unit }}{% else %}—{% endif %}{% if chart.target is not none %} <span class="fine-print">target {{ chart.target }}{{ chart.unit }}</span>{% endif %}</p>
+  <svg viewBox="0 0 240 90" width="240" height="90" role="img" aria-label="{{ chart.title }} by week">
+    <line class="axis" x1="0" y1="80" x2="240" y2="80" stroke="#c9ced6" stroke-width="1"/>
+    {% for label, value, height in chart.bars %}{% set x = loop.index0 * 20 + 3 %}
+      {% if value is none %}<rect class="bar is-empty" x="{{ x }}" y="78" width="14" height="2" fill="#d5d9df"><title>{{ label }}: no data</title></rect>
+      {% else %}<rect x="{{ x }}" y="{{ 80 - height * 0.75 }}" width="14" height="{{ height * 0.75 }}" rx="2" class="bar{{ ' is-last' if loop.last }}" fill="{{ '#2f6db5' if loop.last else '#8fb1dc' }}"><title>{{ label }}: {{ value }}{{ chart.unit }}</title></rect>{% endif %}
+    {% endfor %}
+    <text class="axis-label" x="0" y="89" font-size="7" fill="#6b7280">{{ chart.bars[0][0] if chart.bars }}</text><text class="axis-label" x="240" y="89" font-size="7" fill="#6b7280" text-anchor="end">{{ chart.bars[-1][0] if chart.bars }}</text>
+  </svg>
+</section>{% endfor %}</div>
+<section class="section" aria-labelledby="t-heading">
+  <div class="section-head"><h2 id="t-heading">By week</h2></div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th scope="col">Week</th><th scope="col" class="num">Due</th><th scope="col" class="num">On time</th><th scope="col" class="num">OTD</th><th scope="col" class="num">Adherence</th><th scope="col" class="num">Efficiency</th><th scope="col" class="num">DHU</th><th scope="col" class="num">Changeovers</th></tr></thead>
+    <tbody>{% for w in weeks|reverse %}<tr><td>{{ w.monday|day }}</td><td class="num">{{ w.due }}</td><td class="num">{{ w.on_time }}</td>
+    <td class="num">{{ '%.0f%%'|format(w.otd) if w.otd is not none else '—' }}</td><td class="num">{{ '%.0f%%'|format(w.adherence) if w.adherence is not none else '—' }}</td><td class="num">{{ '%.0f%%'|format(w.efficiency) if w.efficiency is not none else '—' }}</td><td class="num">{{ '%.1f'|format(w.dhu) if w.dhu is not none else '—' }}</td><td class="num">{{ w.changeovers }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

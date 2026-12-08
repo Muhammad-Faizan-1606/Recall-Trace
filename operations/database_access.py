@@ -32,8 +32,8 @@ FUNCTIONS = (
 )
 # Column UPDATE(id) permits existing row-locking workflows; the unconditional
 # immutable-history trigger still rejects every actual UPDATE on these tables.
-# 72 Core tables plus 28 Factory Suite tables (migrations f01a01 to f10a01).
-APPLICATION_TABLES = 100
+# 72 Core tables plus 36 Factory Suite tables (migrations f01a01 to f11a01).
+APPLICATION_TABLES = 108
 ROW_LOCK_TABLES = frozenset({"stock_transactions", "trace_runs", "case_comments"})
 IMMUTABLE = frozenset(
     {
@@ -52,6 +52,9 @@ IMMUTABLE = frozenset(
         "downtime_events",
         "line_quality_checks",
         "line_check_defects",
+        "plan_baselines",
+        "baseline_lines",
+        "order_amendments",
     }
 )
 

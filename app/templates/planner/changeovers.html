@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Changeovers · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
+<div class="page-head">
+  <div><h1>Changeovers</h1>
+  <p>Every style change on a sewing line in the next four weeks. A major change needs machine classes the previous style did not use; minor means a different style on the same machines; flow means only the colour changes. The planner prefers a line already set up for the style when two lines finish on the same day.</p></div>
+</div>
+<dl class="facts">
+  <div class="{{ 'is-alert' if totals.major }}"><dt>Major</dt><dd>{{ totals.major }}</dd></div>
+  <div><dt>Minor</dt><dd>{{ totals.minor }}</dd></div>
+  <div><dt>Flow</dt><dd>{{ totals.flow }}</dd></div>
+  <div><dt>Estimated set-up time</dt><dd>{{ '%.1f'|format(lost / 60) }} h</dd></div>
+</dl>
+<p class="fine-print">Estimates: major {{ minutes.major // 60 }} h, minor {{ minutes.minor }} min, flow {{ minutes.flow }} min. They are shown for planning conversations; capacity is not reduced by them.</p>
+<div class="table-responsive"><table class="table">
+  <thead><tr><th scope="col">Day</th><th scope="col">Line</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Change</th><th scope="col">Lines already set up</th></tr></thead>
+  <tbody>{% for c in changes %}
+    <tr><td>{{ c.day|day }}</td><td>{{ c.line.code }}</td>
+    <td>{% if c.before %}<a href="{{ url_for('planning.order', company_id=company_id, order_id=c.before.id) }}">{{ c.before.reference }}</a> <span class="fine-print">{{ styles[c.before.style_id].code if styles.get(c.before.style_id) }} · {{ c.before.colour }}</span>{% else %}<span class="fine-print">Idle line</span>{% endif %}</td>
+    <td><a href="{{ url_for('planning.order', company_id=company_id, order_id=c.after.id) }}">{{ c.after.reference }}</a> <span class="fine-print">{{ styles[c.after.style_id].code if styles.get(c.after.style_id) }} · {{ c.after.colour }}</span></td>
+    <td><span class="tag {{ {'major': 'tag-bad', 'minor': 'tag-waiting', 'flow': ''}[c.category] }}">{{ c.label }}</span><div class="fine-print">{{ c.minutes }} min{% if c.added_classes %} · adds {{ c.added_classes|join(', ') }}{% endif %}</div></td>
+    <td>{{ c.alternatives|join(', ') if c.alternatives else '—' }}</td></tr>
+  {% else %}<tr><td colspan="6" class="empty">No style changes on sewing lines in the next four weeks.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

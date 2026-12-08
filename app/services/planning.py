@@ -22,6 +22,11 @@ How an order becomes a plan (every number is shown to the planner with its worki
    finishes earliest (ties prefer the shorter journey).
 5. Released orders keep their bookings and are planned around; draft and planned orders
    are re-planned from scratch, so the result is the same every time for the same data.
+6. Weekly line attendance scales a sewing line's capacity (absent operators, overtime) and
+   frozen weeks lock execution: no new work is placed in them and orders already booked
+   there keep their plan (app/services/attendance.py).
+7. When two sewing lines would finish an order on the same day, the one whose previous
+   style needs the smaller changeover wins (app/services/changeover.py).
 """
 
 import math
@@ -46,7 +51,7 @@ from app.models.factory import (
     WorkCenter,
 )
 from app.policies import require
-from app.services import capacity, engineering
+from app.services import attendance, capacity, engineering
 from app.services.audit import record as audit
 from app.services.business import DomainError, company_lock, scoped
 from app.services.factory import exceptions_by_site, machines_by_center
@@ -163,10 +168,35 @@ class Plan:
         return (self.finish - ex_factory_on).days
 
 
-class Floor:
-    """Daily capacity per work centre and the load already booked against it."""
+def sewing_stations(company_id, grouped=None):
+    """{sewing line id: machines available to run}, one operator station per machine."""
+    if grouped is None:
+        centers = db.session.scalars(
+            select(WorkCenter.id).where(
+                WorkCenter.organization_id == company_id, WorkCenter.department == "sewing"
+            )
+        ).all()
+        grouped = machines_by_center(company_id, centers)
+    return {
+        center_id: sum(
+            1
+            for machine, machine_class in pairs
+            if machine_class.capacity_basis == "sewing"
+            and machine.archived_at is None
+            and machine.status in capacity.AVAILABLE_STATUSES
+        )
+        for center_id, pairs in grouped.items()
+    }
 
-    def __init__(self, company_id, today):
+
+class Floor:
+    """Daily capacity per work centre and the load already booked against it.
+
+    `extra_overtime` (optimizer what-ifs) = (minutes per day, last day): added to every
+    sewing line's overtime up to that day, capped at the 240-minute daily limit.
+    """
+
+    def __init__(self, company_id, today, extra_overtime=None):
         self.today = today
         self.company_id = company_id
         self.centers = db.session.scalars(
@@ -194,8 +224,30 @@ class Floor:
                 select(SiteTransitTime).where(SiteTransitTime.organization_id == company_id)
             )
         }
+        self.stations = sewing_stations(
+            company_id,
+            {c.id: grouped.get(c.id, []) for c in self.centers if c.department == "sewing"},
+        )
+        self.adjust = attendance.adjustments(
+            company_id, today, today + timedelta(days=HORIZON_DAYS)
+        )
+        self.frozen = attendance.frozen_weeks(company_id)
+        self.extra_overtime = extra_overtime
         self.used = {}
         self._capacity = {}
+        # Changeover tie-break: the style each sewing line last took in this plan run.
+        self.machine_sets = {}
+        self.last_bulletin = {}
+
+    def adjustment(self, center, day):
+        found = self.adjust.get((center.id, capacity.week_start(day)), attendance.Adjustment())
+        if self.extra_overtime and center.department == "sewing":
+            minutes, last = self.extra_overtime
+            if day <= last and capacity.week_start(day) not in self.frozen:
+                found = attendance.Adjustment(
+                    found.absent, min(240, found.overtime_minutes + minutes)
+                )
+        return found
 
     def capacity(self, center, day, unit):
         key = (center.id, day, unit)
@@ -205,8 +257,22 @@ class Floor:
                 day,
                 self.exceptions.get(center.site_id, {}),
             )
-            self._capacity[key] = self.rates[center.id].get(unit, Decimal(0)) * hours
+            value = self.rates[center.id].get(unit, Decimal(0)) * hours
+            if center.department == "sewing" and hours > 0:
+                factor, _ = self.adjustment(center, day).factor(
+                    self.stations.get(center.id, 0), hours
+                )
+                value *= factor
+            self._capacity[key] = value
         return self._capacity[key]
+
+    def changeover_rank(self, center, bulletin_id):
+        """0 same style (or idle line), 1 same machines, 2 machines change (see changeover)."""
+        previous = self.last_bulletin.get(center.id)
+        if previous is None or previous == bulletin_id:
+            return 0
+        needed = self.machine_sets.get(bulletin_id, frozenset())
+        return 1 if needed <= self.machine_sets.get(previous, frozenset()) else 2
 
     def candidates(self, department, unit):
         return [
@@ -229,6 +295,9 @@ class Floor:
         while remaining > TINY:
             if day > last:
                 return None
+            if capacity.week_start(day) in self.frozen:
+                day += timedelta(days=1)
+                continue
             free = self.capacity(center, day, unit) - self.used.get((center.id, day), 0)
             if free > TINY:
                 take = min(free, remaining)
@@ -270,35 +339,38 @@ def plan_order(floor, order, loads, relaxation_hours):
             start = floor.today if previous_end is None else previous_end + _offset(transit + wait)
             days = floor.allocate(center, max(start, floor.today), share, unit)
             if days:
-                options.append((days[-1][0], transit, center.code, center, days))
+                rank = floor.changeover_rank(center, order.bulletin_id) if stage == "sewing" else 0
+                options.append((days[-1][0], rank, transit, center.code, center, days))
         if len(options) < lines:
             plan.problems.append(
                 f"Not enough {department} capacity within {HORIZON_DAYS} days to plan this stage."
             )
             plan.finish = None
             return plan
-        options.sort(key=lambda option: option[:3])
+        options.sort(key=lambda option: option[:4])
         chosen = options[:lines]
-        for _, _, _, center, days in chosen:
+        for *_, center, days in chosen:
             floor.commit(center, days)
+            if stage == "sewing":
+                floor.last_bulletin[center.id] = order.bulletin_id
             plan.bookings.extend((stage, center.id, day, quantity, unit) for day, quantity in days)
         start = min(days[0][0] for *_, days in chosen)
         end = max(days[-1][0] for *_, days in chosen)
         plan.steps.append(
             Step(
                 stage,
-                [option[3] for option in chosen],
+                [option[4] for option in chosen],
                 start,
                 end,
                 load.quantity,
                 unit,
                 load.working,
-                chosen[0][1],
+                chosen[0][2],
                 wait,
             )
         )
         plan.start = plan.start or start
-        previous_end, previous_site = end, chosen[0][3].site_id
+        previous_end, previous_site = end, chosen[0][4].site_id
     plan.finish = previous_end
     return plan
 
@@ -351,16 +423,23 @@ def open_orders(company_id):
     ).all()
 
 
-def simulate(company_id, today=None, overrides=None):
+def fixed_ids(company_id, orders, frozen=None):
+    """Orders whose plan is kept as booked: released, or with work in a frozen week."""
+    locked = attendance.frozen_order_ids(company_id, frozen)
+    return {o.id for o in orders if o.status == "released" or o.id in locked}
+
+
+def simulate(company_id, today=None, overrides=None, extra_overtime=None):
     """Plan every open order in memory. `overrides` = {order_id: {field: value}} for what-ifs.
 
     Returns (plans by order id, the orders as planned, the floor).
     """
     today = today or date.today()
     overrides = overrides or {}
-    floor = Floor(company_id, today)
+    floor = Floor(company_id, today, extra_overtime)
     orders = open_orders(company_id)
-    released = [o for o in orders if o.status == "released"]
+    fixed = fixed_ids(company_id, orders, floor.frozen)
+    released = [o for o in orders if o.id in fixed]
     if released:
         for booking in db.session.scalars(
             select(CapacityBooking).where(
@@ -370,9 +449,14 @@ def simulate(company_id, today=None, overrides=None):
         ):
             key = (booking.work_center_id, booking.day)
             floor.used[key] = floor.used.get(key, Decimal(0)) + booking.quantity
+    from app.services import changeover
+
+    floor.machine_sets = changeover.machine_sets(company_id, [o.bulletin_id for o in orders])
+    if released:
+        floor.last_bulletin = changeover.last_bulletins(company_id, released)
     candidates = []
     for order in orders:
-        if order.status == "released":
+        if order.id in fixed:
             continue
         view = SimpleNamespace(
             **{c.name: getattr(order, c.name) for c in ProductionOrder.__table__.columns}
@@ -501,6 +585,55 @@ def _clean(company_id, values):
     }
 
 
+clean_order = _clean
+
+
+def record_amendment(company_id, order, values, reason):
+    """Log a quantity or ex-factory change on an existing order (append-only)."""
+    from app.models.factory import OrderAmendment
+    from app.policies import membership_for
+
+    new_quantity = values.get("quantity", order.quantity)
+    new_date = values.get("ex_factory_on", order.ex_factory_on)
+    if new_quantity == order.quantity and new_date == order.ex_factory_on:
+        return None
+    text = str(reason or "").strip()
+    if len(text) < 3 or len(text) > 200 or "\x00" in text:
+        raise DomainError("Say why the quantity or ex-factory date changed (3–200 characters).")
+    row = OrderAmendment(
+        organization_id=company_id,
+        production_order_id=order.id,
+        old_quantity=order.quantity,
+        new_quantity=new_quantity,
+        old_ex_factory_on=order.ex_factory_on,
+        new_ex_factory_on=new_date,
+        reason=text,
+        amended_by_id=membership_for(company_id).id,
+    )
+    db.session.add(row)
+    audit(
+        company_id,
+        "factory.order_amended",
+        "production_orders",
+        order.id,
+        {"quantity": new_quantity},
+    )
+    return row
+
+
+def amendments(company_id, order_id):
+    from app.models.factory import OrderAmendment
+
+    return db.session.scalars(
+        select(OrderAmendment)
+        .where(
+            OrderAmendment.organization_id == company_id,
+            OrderAmendment.production_order_id == order_id,
+        )
+        .order_by(OrderAmendment.created_at.desc())
+    ).all()
+
+
 def save_order(company_id, values, order_id=None, version=None, today=None):
     """Create or change an order, then re-plan everything so priorities stay consistent."""
     require(company_id, "factory.plan")
@@ -513,9 +646,19 @@ def save_order(company_id, values, order_id=None, version=None, today=None):
                 raise DomainError("This order changed; reload before saving.")
             if order.status not in ("draft", "planned"):
                 raise DomainError("Released, completed and cancelled orders cannot be edited.")
+            if order.id in attendance.frozen_order_ids(company_id):
+                raise DomainError(
+                    "This order has work in a frozen week; unfreeze the week to change it."
+                )
         else:
             order = ProductionOrder(organization_id=company_id, status="draft")
-        for name, value in _clean(company_id, values).items():
+        clean = _clean(company_id, values)
+        if order_id:
+            reason = values.get("amendment_reason")
+            if not str(reason or "").strip() and order.status == "draft":
+                reason = "Changed before the order was planned"
+            record_amendment(company_id, order, clean, reason)
+        for name, value in clean.items():
             setattr(order, name, value)
         db.session.add(order)
         db.session.flush()
@@ -564,6 +707,8 @@ def transition(company_id, order_id, action, version, today=None):
         if action == "release" and order.planned_finish_on is None:
             raise DomainError("Only an order with a complete plan can be released.")
         order.status = target
+        if action == "complete":
+            order.completed_at = now()
         if action == "cancel":
             db.session.execute(
                 delete(CapacityBooking).where(

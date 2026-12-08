@@ -2,13 +2,13 @@
 {% from 'factory/_clients.html' import client_chip, client_mark with context %}
 {% block title %}{{ order.reference }} · Production order{% endblock %}
 {% block content %}
-{% set editable = order.status in ('draft', 'planned') %}
+{% set editable = order.status in ('draft', 'planned') and not frozen %}
 <p class="back-link"><a href="{{ url_for('planning.orders', company_id=company_id) }}">Production orders</a></p>
 <div class="record-head">
   <div>
     <h1>{{ order.reference }} · {{ style.name }}</h1>
     {% set badge = style_client(company_id, style) %}
-    <p class="record-meta">{% if badge %}{{ client_chip(badge, company_id) }}{% endif %}{{ order.status|tag }}{% if slack is not none and order.status in ('planned', 'released') %}{% if slack < 0 %}<span class="tag tag-bad">{{ -slack }} day{{ 's' if slack != -1 }} late</span>{% else %}<span class="tag tag-good">{{ slack }} day{{ 's' if slack != 1 }} spare</span>{% endif %}{% endif %}<span>{{ style.code }} · {{ order.colour }} · priority {{ order.priority }}</span></p>
+    <p class="record-meta">{% if badge %}{{ client_chip(badge, company_id) }}{% endif %}{{ order.status|tag }}{% if slack is not none and order.status in ('planned', 'released') %}{% if slack < 0 %}<span class="tag tag-bad">{{ -slack }} day{{ 's' if slack != -1 }} late</span>{% else %}<span class="tag tag-good">{{ slack }} day{{ 's' if slack != 1 }} spare</span>{% endif %}{% endif %}{% if risk %}<a class="tag {{ {'critical': 'tag-bad', 'warning': 'tag-waiting', 'caution': 'tag-waiting'}.get(risk.level, 'tag-good') }}" href="{{ url_for('planner.risk', company_id=company_id) }}" title="{{ risk.explanation }}">Delay risk: {{ risk.name }}</a>{% endif %}<span>{{ style.code }} · {{ order.colour }} · priority {{ order.priority }}</span></p>
   </div>
   {% if can_manage %}
   <div class="page-actions">
@@ -27,6 +27,8 @@
   <div class="{{ 'is-alert' if slack is not none and slack < 0 }}"><dt>Planned finish · ex-factory</dt><dd>{% if order.planned_finish_on %}{{ order.planned_finish_on.strftime('%d %b') }}{% else %}—{% endif %}<small class="fine-print"> · {{ order.ex_factory_on.strftime('%d %b') }}</small></dd></div>
 </dl>
 
+{% if frozen %}<div class="alert alert-info" role="status">This order has work in a frozen week, so its plan is locked. Unfreeze the week on the <a href="{{ url_for('planner.attendance_grid', company_id=company_id) }}">attendance page</a> to change it.</div>{% endif %}
+{% if risk %}<p class="fine-print">Delay risk: {{ risk.explanation }}</p>{% endif %}
 {% for problem in problems %}<div class="alert alert-warning" role="status">{{ problem }}</div>{% endfor %}
 
 <div class="split">
@@ -50,6 +52,33 @@
       {% endfor %}
       </ol>
     </section>
+
+    {% if milestones %}
+    <section class="section" aria-labelledby="cp-heading">
+      <div class="section-head"><h2 id="cp-heading">Critical path</h2><a class="section-note" href="{{ url_for('planner.critical_path', company_id=company_id) }}">All orders</a></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th scope="col">Milestone</th><th scope="col">Owner</th><th scope="col">Due</th><th scope="col">Status</th>{% if can_plan %}<th scope="col"><span class="visually-hidden">Record</span></th>{% endif %}</tr></thead>
+        <tbody>{% for m in milestones %}
+          <tr>
+            <td>{{ m.template.name }}<div class="fine-print">{{ m.template.code }}</div></td>
+            <td>{{ m.template.owner }}</td>
+            <td>{{ m.due|day if m.due else '—' }}</td>
+            <td>{% include 'planner/_milestone_state.html' %}</td>
+            {% if can_plan %}<td>{% include 'planner/_milestone_form.html' %}</td>{% endif %}
+          </tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </section>
+    {% endif %}
+
+    {% if amendments %}
+    <section class="section" aria-labelledby="am-heading">
+      <div class="section-head"><h2 id="am-heading">Amendments</h2><span class="section-note">Every change of pieces or ex-factory date, newest first</span></div>
+      <ul class="list-plain">{% for a in amendments %}
+        <li><strong>{{ a.created_at|when }}</strong>: {% if a.old_quantity != a.new_quantity %}pieces {{ '{:,}'.format(a.old_quantity) }} → {{ '{:,}'.format(a.new_quantity) }}{% endif %}{% if a.old_quantity != a.new_quantity and a.old_ex_factory_on != a.new_ex_factory_on %}; {% endif %}{% if a.old_ex_factory_on != a.new_ex_factory_on %}ex-factory {{ a.old_ex_factory_on|day }} → {{ a.new_ex_factory_on|day }}{% endif %}<div class="fine-print">{{ a.reason }}</div></li>
+      {% endfor %}</ul>
+    </section>
+    {% endif %}
   </div>
 
   <aside class="rail" aria-label="What if">

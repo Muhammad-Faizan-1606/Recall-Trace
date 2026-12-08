@@ -4,6 +4,7 @@ Worked example: end-line, 30 pieces checked, 3 pieces with defects, defects 2 sk
 (on operation B) + 2 open seam = 4 → DHU 13.3, defect rate 10%.
 """
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -135,7 +136,9 @@ def test_quality_screens_and_permissions(floor, client):  # noqa: F811
     base = f"/companies/{company_id}/factory"
     page = client.get(f"{base}/floor/{floor.center.id}?day={TODAY.isoformat()}")
     assert page.status_code == 200 and "Record a quality check" in page.text
-    values, _ = check_values(floor)
+    # Through HTTP the real date applies, so record the check for today (inside the
+    # back-dating window) rather than the fixture's fixed day.
+    values, _ = check_values(floor, day=date.today().isoformat())
     response = client.post(
         f"{base}/floor/{floor.center.id}/quality",
         data={"csrf_token": csrf(page), "version": "0", **values},

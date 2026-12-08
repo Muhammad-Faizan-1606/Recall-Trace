@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% from 'factory/_clients.html' import client_chip with context %}
+{% block title %}Buyer schedules · {{ company.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Buyer schedules</h1>
+  <p>Each client's orders with sewing dates, planned finish and ex-factory. Print one, download it as CSV, or share a read-only link that expires and can be revoked.</p></div>
+</div>
+<div class="table-responsive"><table class="table">
+  <thead><tr><th scope="col">Client</th><th scope="col" class="num">Orders</th>{% for key in ('on_track', 'at_risk', 'late', 'unplanned', 'shipped') %}<th scope="col" class="num">{{ names[key] }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for badge, total, counts in rows %}
+    <tr><td>{{ client_chip(badge, company_id, false) }} <a href="{{ url_for('buyer.schedule', company_id=company_id, partner_id=badge.partner_id) }}">{{ badge.name }}</a></td><td class="num">{{ total }}</td>
+    {% for key in ('on_track', 'at_risk', 'late', 'unplanned', 'shipped') %}<td class="num">{% if counts.get(key) %}<span class="{{ 'text-danger fw-semibold' if key == 'late' }}">{{ counts[key] }}</span>{% else %}<span class="fine-print">0</span>{% endif %}</td>{% endfor %}</tr>
+  {% else %}<tr><td colspan="7" class="empty">No clients yet. Mark a partner as a customer and give its styles a buyer.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

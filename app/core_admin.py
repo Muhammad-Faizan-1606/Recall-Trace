@@ -292,6 +292,7 @@ def seed_factory_demo(owner_email, owner_of):
         seed_floor,
         seed_maintenance,
         seed_orders,
+        seed_planner,
         seed_quality,
         seed_styles,
         seed_trace,
@@ -317,6 +318,7 @@ def seed_factory_demo(owner_email, owner_of):
         report += seed_alerts(organization, member)
         report += seed_trace(organization, member)
         report += seed_clients(organization, member)
+        report += seed_planner(organization, member)
         db.session.commit()
     click.echo(f"{NAME}: {'created' if created else 'already present'}; owner access confirmed.")
     for line in report or ["Factory register already present; nothing changed."]:

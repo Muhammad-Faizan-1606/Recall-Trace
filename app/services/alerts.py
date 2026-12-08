@@ -15,6 +15,9 @@ Rules (blueprint section 3.6):
                     50 checked pieces (critical above twice the limit)
     maintenance     preventive jobs past their due date with no ticket opened, one alert per
                     plan carrying the count (critical once any is two weeks overdue)
+    milestone       a critical-path milestone of an open order past its due date and not
+                    recorded as done (critical once sewing starts within 7 days or the
+                    milestone is a week late)
 
 `scan` is idempotent: one unresolved alert per condition, refreshed while it persists and
 marked cleared when it goes away. People acknowledge, assign and resolve alerts.
@@ -325,6 +328,33 @@ def maintenance_findings(company_id, day):
     return found
 
 
+def milestone_findings(company_id, day):
+    from app.services import milestones
+
+    found = []
+    starts = None
+    late = milestones.overdue(company_id, day)
+    if late:
+        starts = milestones.sewing_starts(company_id, list({order.id for order, _ in late}))
+    for order, item in late:
+        days = (day - item.due).days
+        sewing = (starts or {}).get(order.id)
+        urgent = days >= 7 or (sewing is not None and (sewing - day).days <= 7)
+        found.append(
+            Finding(
+                "milestone_overdue",
+                "critical" if urgent else "warning",
+                f"ms:{order.id}:{item.template.id}:{item.due.isoformat()}",
+                f"{order.reference}: {item.template.name} is {days} day"
+                f"{'s' if days != 1 else ''} overdue",
+                f"Due {item.due:%d %b} ({item.template.owner}). Record it as done on the "
+                "critical path page once it has happened, or follow up with the owner.",
+                production_order_id=order.id,
+            )
+        )
+    return found
+
+
 def quality_findings(company_id, day):
     from app.services import linequality
 
@@ -360,6 +390,7 @@ def findings(company_id, day, moment):
         quality_findings(company_id, day)
         + maintenance_findings(company_id, day)
         + order_findings(company_id)
+        + milestone_findings(company_id, day)
         + relaxation_findings(company_id)
         + machine_findings(company_id, moment, day)
         + efficiency_findings(company_id, day)

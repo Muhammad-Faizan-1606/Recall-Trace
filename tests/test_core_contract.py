@@ -45,6 +45,14 @@ FACTORY_TABLES = {
     "line_quality_checks",
     "line_check_defects",
     "client_brands",
+    "line_attendance",
+    "frozen_weeks",
+    "milestone_templates",
+    "order_milestones",
+    "plan_baselines",
+    "baseline_lines",
+    "buyer_share_links",
+    "order_amendments",
 }
 
 
@@ -54,7 +62,7 @@ def test_schema_matches_selected_72_core_models():
     )
     expected = {m["table"] for m in schema["models"] if m["phase"] == "Core"}
     assert len(expected) == 72
-    # The 72 Core models plus exactly the Factory Suite tables (migrations f01a01 to f10a01).
+    # The 72 Core models plus exactly the Factory Suite tables (migrations f01a01 to f11a01).
     assert set(db.metadata.tables) == expected | FACTORY_TABLES
 
 

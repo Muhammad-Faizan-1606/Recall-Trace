@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Plan vs actual · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
+<div class="page-head">
+  <div><h1>Plan vs actual</h1>
+  <p>Lock a week's plan as its baseline, then compare what each line actually sewed against it. A line meets plan at 90% of its baseline pieces. Later re-plans never change a locked baseline.</p></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('planner.adherence_csv', company_id=company_id, week=monday.isoformat()) }}">Download CSV</a></div>
+</div>
+
+<nav aria-label="Weeks"><ul class="tabs">
+  <li><a href="{{ url_for('planner.adherence_week', company_id=company_id, week=prev_week.isoformat()) }}">← Previous week</a></li>
+  <li><a href="{{ url_for('planner.adherence_week', company_id=company_id) }}"{% if monday == this_week %} aria-current="page"{% endif %}>This week</a></li>
+  <li><a href="{{ url_for('planner.adherence_week', company_id=company_id, week=next_week.isoformat()) }}">Next week →</a></li>
+</ul></nav>
+
+<h2 class="h5 mt-3">Week of {{ monday|day }}</h2>
+{% if result.baseline %}
+<p class="fine-print">Baseline locked {{ result.baseline.created_at|when }}{% if result.baseline.note %} · {{ result.baseline.note }}{% endif %}</p>
+<dl class="facts">
+  <div><dt>Adherence</dt><dd>{{ '%.0f%%'|format(result.adherence) if result.adherence is not none else '—' }}</dd></div>
+  <div><dt>Planned pieces</dt><dd>{{ result.planned|qty }}</dd></div>
+  <div><dt>Sewn</dt><dd>{{ result.actual|qty }}</dd></div>
+  <div><dt>Lines with output</dt><dd>{{ result.with_output|length }} of {{ result.rows|length }}</dd></div>
+</dl>
+<div class="table-responsive"><table class="table">
+  <thead><tr><th scope="col">Order</th><th scope="col">Line</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Sewn</th><th scope="col" class="num">Variance</th><th scope="col">Result</th></tr></thead>
+  <tbody>{% for r in result.rows %}
+    <tr><td><a href="{{ url_for('planning.order', company_id=company_id, order_id=r.order.id) }}">{{ r.order.reference }}</a></td><td>{{ r.line.code }}</td><td class="num">{{ r.planned|qty }}</td><td class="num">{{ r.actual|qty }}</td><td class="num">{{ '%+d'|format(r.variance) }}</td>
+    <td>{% set tags = {'met': ('tag-good', 'Met'), 'short': ('tag-waiting', 'Short'), 'missing': ('tag-bad', 'No output'), 'waiting': ('', 'In progress')} %}<span class="tag {{ tags[r.state][0] }}">{{ tags[r.state][1] }}</span>{% if r.percent is not none %} <span class="fine-print">{{ '%.0f'|format(r.percent) }}%</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="empty">No sewing was planned in this week's baseline.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<section class="panel next-step"><h2>No baseline for this week</h2>
+<p>{% if monday < this_week %}This week was never locked, so there is nothing fixed to compare against.{% else %}Lock the week once its plan is agreed. The baseline records the pieces each line should sew that week.{% endif %}</p>
+{% if can_plan and monday in lockable %}
+<form method="post" action="{{ url_for('planner.adherence_lock', company_id=company_id) }}">{{ action_form.hidden_tag() }}<input type="hidden" name="week_start" value="{{ monday.isoformat() }}">
+  <label class="form-label" for="lock-note">Note (optional)</label><input class="form-control mb-2" id="lock-note" name="note" maxlength="200">
+  <button class="btn btn-primary" type="submit">Lock week of {{ monday|day }} as baseline</button></form>
+{% endif %}</section>
+{% endif %}
+{% if result.baseline and can_plan and monday in lockable %}
+<details class="inline-form mt-2"><summary class="btn btn-sm btn-outline-secondary">Lock a newer baseline</summary>
+<form method="post" action="{{ url_for('planner.adherence_lock', company_id=company_id) }}">{{ action_form.hidden_tag() }}<input type="hidden" name="week_start" value="{{ monday.isoformat() }}"><label class="form-label" for="relock-note">Why re-baseline?</label><input class="form-control mb-2" id="relock-note" name="note" maxlength="200" required><button class="btn btn-sm btn-primary" type="submit">Lock again</button><p class="fine-print">The earlier baseline is kept; the newest one is compared.</p></form></details>
+{% endif %}
+
+<section class="section" aria-labelledby="hist-heading">
+  <div class="section-head"><h2 id="hist-heading">Last eight weeks</h2></div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th scope="col">Week</th><th scope="col" class="num">Lines with output</th><th scope="col" class="num">Adherence</th></tr></thead>
+    <tbody>{% for week_monday, percent, counted in history %}<tr><td><a href="{{ url_for('planner.adherence_week', company_id=company_id, week=week_monday.isoformat()) }}">{{ week_monday|day }}</a></td><td class="num">{{ counted }}</td><td class="num">{{ '%.0f%%'|format(percent) if percent is not none else '—' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

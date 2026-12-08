@@ -10,14 +10,26 @@ from sqlalchemy import select
 from wtforms import IntegerField, SelectField, StringField
 from wtforms.fields import DateField
 from wtforms.fields.choices import SelectChoice
-from wtforms.validators import DataRequired, InputRequired, Length, NumberRange
+from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional
 
 from app.blueprints.factory import context
 from app.extensions import db
 from app.forms import ActionForm, trimmed
 from app.models.factory import ProductionOrder, SiteTransitTime, Style, WorkCenter
 from app.policies import require
-from app.services import alerts, clients, engineering, planning, visuals
+from app.services import (
+    adherence,
+    alerts,
+    attendance,
+    clients,
+    engineering,
+    milestones,
+    planning,
+    visuals,
+)
+from app.services import (
+    order_import as importer,
+)
 from app.services.business import DomainError, scoped
 from app.services.capacity import q as capacity_round
 from app.services.jobroles import permission_codes
@@ -96,6 +108,13 @@ class OrderForm(ActionForm):
         default=0,
         validators=[InputRequired(), NumberRange(0, 10)],
         description="Screen-print impressions per garment; 0 skips printing.",
+    )
+    amendment_reason = StringField(
+        "Reason for changing quantity or date",
+        validators=[Optional(), Length(max=200)],
+        filters=[lambda value: trimmed(str(value)) if value is not None else value],
+        description="Needed when a planned order's pieces or ex-factory date change; "
+        "kept in the order's amendment history.",
     )
 
 
@@ -317,6 +336,8 @@ def order_editor(company_id, order_id=None):
         flash("Released, completed and cancelled orders cannot be edited.", "danger")
         return redirect(url_for("planning.order", company_id=company_id, order_id=order.id))
     form = OrderForm(obj=order)
+    if order is None:
+        del form.amendment_reason
     form.style_id.choices = orderable_styles(company_id)
     if request.method == "GET":
         form.version.data = str(order.version if order else 0)
@@ -523,8 +544,21 @@ def order(company_id, order_id):
         if row.id in plans:
             problems = plans[row.id].problems
     fabric_kg = loads["dyeing"].quantity / planning.DYE_FACTOR if "dyeing" in loads else Decimal(0)
+    risk = (
+        adherence.risks(company_id, [row]).get(row.id)
+        if row.status in ("planned", "released")
+        else None
+    )
     return render_template(
         "factory/order.html",
+        milestones=milestones.statuses(company_id, [row]).get(row.id, [])
+        if row.status in milestones.OPEN
+        else [],
+        amendments=planning.amendments(company_id, row.id),
+        risk=risk,
+        frozen=row.id in attendance.frozen_order_ids(company_id),
+        can_plan="factory.plan" in permission_codes(company_id),
+        today=date.today(),
         order=row,
         style=style,
         sam=sam,
@@ -587,3 +621,70 @@ def order_action(company_id, order_id, action):
             "success",
         )
     return redirect(url_for("planning.order", company_id=company_id, order_id=order_id), code=303)
+
+
+# ---------- Order import ----------
+
+
+@bp.route("/orders/import", methods=["GET", "POST"])
+@login_required
+def order_import(company_id):
+    """Upload or paste a CSV, see every row checked, then import the valid ones."""
+    ctx = context(company_id, area="planning")
+    require(company_id, "factory.plan")
+    rows, text_value, status = None, "", 200
+    if request.method == "POST":
+        form = ActionForm()
+        if not form.validate_on_submit():
+            abort(400)
+        upload = request.files.get("file")
+        if upload and upload.filename:
+            data = upload.stream.read(importer.MAX_BYTES + 1)
+            try:
+                text_value = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                text_value = data.decode("cp1252", errors="replace")
+        else:
+            text_value = request.form.get("rows", "")
+        update = request.form.get("existing") == "update"
+        try:
+            if request.form.get("step") == "import":
+                counts = importer.run(company_id, text_value, update_existing=update)
+                alerts.scan_quietly(company_id)
+                flash(
+                    f"{counts['created']} orders imported, {counts['updated']} updated, "
+                    f"{counts['skipped']} skipped, {counts['errors']} with errors; "
+                    "every open order re-planned.",
+                    "success",
+                )
+                return redirect(url_for("planning.orders", company_id=company_id), code=303)
+            rows = importer.check(company_id, text_value)
+        except DomainError as exc:
+            flash(str(exc), "danger")
+            status = 422
+    counts = {}
+    for row in rows or []:
+        counts[row.kind] = counts.get(row.kind, 0) + 1
+    return render_template(
+        "planner/order_import.html",
+        rows=rows,
+        counts=counts,
+        text_value=text_value,
+        action_form=ActionForm(version="1"),
+        max_rows=importer.MAX_ROWS,
+        **ctx,
+    ), status
+
+
+@bp.get("/orders/import/template.csv")
+@login_required
+def order_import_template(company_id):
+    context(company_id, area="planning")
+    return (
+        importer.TEMPLATE,
+        200,
+        {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": "attachment; filename=production-orders-template.csv",
+        },
+    )

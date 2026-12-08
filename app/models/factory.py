@@ -354,6 +354,8 @@ class ProductionOrder(Owned, db.Model):
     planned_start_on: Mapped[date | None] = mapped_column(db.Date)
     planned_finish_on: Mapped[date | None] = mapped_column(db.Date)
     planned_at: Mapped[datetime | None] = mapped_column(db.DateTime(timezone=True))
+    # When the order was marked complete; on-time delivery compares it with ex-factory.
+    completed_at: Mapped[datetime | None] = mapped_column(db.DateTime(timezone=True))
     __table_args__ = (
         *identity("reference"),
         tenant_fk("style_id", "styles"),
@@ -680,6 +682,7 @@ ALERT_KINDS = (
     "relaxation_breach",
     "maintenance_overdue",
     "quality_dhu",
+    "milestone_overdue",
 )
 ALERT_SEVERITIES = ("info", "warning", "critical")
 ALERT_STATUSES = ("open", "acknowledged", "resolved")
@@ -918,4 +921,174 @@ class ClientBrand(Owned, db.Model):
             "(octet_length(logo_png) BETWEEN 1 AND 262144 AND length(logo_sha256) = 64)",
             name="logo",
         ),
+    )
+
+
+# ---------- Step 9: planner features from the MCM base project ----------
+# See documentation/docs/15_MCM_Comparison.md (gaps G1-G8).
+
+MILESTONE_ANCHORS = ("plan_start", "sewing_start", "ex_factory")
+
+
+def _monday(field):
+    return CheckConstraint(f"extract(isodow from {field}) = 1", name=f"{field}_monday")
+
+
+class LineAttendance(Owned, db.Model):
+    """One sewing line's week: operators absent all week and overtime worked per day.
+
+    Capacity that week = rate x (stations - absent) / stations x (shift hours + overtime).
+    """
+
+    __tablename__ = "line_attendance"
+    work_center_id: Mapped[uuid.UUID] = mapped_column()
+    week_start: Mapped[date] = mapped_column(db.Date)
+    absent_operators: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Extra minutes each present operator works on every working day of the week.
+    overtime_minutes: Mapped[int] = mapped_column(default=0, server_default="0")
+    note: Mapped[str | None] = mapped_column(db.String(200))
+    __table_args__ = (
+        *identity("work_center_id", "week_start"),
+        tenant_fk("work_center_id", "work_centers"),
+        _monday("week_start"),
+        CheckConstraint("absent_operators BETWEEN 0 AND 500", name="absent_operators"),
+        CheckConstraint("overtime_minutes BETWEEN 0 AND 240", name="overtime_minutes"),
+    )
+
+
+class FrozenWeek(Owned, db.Model):
+    """An execution lock: work booked in this week stays as it is and nothing new is placed."""
+
+    __tablename__ = "frozen_weeks"
+    week_start: Mapped[date] = mapped_column(db.Date)
+    frozen_by_id: Mapped[uuid.UUID | None] = mapped_column()
+    note: Mapped[str | None] = mapped_column(db.String(200))
+    __table_args__ = (
+        *identity("week_start"),
+        tenant_fk("frozen_by_id", "memberships"),
+        _monday("week_start"),
+    )
+
+
+class MilestoneTemplate(Owned, db.Model):
+    """A critical-path milestone every order must pass, due a number of days before an anchor."""
+
+    __tablename__ = "milestone_templates"
+    code: Mapped[str] = mapped_column(db.String(12))
+    name: Mapped[str] = mapped_column(db.String(80))
+    owner: Mapped[str] = mapped_column(db.String(60))
+    anchor: Mapped[str] = mapped_column(db.String(20))
+    days_before: Mapped[int] = mapped_column()
+    sequence: Mapped[int] = mapped_column()
+    archived_at: Mapped[datetime | None] = mapped_column(db.DateTime(timezone=True))
+    __table_args__ = (
+        *identity("code"),
+        _in("anchor", MILESTONE_ANCHORS),
+        CheckConstraint("days_before BETWEEN 0 AND 180", name="days_before"),
+        CheckConstraint("sequence BETWEEN 1 AND 99", name="sequence"),
+        CheckConstraint("code ~ '^[A-Z0-9-]{1,12}$'", name="code"),
+    )
+
+
+class OrderMilestone(Owned, db.Model):
+    """The record that one order passed one milestone: when, and who confirmed it."""
+
+    __tablename__ = "order_milestones"
+    production_order_id: Mapped[uuid.UUID] = mapped_column()
+    template_id: Mapped[uuid.UUID] = mapped_column()
+    completed_on: Mapped[date] = mapped_column(db.Date)
+    completed_by_id: Mapped[uuid.UUID | None] = mapped_column()
+    note: Mapped[str | None] = mapped_column(db.String(200))
+    __table_args__ = (
+        *identity("production_order_id", "template_id"),
+        tenant_fk("production_order_id", "production_orders"),
+        tenant_fk("template_id", "milestone_templates"),
+        tenant_fk("completed_by_id", "memberships"),
+    )
+
+
+class PlanBaseline(Owned, db.Model):
+    """A locked copy of one week's sewing plan, the yardstick for schedule adherence.
+
+    Append-only: a later baseline for the same week supersedes it; none is ever changed.
+    """
+
+    __tablename__ = "plan_baselines"
+    week_start: Mapped[date] = mapped_column(db.Date)
+    locked_by_id: Mapped[uuid.UUID | None] = mapped_column()
+    note: Mapped[str | None] = mapped_column(db.String(200))
+    __table_args__ = (
+        UniqueConstraint("organization_id", "id"),
+        tenant_fk("locked_by_id", "memberships"),
+        _monday("week_start"),
+        db.Index("ix_plan_baselines_week", "organization_id", "week_start"),
+    )
+
+
+class BaselineLine(Owned, db.Model):
+    """Pieces one order was planned to sew on one line in the baseline week (append-only)."""
+
+    __tablename__ = "baseline_lines"
+    baseline_id: Mapped[uuid.UUID] = mapped_column()
+    production_order_id: Mapped[uuid.UUID] = mapped_column()
+    work_center_id: Mapped[uuid.UUID] = mapped_column()
+    planned_pieces: Mapped[int] = mapped_column()
+    __table_args__ = (
+        *identity("baseline_id", "production_order_id", "work_center_id"),
+        tenant_fk("baseline_id", "plan_baselines"),
+        tenant_fk("production_order_id", "production_orders"),
+        tenant_fk("work_center_id", "work_centers"),
+        CheckConstraint("planned_pieces BETWEEN 1 AND 10000000", name="planned_pieces"),
+    )
+
+
+class BuyerShareLink(Owned, db.Model):
+    """A revocable read-only link to one client's shipment schedule.
+
+    Only the SHA-256 of the token is stored; the token itself is shown once when created.
+    """
+
+    __tablename__ = "buyer_share_links"
+    partner_id: Mapped[uuid.UUID] = mapped_column()
+    token_sha256: Mapped[str] = mapped_column(db.String(64), unique=True)
+    label: Mapped[str] = mapped_column(db.String(80))
+    expires_at: Mapped[datetime] = mapped_column(db.DateTime(timezone=True))
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column()
+    revoked_at: Mapped[datetime | None] = mapped_column(db.DateTime(timezone=True))
+    revoked_by_id: Mapped[uuid.UUID | None] = mapped_column()
+    last_viewed_at: Mapped[datetime | None] = mapped_column(db.DateTime(timezone=True))
+    view_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    __table_args__ = (
+        UniqueConstraint("organization_id", "id"),
+        tenant_fk("partner_id", "partners"),
+        tenant_fk("created_by_id", "memberships"),
+        tenant_fk("revoked_by_id", "memberships"),
+        CheckConstraint("token_sha256 ~ '^[0-9a-f]{64}$'", name="token_sha256"),
+        CheckConstraint("expires_at > created_at", name="expiry"),
+        CheckConstraint("(revoked_at IS NULL) = (revoked_by_id IS NULL)", name="revocation"),
+        CheckConstraint("view_count >= 0", name="view_count"),
+    )
+
+
+class OrderAmendment(Owned, db.Model):
+    """A change to an order's quantity or ex-factory date, with the reason (append-only)."""
+
+    __tablename__ = "order_amendments"
+    production_order_id: Mapped[uuid.UUID] = mapped_column()
+    old_quantity: Mapped[int] = mapped_column()
+    new_quantity: Mapped[int] = mapped_column()
+    old_ex_factory_on: Mapped[date] = mapped_column(db.Date)
+    new_ex_factory_on: Mapped[date] = mapped_column(db.Date)
+    reason: Mapped[str] = mapped_column(db.String(200))
+    amended_by_id: Mapped[uuid.UUID | None] = mapped_column()
+    __table_args__ = (
+        UniqueConstraint("organization_id", "id"),
+        tenant_fk("production_order_id", "production_orders"),
+        tenant_fk("amended_by_id", "memberships"),
+        CheckConstraint(
+            "old_quantity <> new_quantity OR old_ex_factory_on <> new_ex_factory_on",
+            name="changed",
+        ),
+        CheckConstraint("length(trim(reason)) >= 3", name="reason"),
+        db.Index("ix_order_amendments_order", "organization_id", "production_order_id"),
     )

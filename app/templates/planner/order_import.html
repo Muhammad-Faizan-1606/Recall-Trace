@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}Import orders · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('planning.orders', company_id=company_id) }}">Production orders</a></p>
+<div class="page-head">
+  <div><h1>Import orders</h1>
+  <p>Upload or paste a CSV of up to {{ max_rows }} orders. Every row is checked with the same rules as the order form and shown before anything is saved. New orders arrive as drafts; existing orders can be updated, which records an amendment.</p></div>
+  <div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('planning.order_import_template', company_id=company_id) }}">Download template</a></div>
+</div>
+{% if rows is none %}
+<form method="post" enctype="multipart/form-data" action="{{ url_for('planning.order_import', company_id=company_id) }}">{{ action_form.hidden_tag() }}
+  <p class="fine-print">Columns: reference, style (code), colour, quantity, ex_factory (YYYY-MM-DD or DD/MM/YYYY); optional priority, sewing_lines, prints_per_piece.</p>
+  <div class="mb-3"><label class="form-label" for="file">CSV file</label><input class="form-control" id="file" name="file" type="file" accept=".csv,text/csv"></div>
+  <div class="mb-3"><label class="form-label" for="rows">…or paste the rows</label><textarea class="form-control font-monospace" id="rows" name="rows" rows="8">{{ text_value }}</textarea></div>
+  <button class="btn btn-primary" type="submit" name="step" value="check">Check rows</button>
+</form>
+{% else %}
+<dl class="facts">
+  <div><dt>New</dt><dd>{{ counts.get('new', 0) }}</dd></div>
+  <div><dt>Existing</dt><dd>{{ counts.get('update', 0) }}</dd></div>
+  <div><dt>Unchanged or locked</dt><dd>{{ counts.get('skip', 0) }}</dd></div>
+  <div class="{{ 'is-alert' if counts.get('error') }}"><dt>Errors</dt><dd>{{ counts.get('error', 0) }}</dd></div>
+</dl>
+<div class="table-responsive"><table class="table">
+  <thead><tr><th scope="col">Row</th><th scope="col">Reference</th><th scope="col">Style</th><th scope="col">Colour</th><th scope="col" class="num">Pieces</th><th scope="col">Ex-factory</th><th scope="col">Result</th></tr></thead>
+  <tbody>{% for row in rows %}
+    <tr><td>{{ row.number }}</td><td>{{ row.values.reference or row.raw.get('reference', '') }}</td><td>{{ row.raw.get('style', '') }}</td><td>{{ row.values.colour or row.raw.get('colour', '') }}</td><td class="num">{{ row.values.quantity|qty if row.values.quantity else row.raw.get('quantity', '') }}</td><td>{{ row.values.ex_factory_on|day if row.values.ex_factory_on else row.raw.get('ex_factory', '') }}</td>
+    <td>{% if row.kind == 'error' %}<span class="tag tag-bad">Error</span> <span class="fine-print">{{ row.problem }}</span>{% elif row.kind == 'update' %}<span class="tag tag-waiting">Existing</span> <span class="fine-print">{{ row.existing.quantity|qty }} pcs, {{ row.existing.ex_factory_on|day }} now</span>{% elif row.kind == 'skip' %}<span class="tag">Skipped</span> <span class="fine-print">{{ row.problem }}</span>{% else %}<span class="tag tag-good">New</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="empty">No rows found.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if counts.get('new') or counts.get('update') %}
+<form method="post" action="{{ url_for('planning.order_import', company_id=company_id) }}">{{ action_form.hidden_tag() }}
+  <textarea name="rows" hidden aria-hidden="true">{{ text_value }}</textarea>
+  {% if counts.get('update') %}<fieldset class="mb-3"><legend class="h6">Orders that already exist</legend>
+    <div class="form-check"><input class="form-check-input" type="radio" name="existing" id="ex-skip" value="skip" checked><label class="form-check-label" for="ex-skip">Leave them as they are</label></div>
+    <div class="form-check"><input class="form-check-input" type="radio" name="existing" id="ex-update" value="update"><label class="form-check-label" for="ex-update">Update them and record an amendment (“CSV import”)</label></div>
+  </fieldset>{% endif %}
+  <button class="btn btn-primary" type="submit" name="step" value="import">Import {{ counts.get('new', 0) }} new{% if counts.get('update') %} and maybe {{ counts.get('update') }} existing{% endif %}</button>
+  <a class="btn btn-link" href="{{ url_for('planning.order_import', company_id=company_id) }}">Start again</a>
+  {% if counts.get('error') %}<p class="fine-print mt-2">Rows with errors are left out. Fix them in the file and import again.</p>{% endif %}
+</form>
+{% else %}<a class="btn btn-outline-secondary" href="{{ url_for('planning.order_import', company_id=company_id) }}">Start again</a>{% endif %}
+{% endif %}
+{% endblock %}

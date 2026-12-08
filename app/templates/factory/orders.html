@@ -6,7 +6,7 @@
 <p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
 <div class="page-head">
   <div><h1>Production orders</h1><p>Every order is planned in priority order, then by ex-factory date. Released orders keep their plan.</p></div>
-  {% if can_manage %}<div class="page-actions"><a class="btn btn-primary" href="{{ url_for('planning.order_new', company_id=company_id) }}">{{ icon('plus') }}New production order</a></div>{% endif %}
+  {% if can_manage %}<div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('planning.order_import', company_id=company_id) }}">Import orders</a><a class="btn btn-primary" href="{{ url_for('planning.order_new', company_id=company_id) }}">{{ icon('plus') }}New production order</a></div>{% endif %}
 </div>
 {{ order_pipeline(pipeline, company_id) }}
 

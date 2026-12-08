@@ -398,6 +398,20 @@ def test_demo_factory_seeds_once_and_every_screen_renders(app, records, client, 
     assert client.get(f"{base}/setup").status_code == 200
     board = client.get(f"{base}/planning")
     assert board.status_code == 200 and "PO-27001" in board.text
+    assert "Critical path: 6 standard milestones" in result.output
+    for path in (
+        "critical-path",
+        "attendance",
+        "adherence",
+        "risk",
+        "changeovers",
+        "getting-started",
+        "trends",
+        "buyer-schedule",
+    ):
+        screen = client.get(f"{base}/{path}")
+        assert screen.status_code == 200, (path, screen.text[:300])
+    assert "(demo)" in client.get(f"{base}/attendance").text
     dye = db.session.scalar(
         select(WorkCenter).where(
             WorkCenter.organization_id == company.id, WorkCenter.code == "MANGA-DYE"

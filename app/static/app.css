@@ -1381,3 +1381,33 @@ a.vessel-link:hover { color: var(--ink); box-shadow: var(--raise); }
 .record-meta .client-chip { margin-right: .25rem; }
 /* Sidebar parts never squash into each other; the menu scrolls instead. */
 .sidebar > * { flex-shrink: 0; }
+/* Planner screens adapted from MCM (attendance, critical path, trends, import). */
+.list-plain { margin: 0; padding: 0; list-style: none; }
+.list-plain li { padding: .375rem 0; border-bottom: 1px solid var(--line); }
+.list-plain li:last-child { border-bottom: 0; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem .75rem; margin-bottom: .75rem; }
+.form-inline-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-top: 1rem; }
+.form-inline-row > div { min-width: 0; }
+.inline-form > summary { list-style: none; cursor: pointer; }
+.inline-form > summary::-webkit-details-marker { display: none; }
+.inline-form[open] > form { margin-top: .5rem; padding: .75rem; min-width: 220px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.attendance-grid td, .cp-grid td { min-width: 120px; vertical-align: top; }
+.attendance-grid td.is-frozen { background: var(--accent-wash); }
+.att-now .tag { margin: 0 .25rem .25rem 0; }
+.cp-grid td.cp-overdue { box-shadow: inset 3px 0 0 #c0392b; }
+.steps-list { margin: 1.25rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps-list li { padding: .875rem 0; border-bottom: 1px solid var(--line); }
+.steps-list li p { margin: .25rem 0; }
+.progress-bar-svg { display: block; max-width: 520px; }
+.progress-bar-svg .track { fill: var(--line); }
+.progress-bar-svg .done { fill: var(--good); }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+.chart-card { margin: 0; }
+.chart-card svg { display: block; width: 100%; height: auto; }
+.chart-latest { margin: 0 0 .5rem; font-size: 1.5rem; font-weight: 600; color: var(--ink); }
+.chart-card .bar { fill: var(--accent-wash); }
+.chart-card .bar.is-last { fill: var(--accent); }
+.chart-card .bar.is-empty { fill: var(--line); }
+.chart-card .axis { stroke: var(--line-strong); }
+.chart-card .axis-label { fill: var(--muted); }
+tr.is-best td { background: var(--good-wash); }

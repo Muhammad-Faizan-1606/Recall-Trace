@@ -11,6 +11,8 @@
   <div class="page-actions">
     {% if can_manage %}
     <form class="m-0" method="post" action="{{ url_for('planning.replan', company_id=company_id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-outline-secondary" type="submit">Replan all</button></form>
+    <a class="btn btn-outline-secondary" href="{{ url_for('planner.optimizer_page', company_id=company_id) }}">{{ icon('gauge') }}Optimizer</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('planner.attendance_grid', company_id=company_id) }}">{{ icon('calendar') }}Freeze weeks</a>
     <a class="btn btn-primary" href="{{ url_for('planning.order_new', company_id=company_id) }}">{{ icon('plus') }}New production order</a>
     {% endif %}
   </div>

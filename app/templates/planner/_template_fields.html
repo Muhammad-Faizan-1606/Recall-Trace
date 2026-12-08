@@ -1,0 +1,10 @@
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% set uid = row.id if row else 'new' %}
+<div class="form-grid">
+  <div><label class="form-label" for="c-{{ uid }}">Code</label><input class="form-control form-control-sm" id="c-{{ uid }}" name="code" maxlength="12" pattern="[A-Za-z0-9-]{1,12}" required value="{{ row.code if row else '' }}"></div>
+  <div><label class="form-label" for="m-{{ uid }}">Milestone</label><input class="form-control form-control-sm" id="m-{{ uid }}" name="name" maxlength="80" required value="{{ row.name if row else '' }}"></div>
+  <div><label class="form-label" for="w-{{ uid }}">Owner</label><input class="form-control form-control-sm" id="w-{{ uid }}" name="owner" maxlength="60" required value="{{ row.owner if row else '' }}"></div>
+  <div><label class="form-label" for="b-{{ uid }}">Days before</label><input class="form-control form-control-sm" id="b-{{ uid }}" name="days_before" type="number" min="0" max="180" required value="{{ row.days_before if row else 7 }}"></div>
+  <div><label class="form-label" for="an-{{ uid }}">Counted back from</label><select class="form-select form-select-sm" id="an-{{ uid }}" name="anchor">{% for key in anchor_keys %}<option value="{{ key }}"{% if row and row.anchor == key %} selected{% endif %}>{{ anchors[key] }}</option>{% endfor %}</select></div>
+  <div><label class="form-label" for="s-{{ uid }}">Order</label><input class="form-control form-control-sm" id="s-{{ uid }}" name="sequence" type="number" min="1" max="99" value="{{ row.sequence if row else 50 }}"></div>
+</div>

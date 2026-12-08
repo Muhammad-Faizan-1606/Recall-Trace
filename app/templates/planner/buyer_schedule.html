@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% from 'factory/_clients.html' import client_chip with context %}
+{% block title %}{{ partner.name }} schedule · {{ company.name }}{% endblock %}
+{% block content %}
+{% if not print_view %}<p class="back-link"><a href="{{ url_for('buyer.index', company_id=company_id) }}">Buyer schedules</a></p>{% endif %}
+<div class="page-head">
+  <div><h1>{{ client_chip(badge, company_id, false) }} {{ partner.name }}</h1><p>Shipment schedule as of {{ today|day }}.</p></div>
+  {% if not print_view %}<div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('buyer.schedule', company_id=company_id, partner_id=partner.id, print=1) }}">Print view</a><a class="btn btn-outline-secondary" href="{{ url_for('buyer.schedule_csv', company_id=company_id, partner_id=partner.id) }}">Download CSV</a></div>{% endif %}
+</div>
+{% set internal = not print_view %}{% include 'planner/_schedule_table.html' %}
+
+{% if not print_view and can_share %}
+<section class="section" aria-labelledby="share-heading">
+  <div class="section-head"><h2 id="share-heading">Share links</h2><span class="section-note">Read-only, this client only, up to {{ max_days }} days</span></div>
+  {% if new_token %}
+  <div class="alert alert-success" role="status"><p class="mb-1"><strong>Link “{{ new_link.label }}” created.</strong> Copy it now: it is shown only once and RecallTrace keeps only a fingerprint of it.</p>
+  <input class="form-control" readonly value="{{ new_token }}" aria-label="Share link" id="new-share-link"><p class="fine-print mt-1">Works until {{ new_link.expires_at|when }}. Anyone with the link sees this schedule (no prices, no other clients).</p></div>
+  {% endif %}
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th scope="col">Link</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col" class="num">Views</th><th scope="col">State</th><th scope="col"><span class="visually-hidden">Revoke</span></th></tr></thead>
+    <tbody>{% for link in links %}{% set live = link.revoked_at is none and link.expires_at > now_utc %}
+      <tr><td>{{ link.label }}</td><td>{{ link.created_at|when }}</td><td>{{ link.expires_at|when }}</td><td class="num">{{ link.view_count }}{% if link.last_viewed_at %}<div class="fine-print">last {{ link.last_viewed_at|when }}</div>{% endif %}</td>
+      <td>{% if link.revoked_at %}<span class="tag tag-bad">Revoked</span>{% elif not live %}<span class="tag">Expired</span>{% else %}<span class="tag tag-good">Active</span>{% endif %}</td>
+      <td>{% if live %}<form class="m-0" method="post" action="{{ url_for('buyer.link_revoke', company_id=company_id, partner_id=partner.id, link_id=link.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ link.version }}"><button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No links yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <form class="form-inline-row" method="post" action="{{ url_for('buyer.link_create', company_id=company_id, partner_id=partner.id) }}">{{ action_form.hidden_tag() }}
+    <div><label class="form-label" for="link-label">Who is it for?</label><input class="form-control" id="link-label" name="label" maxlength="80" required placeholder="Merchandiser, spring review"></div>
+    <div><label class="form-label" for="link-days">Works for (days)</label><input class="form-control" id="link-days" name="days" type="number" min="1" max="{{ max_days }}" value="14" required></div>
+    <div><button class="btn btn-primary" type="submit">Create link</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,5 +1,27 @@
 # RecallTrace implementation status
 
+## Planner features from the MCM base project — 8 December 2026
+
+- **Source:** the owner supplied the Falconic Tech MCM project (`MCM.zip`) as the base to improve on. It was read only, never run, and none of its code was copied. `documentation/docs/15_MCM_Comparison.md` lists the twelve gaps (G1–G12) and how each was built.
+- **Added (all four groups the owner chose):**
+  - Attendance and overtime per sewing line and week, which change capacity and re-plan at once; frozen weeks that lock the plan.
+  - Critical path: standard knitwear milestones, due dates derived from the plan, recorded completions, a load list per owner and a `milestone_overdue` alert.
+  - Plan baselines (append-only) with plan-vs-actual adherence and CSV, and a delay-risk screen that explains each level.
+  - Buyer schedules per client with print view, CSV and a revocable, expiring share link (only the token's SHA-256 is stored).
+  - Order CSV import with a checked preview, and append-only order amendments with a reason.
+  - Changeover report from bulletin machine classes, a scenario optimizer with a stale-plan check, a getting-started checklist and twelve-week trends with CSV.
+- **Schema:** migration `f11a01` adds eight Factory tables (`line_attendance`, `frozen_weeks`, `milestone_templates`, `order_milestones`, `plan_baselines`, `baseline_lines`, `buyer_share_links`, `order_amendments`) and `production_orders.completed_at`. The schema is now 108 tables (72 Core plus 36 Factory). `plan_baselines`, `baseline_lines` and `order_amendments` are protected by the history trigger and have SELECT and INSERT grants only.
+- **Demo:** `seed-factory-demo` now also adds the standard milestones with some recorded and some overdue, next week's attendance on three lines, one amendment and this week's baseline, all fictional.
+- **Fixes found on the way:** a name clash that would have broken the import view; a share link could be revoked through another client's URL (now refused before any change); `test_linequality` posted a fixed date that had fallen outside the 7-day back-dating window.
+- **Verification (local, PostgreSQL 16 and Redis):**
+  - `ruff check app tests operations` and `ruff format --check`: clean.
+  - `flask db upgrade`, `downgrade`, `upgrade` and `flask db check`: no drift.
+  - `tests/test_planner.py` (15 tests): capacity factor; absence and overtime change sewing days; frozen weeks; milestones, overdue alert and reopen; baseline immutability and adherence; risk levels; amendment reason and append-only; CSV import preview, errors and update; changeover classes; optimizer apply and stale refusal; onboarding and trends; share link hash, revoke and expiry limit; every new screen renders; the share page works signed out, sends `no-store` and `noindex`, and 404s once revoked; read-only staff cannot freeze weeks.
+  - The demo seed test now also opens every new screen.
+  - Full suite: 604 passed, 16 failed. The 16 are the known `test_database_access` checks that need PostgreSQL 17; CI runs them.
+  - Playwright at 1440 px against the seeded demo: all twelve new pages returned 200 with no console errors and no horizontal overflow.
+- **Not done:** no email of schedules or digests (outbound mail stays unconfigured); changeover minutes are estimates and are not deducted from capacity.
+
 ## Security review against the claude-red web, API and supply-chain checklists — 18 November 2026
 
 - **Method:** the review used `SnailSploit/claude-red` as reference checklists only. The pack was checked before use and not installed. Everything ran on the local demo database with an extra outsider company; the live site was not tested.

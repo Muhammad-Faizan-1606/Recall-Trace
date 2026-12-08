@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% from 'factory/_clients.html' import client_chip with context %}
+{% block title %}Critical path · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
+<div class="page-head">
+  <div><h1>Critical path</h1>
+  <p>The milestones every open order must pass before production. Due dates count back from the order's plan, so they move when the plan moves; a milestone counts as done only when someone records it.</p></div>
+</div>
+<dl class="facts">
+  <div class="{{ 'is-alert' if counts.overdue }}"><dt>Overdue</dt><dd>{{ counts.overdue }}</dd></div>
+  <div><dt>Due in 3 days</dt><dd>{{ counts.soon }}</dd></div>
+  <div><dt>Done on time</dt><dd>{{ counts.done }}</dd></div>
+  <div><dt>Done late</dt><dd>{{ counts.done_late }}</dd></div>
+</dl>
+
+{% if not templates %}
+<section class="panel next-step"><h2>No milestones yet</h2><p>Start from the standard knitwear critical path (lab dip, yarn, fit sample, PP sample, trims, final inspection) and adjust the days to suit your suppliers.</p>
+{% if can_plan %}<form method="post" action="{{ url_for('planner.milestones_standard', company_id=company_id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-primary" type="submit">Add the standard milestones</button></form>{% endif %}</section>
+{% else %}
+<nav aria-label="Filter by owner"><ul class="tabs"><li><a href="{{ url_for('planner.critical_path', company_id=company_id) }}"{% if not owner %} aria-current="page"{% endif %}>Everyone</a></li>{% for name in owners %}<li><a href="{{ url_for('planner.critical_path', company_id=company_id, owner=name) }}"{% if owner == name %} aria-current="page"{% endif %}>{{ name }}</a></li>{% endfor %}</ul></nav>
+
+<section class="section" aria-labelledby="grid-heading">
+  <div class="section-head"><h2 id="grid-heading">Open orders</h2><span class="section-note">Open a cell to record a milestone</span></div>
+  <div class="table-responsive"><table class="table cp-grid">
+    <thead><tr><th scope="col">Order</th>{% for t in templates if not owner or t.owner == owner %}<th scope="col" title="{{ t.name }}: {{ t.days_before }} days before {{ anchors[t.anchor] }} ({{ t.owner }})">{{ t.code }}<div class="fine-print">{{ t.days_before }}d · {{ anchors[t.anchor] }}</div></th>{% endfor %}</tr></thead>
+    <tbody>{% for order in orders %}
+      <tr>
+        <th scope="row"><a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a>{% if badges.get(order.id) %} {{ client_chip(badges.get(order.id), company_id, false) }}{% endif %}<div class="fine-print">Ex-factory {{ order.ex_factory_on|day }}</div></th>
+        {% for m in found[order.id] if not owner or m.template.owner == owner %}
+        <td class="cp-{{ m.state }}"><div class="fine-print">{{ m.due|day if m.due else '—' }}</div>{% include 'planner/_milestone_state.html' %}{% if can_plan and m.state != 'unplanned' %}{% set back = 'path' %}{% include 'planner/_milestone_form.html' %}{% endif %}</td>
+        {% endfor %}
+      </tr>
+    {% else %}<tr><td colspan="{{ templates|length + 1 }}" class="empty">No open orders.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="section" aria-labelledby="load-heading">
+  <div class="section-head"><h2 id="load-heading">Load list by owner</h2><span class="section-note">Not done and due in the next four weeks, overdue first</span></div>
+  {% for name, items in load.items() if not owner or name == owner %}
+  <h3 class="h6 mt-3">{{ name }} <span class="count-pill">{{ items|length }}</span></h3>
+  <ul class="list-plain">{% for due, order, m in items %}<li><strong>{{ due|day }}</strong> · {{ m.template.name }} · <a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a> {% include 'planner/_milestone_state.html' %}</li>{% endfor %}</ul>
+  {% else %}<p class="empty">Nothing due in the next four weeks.</p>{% endfor %}
+</section>
+{% endif %}
+
+<section class="section" id="setup" aria-labelledby="setup-heading">
+  <div class="section-head"><h2 id="setup-heading">Milestones</h2><span class="section-note">Due date = anchor − days before</span></div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th scope="col">Order</th><th scope="col">Code</th><th scope="col">Milestone</th><th scope="col">Owner</th><th scope="col">Due</th>{% if can_plan %}<th scope="col"><span class="visually-hidden">Change</span></th>{% endif %}</tr></thead>
+    <tbody>{% for t in templates %}
+      <tr><td>{{ t.sequence }}</td><td>{{ t.code }}</td><td>{{ t.name }}</td><td>{{ t.owner }}</td><td>{{ t.days_before }} days before {{ anchors[t.anchor] }}</td>
+      {% if can_plan %}<td>
+        <details class="inline-form"><summary class="btn btn-sm btn-link p-0">Edit</summary>
+          <form method="post" action="{{ url_for('planner.milestone_template', company_id=company_id, template_id=t.id) }}">{% set row = t %}{% include 'planner/_template_fields.html' %}<input type="hidden" name="version" value="{{ t.version }}"><button class="btn btn-sm btn-primary" type="submit">Save</button></form>
+          <form class="mt-2" method="post" action="{{ url_for('planner.milestone_archive', company_id=company_id, template_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ t.version }}"><button class="btn btn-sm btn-outline-danger" type="submit">Stop using</button></form>
+        </details></td>{% endif %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if can_plan %}
+  <details class="inline-form"><summary class="btn btn-outline-secondary">{{ icon('plus') }}Add a milestone</summary>
+    <form method="post" action="{{ url_for('planner.milestone_template', company_id=company_id) }}">{% set row = none %}{% include 'planner/_template_fields.html' %}<button class="btn btn-primary" type="submit">Add</button></form>
+  </details>
+  {% endif %}
+</section>
+{% endblock %}

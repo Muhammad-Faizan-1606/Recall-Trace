@@ -332,3 +332,14 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Offensive skill packs are references, not installed skills.** Only the relevant web, API, supply-chain and CI/CD checklists from `SnailSploit/claude-red` were read, after checking the files for hidden instructions. Nothing was installed into Claude's skill folders, and testing used local fictional data only.
 - **Actions pinned to commits** in every workflow that handles production secrets. Dependabot proposes updates, which must pass CI before merging.
 
+## 8 December 2026 — Planner features adapted from MCM
+
+- **Capacity changes re-plan at once.** Attendance, overtime, freezing and unfreezing re-plan every open order in the same transaction, so finish dates on every screen agree with the inputs.
+- **A frozen week locks orders, not just days.** If any of an order's work falls in a frozen week, the whole order keeps its plan. Partly moving it would let later stages drift away from the frozen ones.
+- **Overtime is minutes per working day per present operator.** It scales the shift hours (8 h + 2 h = × 1.25), which is how supervisors talk about it.
+- **Changeover time is shown, not deducted.** Estimated minutes (major 4 h, minor 60 min, flow 20 min) are planning guidance; deducting them would hide capacity behind guesses. The planner only prefers an already set-up line when two lines finish on the same day.
+- **Milestone due dates are derived.** Only completions are stored, so moving the plan moves every due date without rewriting rows.
+- **Baselines and amendments are append-only.** Like other history, they are protected by the `immutable_history` trigger and grants of SELECT and INSERT only. A newer baseline supersedes an older one without changing it.
+- **Share links are bearer tokens with a short life.** The token is never stored or logged; it can be revoked and expires within 30 days. Anyone holding the link sees one client's schedule (no prices, no other clients). No email is sent; the planner copies the link.
+- **The optimizer refuses a stale apply.** Its results are tied to a fingerprint of the open orders and attendance, so applying after someone else changed the plan asks for a new run.
+

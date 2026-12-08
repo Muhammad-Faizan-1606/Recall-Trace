@@ -38,6 +38,10 @@ Run relevant unit, PostgreSQL integration/concurrency and browser tests, depende
 
 On 13 November 2026 the owner asked to grow the product into a general factory management suite centred on Machine Capacity Management for vertically integrated knitwear exporters (first prospect: Style Textile, Lahore). The module plan, data additions, demo dataset and delivery order are in documentation/docs/14_Factory_Suite_MCM_Plan.md. Status: approved; steps 1 (factory model, machine register), 2 (styles, SAM), 3 (orders, capacity planning), 4 (line balancing), 5 (shop floor execution), 6 (alerts, dashboard), 7 (maintenance) and 8 (line quality, yarn-to-carton trace chain) implemented; all eight Factory Suite steps complete. RecallTrace remains intact as the traceability module, and demo data stays fictional ("Lahore Knit Mills (demo)").
 
+## M9 Planner features from the MCM base — implemented
+
+On 8 December 2026 the owner supplied the Falconic Tech MCM project as the base to improve on. documentation/docs/15_MCM_Comparison.md records the comparison and the twelve gaps (G1–G12). All twelve are implemented: attendance and overtime, frozen weeks, critical path, plan baseline and adherence, delay risk, buyer schedule with revocable share link, order CSV import, amendments, changeovers, scenario optimizer, getting started and trends. Eight Factory tables were added (108 in total).
+
 ## Open grading clarification
 
 Confirm whether the instructor accepts owned-parent editing for association rows and controlled lifecycle/reversal operations for protected history. Keep this pending item visible without blocking unrelated implementation or exposing an arbitrary audit/ledger editor.

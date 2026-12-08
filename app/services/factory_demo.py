@@ -1925,3 +1925,116 @@ def seed_clients(organization, member):
         added.append(short)
     db.session.flush()
     return [f"Client badges and demo logos added: {', '.join(added)}."] if added else []
+
+
+# ---------- Planner features adapted from MCM (fictional) ----------
+
+
+def seed_planner(organization, member, today=None):
+    """Critical path, attendance, a locked baseline and one amendment, once.
+
+    Uses the services where they hold the rules (standard milestones, baseline lock) and
+    records the remaining demo history directly, all for the fictional company only.
+    """
+    from app.models.factory import (
+        LineAttendance,
+        MilestoneTemplate,
+        OrderAmendment,
+        OrderMilestone,
+        PlanBaseline,
+        ProductionOrder,
+    )
+    from app.services import adherence, milestones, planning
+    from app.services.business import DomainError
+    from app.services.capacity import week_start
+
+    company_id = organization.id
+    if db.session.scalar(
+        select(MilestoneTemplate.id).where(MilestoneTemplate.organization_id == company_id)
+    ):
+        return []
+    today = today or date.today()
+    monday = week_start(today)
+    report = []
+    added = milestones.add_standard(company_id)
+    # Mark most milestones that are already due as done (a few late), leave some overdue.
+    orders = milestones.open_orders(company_id)
+    done = overdue = 0
+    for index, (order_id, rows) in enumerate(
+        sorted(milestones.statuses(company_id, orders, today).items(), key=lambda i: str(i[0]))
+    ):
+        for row in rows:
+            if row.due is None or row.due >= today:
+                continue
+            if (index + row.template.sequence // 10) % 5 == 0:
+                overdue += 1
+                continue
+            late = (index + row.template.sequence) % 4 == 0
+            completed = min(today, row.due + timedelta(days=2 if late else -1))
+            db.session.add(
+                OrderMilestone(
+                    organization_id=company_id,
+                    production_order_id=order_id,
+                    template_id=row.template.id,
+                    completed_on=completed,
+                    completed_by_id=member.id,
+                    note="Supplier confirmed (demo)" if late else None,
+                )
+            )
+            done += 1
+    db.session.flush()
+    report.append(
+        f"Critical path: {added} standard milestones; {done} recorded done, {overdue} left overdue."
+    )
+    # Next week: two sewing lines short of operators, one running overtime.
+    lines = sorted(planning.sewing_stations(company_id).items(), key=lambda item: str(item[0]))[:3]
+    for (line_id, stations), (absent, overtime, note) in zip(
+        lines,
+        [(2, 0, "Two operators on leave (demo)"), (3, 0, "Eid travel (demo)"), (0, 90, None)],
+        strict=False,
+    ):
+        db.session.add(
+            LineAttendance(
+                organization_id=company_id,
+                work_center_id=line_id,
+                week_start=monday + timedelta(weeks=1),
+                absent_operators=min(absent, stations),
+                overtime_minutes=overtime,
+                note=note or "Catch-up overtime (demo)",
+            )
+        )
+    db.session.flush()
+    # One buyer amendment on an open order, recorded before the plan is refreshed.
+    order = db.session.scalar(
+        select(ProductionOrder)
+        .where(ProductionOrder.organization_id == company_id, ProductionOrder.status == "planned")
+        .order_by(ProductionOrder.ex_factory_on.desc())
+        .limit(1)
+    )
+    if order is not None:
+        db.session.add(
+            OrderAmendment(
+                organization_id=company_id,
+                production_order_id=order.id,
+                old_quantity=order.quantity - 300,
+                new_quantity=order.quantity,
+                old_ex_factory_on=order.ex_factory_on,
+                new_ex_factory_on=order.ex_factory_on,
+                reason="Buyer added 300 pieces after the size-set approval (demo)",
+                amended_by_id=member.id,
+            )
+        )
+    planning.replan(company_id, today)
+    db.session.commit()
+    report.append(f"Attendance set for {len(lines)} sewing lines next week; plan refreshed.")
+    if not db.session.scalar(
+        select(PlanBaseline.id).where(
+            PlanBaseline.organization_id == company_id, PlanBaseline.week_start == monday
+        )
+    ):
+        try:
+            adherence.lock_week(company_id, monday, note="Agreed in the Monday meeting (demo)")
+            report.append(f"Week of {monday:%d %b} locked as the plan baseline.")
+        except DomainError:
+            pass
+    return report

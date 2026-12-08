@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from 'factory/_clients.html' import client_chip with context %}
+{% block title %}Delay risk · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
+<div class="page-head">
+  <div><h1>Delay risk</h1>
+  <p>Each open order's margin before ex-factory. Once sewing output exists, the forecast uses the last five working days' rate; before that it uses the planned finish. {{ buffer }} days are kept back for finishing and dispatch.</p></div>
+</div>
+<dl class="facts">{% for key in ('critical', 'warning', 'caution', 'on_track') %}<div class="{{ 'is-alert' if key == 'critical' and counts[key] }}"><dt>{{ names[key] }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
+<p class="fine-print">Critical: margin below zero. Warning: 0–2 days. Caution: 3–6 days. On track: 7 days or more.</p>
+<div class="table-responsive"><table class="table">
+  <thead><tr><th scope="col">Order</th><th scope="col">Style</th><th scope="col">Ex-factory</th><th scope="col" class="num">Sewn</th><th scope="col" class="num">Left</th><th scope="col">Risk</th><th scope="col">Why</th></tr></thead>
+  <tbody>{% for r in rows %}{% set o = r.order %}
+    <tr><td><a href="{{ url_for('planning.order', company_id=company_id, order_id=o.id) }}">{{ o.reference }}</a>{% if badges.get(o.id) %} {{ client_chip(badges.get(o.id), company_id, false) }}{% endif %}</td>
+    <td>{{ styles[o.style_id].code if styles.get(o.style_id) else '' }} · {{ o.colour }}</td><td>{{ o.ex_factory_on|day }}</td><td class="num">{{ r.made|qty }}</td><td class="num">{{ r.remaining|qty }}</td>
+    <td><span class="tag {{ {'critical': 'tag-bad', 'warning': 'tag-waiting', 'caution': 'tag-waiting', 'on_track': 'tag-good'}[r.level] }}">{{ r.name }}</span>{% if r.score is not none %}<div class="fine-print">{{ '%+d'|format(r.score) }} days</div>{% endif %}</td>
+    <td class="fine-print">{{ r.explanation }}</td></tr>
+  {% else %}<tr><td colspan="7" class="empty">No planned or released orders.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

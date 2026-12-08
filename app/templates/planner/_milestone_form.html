@@ -1,0 +1,12 @@
+{% if m.done %}
+<form class="m-0" method="post" action="{{ url_for('planner.milestone_record', company_id=company_id, order_id=order.id, template_id=m.template.id, action='reopen') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ m.done.version }}"><input type="hidden" name="back" value="{{ back|default('order') }}"><input type="hidden" name="owner" value="{{ owner|default('', true) }}"><button class="btn btn-sm btn-link p-0" type="submit">Reopen</button></form>
+{% else %}
+<details class="inline-form"><summary class="btn btn-sm btn-outline-secondary">Mark done</summary>
+<form method="post" action="{{ url_for('planner.milestone_record', company_id=company_id, order_id=order.id, template_id=m.template.id, action='done') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ back|default('order') }}"><input type="hidden" name="owner" value="{{ owner|default('', true) }}">
+  <label class="form-label" for="d-{{ order.id }}-{{ m.template.id }}">Done on</label>
+  <input class="form-control form-control-sm mb-1" id="d-{{ order.id }}-{{ m.template.id }}" type="date" name="completed_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required>
+  <label class="form-label" for="n-{{ order.id }}-{{ m.template.id }}">Note (optional)</label>
+  <input class="form-control form-control-sm mb-2" id="n-{{ order.id }}-{{ m.template.id }}" name="note" maxlength="200">
+  <button class="btn btn-sm btn-success" type="submit">Save</button>
+</form></details>
+{% endif %}
