@@ -1,5 +1,19 @@
 # RecallTrace implementation status
 
+## Top bar and search in the same language — 8 December 2026
+
+- **Top bar:** a ticket with one sharp corner and a stitched inner seam.
+  - Once the page scrolls, a dotted trail along its bottom edge shows how far down you are, with the coral pin riding its end.
+  - `app.js` sets `--scroll` through the CSSOM, throttled to one update per frame. That is allowed under the strict CSP, which forbids only inline style attributes. Like the other scroll effects, it is off for reduced motion.
+- **Search box:** a lot tag. The lens is a new glyph (`brand/glyphs/search-lens.svg`, a lens with a trace node and a short trail) in a stub behind a perforation.
+  - On focus the stub lights coral, the box widens and a trail draws along the bottom.
+  - The "/" shortcut is a small stitched key tag that hides while you type.
+- **Small controls:** the theme switch shows a stitched rim on hover, and the phone menu button has the squircle corner.
+- **Search results:** each hit is a stop on a dotted trail, and the hovered hit's node turns coral. The kind of result (Lot, posted …) sits in a stitched tag.
+- **Checks:**
+  - `pytest tests/test_presentation.py tests/test_brand_icons.py tests/test_overview.py tests/test_planner.py` passed. The glyph test covers the new lens.
+  - Playwright at 1440 px in light and dark and at 390 px in light: the bar at rest, after scrolling (`--scroll` read back as 1.000 on desktop and 0.211 on the phone) and while typing after pressing "/"; then the results for "PO-270". No console errors and no horizontal overflow.
+
 ## Navigation and sidebar in the same language — 8 December 2026
 
 - **Sidebar as a route map:** a dotted trail runs down each menu group, and every page is a stop on it. A stop turns mint on hover. The current page is the coral pin with a slow ping, on a mint wash, and the existing page transition slides the pin to the next stop.

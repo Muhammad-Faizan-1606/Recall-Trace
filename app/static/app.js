@@ -195,7 +195,19 @@
   // The floating top bar gains depth once the page scrolls.
   var topbar = document.querySelector(".topbar");
   if (topbar) {
-    var onScroll = function () { topbar.classList.toggle("is-scrolled", window.scrollY > 8); };
+    // It also carries a trail along its bottom edge that shows how far down the page you
+    // are (set through the CSSOM, which the strict CSP allows; no inline style attribute).
+    var ticking = false;
+    var onScroll = function () {
+      topbar.classList.toggle("is-scrolled", window.scrollY > 8);
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(function () {
+        var room = document.documentElement.scrollHeight - window.innerHeight;
+        topbar.style.setProperty("--scroll", room > 0 ? Math.min(1, window.scrollY / room).toFixed(3) : "0");
+        ticking = false;
+      });
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
   }

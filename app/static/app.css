@@ -1973,3 +1973,74 @@ fieldset > legend.h6, fieldset > legend:not(.form-label):not(.visually-hidden) {
   .sidebar .side-link.is-current::before { animation: none; }
   .sidebar .side-link::before, .back-link a::before, .breadcrumb-link a::before { transition: none; }
 }
+
+/* ---------- Top bar and search in RecallTrace's own language (8 December 2026) ----------
+   The bar is a ticket: one sharp corner, a stitched inner seam, and a trail along its
+   bottom edge that fills as the page scrolls, with the coral pin riding its end
+   (app.js sets --scroll). */
+.has-sidebar .topbar { border-radius: 18px 18px 18px 6px; isolation: isolate; }
+.has-sidebar .topbar::before {
+  content: ""; position: absolute; inset: 4px; z-index: -1; border: 1px dashed var(--line); border-radius: 14px 14px 14px 3px; pointer-events: none;
+}
+.has-sidebar .topbar::after {
+  content: ""; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 7px; pointer-events: none;
+  background:
+    radial-gradient(circle, var(--coral) 0 2.6px, transparent 3px) calc(var(--scroll, 0) * 100%) center / 7px 7px no-repeat,
+    repeating-linear-gradient(90deg, var(--trail) 0 3px, transparent 3px 7px) left center / calc(var(--scroll, 0) * 100%) 2px no-repeat;
+  opacity: 0; transition: opacity .3s var(--out);
+}
+.has-sidebar .topbar.is-scrolled::after { opacity: 1; }
+
+/* Search: a lot tag. The lens sits in a stub behind a perforation; focus widens the tag,
+   lights the stub and draws a trail along the bottom. */
+.topbar-search .icon { display: none; }
+.topbar-search::before {
+  content: ""; position: absolute; left: 1px; top: 1px; bottom: 1px; width: 2.375rem; z-index: 1; pointer-events: none;
+  border-radius: 999px 0 0 7px; border-right: 1px dashed var(--line-strong);
+  background: var(--sunken); transition: background-color .25s var(--out), border-color .25s var(--out);
+}
+.topbar-search::after {
+  content: ""; position: absolute; left: .6875rem; top: 50%; width: 16px; height: 16px; margin-top: -8px; z-index: 2; pointer-events: none;
+  background: var(--muted);
+  -webkit-mask: url("brand/glyphs/search-lens.svg") center / contain no-repeat; mask: url("brand/glyphs/search-lens.svg") center / contain no-repeat;
+  transition: background-color .25s var(--out), transform .35s var(--spring);
+}
+.topbar-search input {
+  padding-left: 3rem; border-color: var(--line-strong); border-radius: 999px 999px 999px 8px; background-color: var(--surface);
+  background-image: repeating-linear-gradient(90deg, var(--trail) 0 3px, transparent 3px 7px);
+  background-repeat: no-repeat; background-position: 3rem calc(100% - 6px); background-size: 0 2px;
+  transition: border-color .2s var(--out), box-shadow .2s var(--out), background-size .5s var(--out);
+}
+.topbar-search input:hover { border-color: var(--muted); }
+.topbar-search input:focus { background-size: calc(100% - 6rem) 2px; }
+.topbar-search:focus-within::before { background: color-mix(in srgb, var(--coral) 12%, var(--surface)); border-right-color: color-mix(in srgb, var(--coral) 45%, transparent); }
+.topbar-search:focus-within::after { background: var(--coral); transform: rotate(-12deg) scale(1.08); }
+.topbar-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+/* The "/" shortcut is a small key tag. */
+.topbar-search kbd { border-style: dashed; border-bottom-style: solid; border-radius: 6px 6px 6px 2px; background: var(--sunken); }
+.topbar-search:focus-within kbd { opacity: 0; }
+
+/* Theme switch: a dial with a stitched rim. */
+.topbar .theme-toggle { border: 1px dashed transparent; transition: border-color .2s var(--out), background-color .2s var(--out); }
+.topbar .theme-toggle:hover { border-color: var(--line-strong); }
+.topbar .menu-button { border-radius: 12px 12px 12px 4px; }
+
+/* Search results: each hit is a stop with a node; the hovered one lights coral. */
+.result-groups .stack-list > li { position: relative; padding-left: 2rem; transition: background-color .2s var(--out); }
+.result-groups .stack-list > li::before {
+  content: ""; position: absolute; left: .875rem; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--trail); transition: background-color .2s var(--out), box-shadow .2s var(--out), transform .3s var(--spring);
+}
+.result-groups .stack-list > li:not(:last-child)::after {
+  content: ""; position: absolute; left: calc(.875rem + 3px); top: calc(50% + 6px); height: calc(100% - 12px); width: 2px;
+  background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.3px) center top / 2px 5px repeat-y;
+}
+.result-groups .stack-list > li:hover { background: var(--hover); }
+.result-groups .stack-list > li:hover::before { background: var(--coral); box-shadow: none; transform: scale(1.2); }
+.result-groups .row-meta { padding: .0625rem .5rem; border: 1px dashed var(--line-strong); border-radius: 999px; font-size: .75rem; color: var(--muted); white-space: nowrap; align-self: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar-search input, .topbar-search::after, .topbar-search::before, .has-sidebar .topbar::after { transition: none; }
+  .topbar-search:focus-within::after { transform: none; }
+}
