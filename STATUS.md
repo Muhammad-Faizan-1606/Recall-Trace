@@ -1,5 +1,19 @@
 # RecallTrace implementation status
 
+## Dashboards, stat tiles and launch tiles in the same language — 20 December 2026
+
+- **Stat tiles:** each key figure is a numbered ticket ("No. 01"); the serial is drawn by CSS and hidden from screen readers. Where a figure is part of a whole, a trail meter runs out to it and ends in the trace node, coral when the tile needs attention, and a coral pin when over capacity. The meter is drawn in 5% steps from the server; the number beside it is the exact value.
+  - This applies to orders on time and to the efficiency and OEE percentages on the factory dashboard, lines reporting on the shop floor, the dye-batch load and the busiest department on the planning board.
+- **Home tiles:** hang-tags with a punched eyelet. The icon chip has the brand pin's sharp corner and a trace node that turns coral on hover. A trail arrow leads off each tag, and on hover the tag tilts slightly from its eyelet.
+- **Role preview:** each job role is a small tag; the one being previewed has a coral eyelet.
+- **Hub lists** (factory setup, master data, operations, company list): stops on a dotted route with a trail arrow, in place of ruled rows with chevrons. Factory setup is now an ordered list, drawn as numbered pins.
+- **Capacity cells** (factory dashboard and planning board): each cell fills like a vat to its booked load in 10% steps, keeping the band colours. Over capacity adds a coral pin on the rim, and the legend draws the same vats. Numbers wear a thin halo so they stay readable across the fill line in both themes.
+- **Fix found while checking:** on 20 December the factory demo seed put a relative calendar entry on the 25 December holiday at the same site, which broke the unique day constraint. The holiday is now placed first, and a clashing relative entry moves to the next free day.
+- **Checks:**
+  - `pytest tests/test_presentation.py tests/test_brand_icons.py tests/test_planner.py tests/test_factory.py tests/test_overview.py tests/test_trend_charts.py`: 60 passed, including new tests for the meter and fill steps.
+  - Full suite locally: 620 passed. The 16 tests in `tests/test_database_access.py` fail here only because this container runs PostgreSQL 16 and they grant the PostgreSQL 17 `MAINTAIN` privilege; CI runs them on PostgreSQL 17.
+  - Playwright at 1440 px in light and dark and at 390 px in light covered Home, the factory dashboard, factory setup, the planning board and master data. No page errors and no horizontal overflow.
+
 ## Empty states and loading in the same language — 8 December 2026
 
 - **Empty lists, tables and lanes** open with one small drawing: a dotted trail ending in a hollow coral pin, meaning nothing has been traced here yet. It is a file served from 'self' (`brand/empty-trail.svg`), and its grey and coral read on both themes. In tables it sits centred above the message; in lists it sits beside the message. The mascot empty state now sits in a stitched pocket.

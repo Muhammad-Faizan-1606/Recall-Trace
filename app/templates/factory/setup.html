@@ -13,9 +13,9 @@
   ('downtime-reasons', 'Downtime reasons', 'Why lines stop, and whether that time counts against their efficiency.', counts['downtime-reasons'], url_for('factory.listing', company_id=company_id, resource='downtime-reasons')),
   ('maintenance-plans', 'Maintenance plans', 'Preventive jobs each kind of machine needs, and how often.', counts['maintenance-plans'], url_for('factory.listing', company_id=company_id, resource='maintenance-plans')),
 ] %}
-<div class="directory"><section aria-label="Setup steps"><ul>
+<div class="directory route-steps"><section aria-label="Setup steps"><ol>
 {% for key, name, blurb, count, href in steps %}
-  <li><a href="{{ href }}"><span><strong>{{ loop.index }}. {{ name }} <small class="count-pill">{{ count }}</small></strong><span>{{ blurb }}</span></span>{{ icon('chevron-right') }}</a></li>
+  <li><a href="{{ href }}"><span><strong>{{ name }} <small class="count-pill">{{ count }}</small></strong><span>{{ blurb }}</span></span>{{ icon('chevron-right') }}</a></li>
 {% endfor %}
-</ul></section></div>
+</ol></section></div>
 {% endblock %}

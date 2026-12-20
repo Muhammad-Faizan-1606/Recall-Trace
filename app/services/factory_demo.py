@@ -380,16 +380,25 @@ def seed(organization, member, today=None):
             )
 
     # Calendar relative to the seeding day so the next two weeks always show something.
+    # A site has one entry per day, so the fixed holiday is placed first and a relative
+    # entry that lands on it (seeding on 20 December, say) moves to the next free day.
     next_sunday = today + timedelta(days=(6 - today.weekday()) or 7)
+    calendar = [
+        (code, date(today.year, 12, 25), "holiday", "0", "Quaid-e-Azam Day")
+        for code, _, _ in SITES
+        if date(today.year, 12, 25) >= today
+    ]
+    taken = {(site, day) for site, day, *_ in calendar}
     for site, day, kind, hours, note in [
         ("MANGA", next_sunday, "shutdown", "0", "Boiler annual inspection (fictional)"),
         ("PARK", today + timedelta(days=5), "short_day", "6", "Power line maintenance"),
         ("QIE1", today + timedelta(days=9), "overtime", "10", "Overtime for a late order"),
-    ] + [
-        (code, date(today.year, 12, 25), "holiday", "0", "Quaid-e-Azam Day")
-        for code, _, _ in SITES
-        if date(today.year, 12, 25) >= today
     ]:
+        while (site, day) in taken:
+            day += timedelta(days=1)
+        taken.add((site, day))
+        calendar.append((site, day, kind, hours, note))
+    for site, day, kind, hours, note in calendar:
         add(
             CalendarException(
                 organization_id=company_id,

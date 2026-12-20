@@ -1,7 +1,7 @@
 """Display helpers shared by templates: readable quantities and status tags."""
 
 from datetime import UTC, date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from markupsafe import Markup
 
@@ -117,6 +117,36 @@ def today_text():
     return f"{today:%A}, {today.day} {today:%B %Y}"
 
 
+def level_step(part, whole=100, steps=20):
+    """How full part is of whole, in steps of 1/steps (0 to steps), for CSS gauge classes.
+
+    A value above zero always shows at least one step, so a small figure is not drawn
+    as empty; a value above whole is drawn full (the template marks it over capacity).
+    """
+    try:
+        part, whole = Decimal(str(part)), Decimal(str(whole))
+    except (InvalidOperation, TypeError, ValueError):
+        return 0
+    if whole <= 0 or part <= 0:
+        return 0
+    step = int((part / whole * steps).to_integral_value(ROUND_HALF_UP))
+    return max(1, min(steps, step))
+
+
+def meter(part, whole=100):
+    """A trail meter under a key figure. Decorative: the figure beside it states the value."""
+    if part is None or whole is None:
+        return ""
+    try:
+        over = Decimal(str(part)) > Decimal(str(whole))
+    except (InvalidOperation, TypeError, ValueError):
+        return ""
+    state = " is-over" if over else ""
+    return Markup(
+        f'<span class="meter m{level_step(part, whole)}{state}" aria-hidden="true"></span>'
+    )
+
+
 def register(app):
     app.add_template_filter(quantity_text, "qty")
     app.add_template_filter(status_tag, "tag")
@@ -124,3 +154,5 @@ def register(app):
     app.add_template_filter(day_text, "day")
     app.add_template_filter(clock_text, "clock")
     app.add_template_global(today_text, "today_text")
+    app.add_template_filter(level_step, "level")
+    app.add_template_global(meter, "meter")

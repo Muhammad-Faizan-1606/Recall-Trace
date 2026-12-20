@@ -8,10 +8,10 @@
   </div>
 </div>
 <dl class="facts">
-  <div class="{{ 'is-alert' if b.orders_open and b.orders_on_time < b.orders_open }}"><dt>Orders on time</dt><dd>{{ b.orders_on_time }}<small class="fine-print"> of {{ b.orders_open }}</small></dd></div>
+  <div class="{{ 'is-alert' if b.orders_open and b.orders_on_time < b.orders_open }}"><dt>Orders on time</dt><dd>{{ b.orders_on_time }}<small class="fine-print"> of {{ b.orders_open }}</small>{{ meter(b.orders_on_time, b.orders_open) }}</dd></div>
   <div class="{{ 'is-alert' if counts.get('critical') }}"><dt>Unresolved alerts</dt><dd><a href="{{ url_for('insights.listing', company_id=company_id) }}">{{ counts.values()|sum }}</a>{% if counts.get('critical') %}<small class="fine-print"> · {{ counts['critical'] }} critical</small>{% endif %}</dd></div>
-  <div><dt>Sewing efficiency, 7 days</dt><dd>{% if b.floor_total.efficiency is not none %}{{ b.floor_total.efficiency|cap }}%{% else %}—{% endif %}</dd></div>
-  <div><dt>Sewing OEE, 7 days</dt><dd>{% if b.floor_total.oee is not none %}{{ b.floor_total.oee|cap }}%{% else %}—{% endif %}</dd></div>
+  <div><dt>Sewing efficiency, 7 days</dt><dd>{% if b.floor_total.efficiency is not none %}{{ b.floor_total.efficiency|cap }}%{{ meter(b.floor_total.efficiency) }}{% else %}—{% endif %}</dd></div>
+  <div><dt>Sewing OEE, 7 days</dt><dd>{% if b.floor_total.oee is not none %}{{ b.floor_total.oee|cap }}%{{ meter(b.floor_total.oee) }}{% else %}—{% endif %}</dd></div>
 </dl>
 
 <div class="split">
@@ -20,7 +20,7 @@
       <div class="section-head"><h2 id="util-heading">Capacity booked, next 14 days</h2><span class="section-note">Booked ÷ capacity by site and department</span></div>
       <div class="table-responsive"><table class="table heat util">
         <thead><tr><th scope="col" class="heat-label">Site</th>{% for d in b.departments %}<th scope="col" class="num">{{ d|capitalize if d != 'embellishment' else 'Printing' }}</th>{% endfor %}</tr></thead>
-        <tbody>{% for site in b.sites %}<tr><th scope="row" class="heat-label">{{ site.name }}</th>{% for d in b.departments %}{% set v = b.utilisation.get((site.id, d)) %}<td class="cell">{% if v is none %}<span class="off-cell">—</span>{% else %}<span class="{{ 'u4' if v > 100 else ('u3' if v >= 85 else ('u2' if v >= 50 else ('u1' if v > 0 else 'u0'))) }}">{{ v|round|int }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        <tbody>{% for site in b.sites %}<tr><th scope="row" class="heat-label">{{ site.name }}</th>{% for d in b.departments %}{% set v = b.utilisation.get((site.id, d)) %}<td class="cell">{% if v is none %}<span class="off-cell">—</span>{% else %}<span class="{{ 'u4' if v > 100 else ('u3' if v >= 85 else ('u2' if v >= 50 else ('u1' if v > 0 else 'u0'))) }} f{{ v|level(100, 10) }}">{{ v|round|int }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
       </table></div>
       <p class="heat-legend fine-print"><span class="u1"></span> under 50% <span class="u2"></span> 50–85% <span class="u3"></span> 85–100% <span class="u4"></span> over capacity · <a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
     </section>

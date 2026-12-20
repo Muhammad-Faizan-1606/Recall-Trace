@@ -2109,3 +2109,162 @@ html.is-navigating, html.is-navigating * { cursor: progress; }
   html.is-navigating::before { animation: none; background-size: 7px 6px, 100% 2px; background-position: 100% center, 0 center; }
   .btn.is-busy, .btn-primary.is-busy::after, .plan-card.is-busy, .bundle-box.is-busy { animation: none; }
 }
+
+/* ---------- Dashboards, stat tiles and launch tiles in RecallTrace's own language (20 December 2026) ----------
+   Key figures are numbered lot tickets; where a figure is part of a whole, a trail meter
+   runs out to it with the trace node at its end. Home tiles are hang-tags on an eyelet,
+   hub lists are stops on a route, and capacity cells fill like a dye vat to their load. */
+
+/* ---- Stat tickets: a printed serial on every figure ---- */
+.facts { counter-reset: fact; }
+.facts > div { counter-increment: fact; }
+.facts > div::after {
+  content: "No. " counter(fact, decimal-leading-zero);
+  content: "No. " counter(fact, decimal-leading-zero) / "";
+  position: absolute; top: .9375rem; right: 1rem;
+  font-size: .625rem; font-weight: 600; letter-spacing: .08em; color: var(--muted); opacity: .7;
+  font-variant-numeric: tabular-nums;
+}
+.facts dt { padding-right: 2.5rem; }
+.facts-compact > div::after { content: none; }
+.facts-compact dt { padding-right: 0; }
+
+/* Trail meter: how far the figure has come along its whole (5% steps from the server). */
+.meter.m0 { --m: 0%; } .meter.m1 { --m: 5%; } .meter.m2 { --m: 10%; } .meter.m3 { --m: 15%; } .meter.m4 { --m: 20%; } .meter.m5 { --m: 25%; } .meter.m6 { --m: 30%; } .meter.m7 { --m: 35%; } .meter.m8 { --m: 40%; } .meter.m9 { --m: 45%; } .meter.m10 { --m: 50%; } .meter.m11 { --m: 55%; } .meter.m12 { --m: 60%; } .meter.m13 { --m: 65%; } .meter.m14 { --m: 70%; } .meter.m15 { --m: 75%; } .meter.m16 { --m: 80%; } .meter.m17 { --m: 85%; } .meter.m18 { --m: 90%; } .meter.m19 { --m: 95%; } .meter.m20 { --m: 100%; }
+.facts dd:has(> .meter)::after { display: none; }
+.meter {
+  display: block; position: relative; width: min(100%, 8.5rem); height: 9px; margin-top: .5rem;
+  background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.3px) left center / 5px 2px repeat-x;
+}
+.meter::before {
+  content: ""; position: absolute; left: 0; top: 3.5px; width: var(--m); height: 2px; border-radius: 1px;
+  background: var(--trail); transition: width .7s var(--out);
+}
+.meter::after {
+  content: ""; position: absolute; top: 0; left: clamp(0px, calc(var(--m) - 4.5px), calc(100% - 9px));
+  width: 9px; height: 9px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--trail);
+}
+.facts .is-alert .meter::before { background: var(--coral); }
+.facts .is-alert .meter::after { box-shadow: inset 0 0 0 2px var(--coral); }
+.meter.is-over::before { background: var(--coral); }
+.meter.is-over::after { box-shadow: none; background: var(--coral); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+
+/* ---- Home tiles: hang-tags on an eyelet ---- */
+.tile { padding-bottom: 2.75rem; border-radius: 20px 20px 20px 6px; transform-origin: calc(100% - 17px) 17px; }
+.tile::after { border-radius: 15px 15px 15px 3px; }
+/* The punched eyelet the tag hangs from. */
+.tile::before {
+  content: ""; position: absolute; top: 11px; right: 11px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--bg); box-shadow: inset 0 1px 2px rgba(17, 38, 63, .18), 0 0 0 2px var(--surface), 0 0 0 3.5px var(--line-strong);
+}
+.tile:hover, .tile:focus-visible { transform: translateY(-2px) rotate(-.75deg); }
+.tile:hover::before, .tile:focus-visible::before { box-shadow: inset 0 1px 2px rgba(17, 38, 63, .18), 0 0 0 2px var(--surface), 0 0 0 3.5px var(--coral); }
+/* The icon chip has one sharp corner like the brand pin, and a trace node that lights on hover. */
+.tile-icon { position: relative; border-radius: 16px 16px 16px 5px; }
+.tile-icon::after {
+  content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--surface); box-shadow: inset 0 0 0 2.25px var(--mint), 0 0 0 2px var(--surface);
+  transition: background-color .2s var(--out), box-shadow .2s var(--out);
+}
+.tile:hover .tile-icon::after, .tile:focus-visible .tile-icon::after { background: var(--coral); box-shadow: 0 0 0 2px var(--surface); }
+.tile-text { padding-right: .25rem; }
+/* A trail leads off the tag to where it goes. */
+.tile-text::after {
+  content: ""; position: absolute; right: 1.125rem; bottom: 1rem; width: 44px; height: 18px; background: var(--muted);
+  -webkit-mask: url("brand/glyphs/trail-arrow.svg") right center / 18px no-repeat,
+                repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px) left center / calc(100% - 20px) 2px no-repeat;
+  mask: url("brand/glyphs/trail-arrow.svg") right center / 18px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px) left center / calc(100% - 20px) 2px no-repeat;
+  transition: width .3s var(--out), background-color .2s var(--out);
+}
+.tile:hover .tile-text::after, .tile:focus-visible .tile-text::after { width: 68px; background: var(--coral); }
+
+/* ---- Role preview: each job role is a small tag ---- */
+.preview-choices .btn { position: relative; padding-left: 1.875rem; border-radius: 8px 999px 999px 8px; }
+.preview-choices .btn-outline-secondary { border-style: dashed; }
+.preview-choices .btn::before {
+  content: ""; position: absolute; left: .75rem; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.75px currentColor; opacity: .65;
+}
+.preview-choices .btn-primary::before { background: var(--coral); box-shadow: none; opacity: 1; }
+
+/* ---- Hub lists: stops on a route ---- */
+.directory ol { list-style: none; margin: 0; padding: 0; }
+.directory ul, .directory ol { position: relative; border-top: 0; }
+.directory ul::before, .directory ol::before {
+  content: ""; position: absolute; left: 8px; top: 1.375rem; bottom: 1.375rem; width: 2px;
+  background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.3px) center top / 2px 6px repeat-y;
+}
+.directory li a { position: relative; padding: .6875rem .5rem .6875rem 1.875rem; border-bottom: 0; border-radius: 4px 12px 12px 4px; }
+.directory li a:hover, .directory li a:focus-visible { padding-left: 2.125rem; padding-right: .5rem; }
+.directory li a::before {
+  content: ""; position: absolute; left: 4px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%;
+  background: var(--bg); box-shadow: inset 0 0 0 2px var(--line-strong); transition: box-shadow .2s var(--out), background-color .2s var(--out);
+}
+.directory li a:hover::before, .directory li a:focus-visible::before { background: var(--coral); box-shadow: 0 0 0 3px var(--bg); }
+.directory li a > svg.icon { display: none; }
+.directory li a::after {
+  content: ""; flex: none; width: 16px; height: 16px; background: var(--muted);
+  -webkit-mask: url("brand/glyphs/trail-arrow.svg") center / 16px no-repeat; mask: url("brand/glyphs/trail-arrow.svg") center / 16px no-repeat;
+  transition: transform .25s var(--out), background-color .2s var(--out);
+}
+.directory li a:hover::after, .directory li a:focus-visible::after { transform: translateX(4px); background: var(--coral); }
+.directory li.empty { padding-left: 4.5rem; }
+/* Ordered steps (factory setup): the stop is a numbered pin. The list itself is an <ol>,
+   so screen readers already announce the number; the drawn one is hidden from them. */
+.route-steps ol { counter-reset: stop; }
+.route-steps ol::before { left: 11px; }
+.route-steps li { counter-increment: stop; }
+.route-steps li a { padding-left: 2.625rem; }
+.route-steps li a:hover, .route-steps li a:focus-visible { padding-left: 2.875rem; }
+.route-steps li a::before {
+  content: counter(stop); content: counter(stop) / "";
+  left: 0; width: 24px; height: 24px; margin-top: -12px; display: grid; place-items: center;
+  border-radius: 12px 12px 12px 4px; font-size: .6875rem; font-weight: 700; color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--mint);
+}
+.route-steps li a:hover::before, .route-steps li a:focus-visible::before { color: #fff; }
+
+/* ---- Capacity cells: a vat filled to its load (10% steps from the server) ---- */
+.heat .f0 { --f: 0%; } .heat .f1 { --f: 10%; } .heat .f2 { --f: 20%; } .heat .f3 { --f: 30%; } .heat .f4 { --f: 40%; } .heat .f5 { --f: 50%; } .heat .f6 { --f: 60%; } .heat .f7 { --f: 70%; } .heat .f8 { --f: 80%; } .heat .f9 { --f: 90%; } .heat .f10 { --f: 100%; }
+.heat td.cell > span[class*=" f"]:not(.off) {
+  background: linear-gradient(to top, var(--u-fill, transparent) var(--f), transparent var(--f)), var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 4px 4px 7px 7px; position: relative;
+}
+.heat td.cell > span.u1 { --u-fill: rgba(109, 209, 168, .5); }
+.heat td.cell > span.u2 { --u-fill: rgba(109, 209, 168, .85); }
+.heat td.cell > span.u3 { --u-fill: rgba(233, 185, 73, .9); }
+.heat td.cell > span.u4 { --u-fill: var(--coral); box-shadow: inset 0 0 0 1px var(--coral); }
+/* Over capacity spills: a coral pin rides the rim. */
+.heat td.cell > span.u4::after {
+  content: ""; position: absolute; top: -4px; right: -3px; width: 8px; height: 8px;
+  background: var(--coral); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 0 0 1.5px var(--surface);
+}
+/* The legend draws the same vats, filled to a typical level for each band. */
+.heat-legend span.u1, .heat-legend span.u2, .heat-legend span.u3, .heat-legend span.u4 {
+  width: 11px; height: 14px; border-radius: 2px 2px 4px 4px; vertical-align: -2px; box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.heat-legend span.u1 { background: linear-gradient(to top, rgba(109, 209, 168, .5) 30%, transparent 30%), var(--sunken); }
+.heat-legend span.u2 { background: linear-gradient(to top, rgba(109, 209, 168, .85) 65%, transparent 65%), var(--sunken); }
+.heat-legend span.u3 { background: linear-gradient(to top, rgba(233, 185, 73, .9) 90%, transparent 90%), var(--sunken); }
+.heat-legend span.u4 { background: var(--coral); box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .meter::before, .tile-text::after, .tile-icon::after, .directory li a::before, .directory li a::after { transition: none; }
+  .tile:hover, .tile:focus-visible { transform: none; }
+}
+/* On narrow screens the figures pair up; the serials give way to the labels, and the even
+   figures keep the perforation they draw with ::after. */
+@media (max-width: 760px) {
+  .facts > div::after { content: none; }
+  .facts dt { padding-right: 0; }
+  .facts > div:nth-child(even)::after {
+    content: ""; position: absolute; left: 0; right: auto; top: 10px; bottom: 10px; width: 2px; opacity: 1;
+    background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) center top / 2px 6px repeat-y;
+  }
+}
+/* Vats draw their own rim, and an empty "—" cell is just text. */
+.heat td.cell > span[class*=" f"], .heat td.cell > span.off-cell { outline: 0; }
+/* A cell's number can sit across the fill line, so it wears a thin halo of the surface colour. */
+.heat td.cell > span.u1, .heat td.cell > span.u2, .heat td.cell > span.u3 { text-shadow: 0 0 2px var(--surface), 0 0 4px var(--surface), 0 0 1px var(--surface); }

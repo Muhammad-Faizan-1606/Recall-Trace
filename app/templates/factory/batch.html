@@ -20,7 +20,7 @@
 </div>
 <dl class="facts">
   <div><dt>Vessel</dt><dd>{{ vessel.asset_tag }}</dd></div>
-  <div class="{{ 'is-alert' if total < capacity / 2 }}"><dt>Load</dt><dd>{{ total|qty }}<small class="fine-print"> of {{ capacity|qty }} kg</small></dd></div>
+  <div class="{{ 'is-alert' if total < capacity / 2 }}"><dt>Load</dt><dd>{{ total|qty }}<small class="fine-print"> of {{ capacity|qty }} kg</small>{{ meter(total, capacity) }}</dd></div>
   <div><dt>Started · finished</dt><dd>{% if batch.started_at %}{{ batch.started_at|when }}{% else %}—{% endif %}<small class="fine-print">{% if batch.finished_at %} · {{ batch.finished_at|when }}{% endif %}</small></dd></div>
   <div><dt>Bundles cut from it</dt><dd>{{ bundles }}</dd></div>
 </dl>
