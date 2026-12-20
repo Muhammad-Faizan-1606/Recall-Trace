@@ -1,7 +1,41 @@
 {% extends 'base.html' %}{% block title %}Company access · {{ company.name }}{% endblock %}{% block content %}
-<div class="page-head"><div><h1>Company access</h1><p>Manage internal staff and permissions. Role and membership changes sign affected users out.</p></div>
-<div class="page-actions"><a class="btn btn-primary" href="{{ url_for('access.invite', company_id=company_id) }}">{{ icon('plus') }}Invite member</a></div></div>
-<section class="section"><div class="section-head"><h2>Members</h2></div><div class="table-responsive"><table class="table"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>{% for member in members %}<tr><td>{{ member.user.display_name }}</td><td>{{ member.user.email }}</td><td>{{ member.status|tag }}</td><td><a href="{{ url_for('access.member_edit', company_id=company_id, membership_id=member.id) }}">Manage member</a></td></tr>{% endfor %}</tbody></table></div></section>
-<section class="section"><div class="section-head"><h2>Roles</h2><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('access.role_edit', company_id=company_id) }}">New role</a></div><ul class="stack-list">{% for role in roles %}<li class="d-flex flex-wrap align-items-center justify-content-between gap-2"><span><span class="item-title">{{ role.name }}</span>{% if role.protected %} <span class="fine-print">(protected)</span>{% elif role.archived_at %} <span class="fine-print">(archived)</span>{% endif %}</span>{% if not role.protected and not role.archived_at %}<span class="item-actions m-0"><a href="{{ url_for('access.role_edit', company_id=company_id, role_id=role.id) }}">Edit role</a><form class="d-inline m-0" method="post" action="{{ url_for('access.role_delete', company_id=company_id, role_id=role.id) }}">{{ form.hidden_tag() }}<input type="hidden" name="version" value="{{ role.version }}"><button class="btn btn-outline-danger btn-sm">Delete unused / archive referenced role</button></form></span>{% endif %}</li>{% endfor %}</ul></section>
-<section class="section"><div class="section-head"><h2>Invitations</h2></div><div class="table-responsive"><table class="table"><thead><tr><th scope="col">Email</th><th scope="col">Expires (UTC)</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>{% for invitation in invitations %}<tr><td>{{ invitation.email }}</td><td>{{ invitation.expires_at|when }}</td><td>{{ ('accepted' if invitation.accepted_at else 'revoked' if invitation.revoked_at else 'issued')|tag }}</td><td>{% if not invitation.accepted_at and not invitation.revoked_at %}<form class="m-0" method="post" action="{{ url_for('access.revoke', company_id=company_id, invitation_id=invitation.id) }}">{{ form.hidden_tag() }}<button class="btn btn-outline-danger btn-sm">Revoke invitation</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="4" class="empty">No invitations yet. Invite a colleague so someone else can approve investigations and hold releases.</td></tr>{% endfor %}</tbody></table></div></section>
+<div class="page-head"><div><h1>Company access</h1><p>Who can sign in to {{ company.name }}, which roles exist, and invitations still waiting. Role and membership changes sign the affected people out.</p></div>
+<div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('home.team', company_id=company_id) }}">Simple team view</a><a class="btn btn-primary" href="{{ url_for('access.invite', company_id=company_id) }}">{{ icon('plus') }}Invite member</a></div></div>
+
+<section class="section" aria-labelledby="members-title">
+  <div class="section-head"><h2 id="members-title">Members <span class="count-pill">{{ members|length }}</span></h2></div>
+  <ul class="people">{% for member in members %}
+    <li class="person{{ ' is-inactive' if member.status != 'active' }}">
+      <span class="avatar avatar-lg" aria-hidden="true">{{ (member.user.display_name or 'U')[:1] }}</span>
+      <div class="person-main"><strong>{{ member.user.display_name }}</strong><span class="fine-print">{{ member.user.email }}</span><span>{{ member.status|tag }}{% if member.partner_id %} <span class="tag">Partner viewer</span>{% endif %}</span></div>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('access.member_edit', company_id=company_id, membership_id=member.id) }}">Manage<span class="visually-hidden"> {{ member.user.display_name }}</span></a>
+    </li>{% endfor %}
+  </ul>
+</section>
+
+<section class="section" aria-labelledby="roles-title">
+  <div class="section-head"><h2 id="roles-title">Roles <span class="count-pill">{{ roles|length }}</span></h2><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('access.role_edit', company_id=company_id) }}">{{ icon('plus') }}New role</a></div>
+  <ul class="role-tags">{% for role in roles %}
+    <li class="role-tag{{ ' is-protected' if role.protected }}{{ ' is-archived' if role.archived_at }}" data-record="{{ role.name }}">
+      <span class="role-tag-name">{{ role.name }}</span>
+      {% if role.protected %}<span class="fine-print">Protected: cannot be changed or removed</span>{% elif role.archived_at %}<span class="fine-print">Archived: no longer given to anyone</span>{% else %}<span class="fine-print">{{ role.code }}</span>{% endif %}
+      {% if not role.protected and not role.archived_at %}<span class="role-tag-actions"><a href="{{ url_for('access.role_edit', company_id=company_id, role_id=role.id) }}">Edit<span class="visually-hidden"> {{ role.name }}</span></a><form class="m-0" method="post" action="{{ url_for('access.role_delete', company_id=company_id, role_id=role.id) }}">{{ form.hidden_tag() }}<input type="hidden" name="version" value="{{ role.version }}"><button class="btn btn-outline-danger btn-sm" type="submit" data-confirm="If nobody holds this role and no invitation uses it, it is deleted. Otherwise it is archived, and everyone holding it is signed out." data-confirm-title="Remove this role?" data-confirm-action="Remove role">Remove</button></form></span>{% endif %}
+    </li>{% endfor %}
+  </ul>
+</section>
+
+<section class="section" aria-labelledby="invites-title">
+  <div class="section-head"><h2 id="invites-title">Invitations</h2></div>
+  {% if invitations %}
+  <ul class="invite-stubs">{% for invitation in invitations %}{% set state = 'accepted' if invitation.accepted_at else 'revoked' if invitation.revoked_at else 'issued' %}
+    <li class="invite-stub is-{{ state }}" data-record="{{ invitation.email }}">
+      <span class="invite-mail"><strong>{{ invitation.email }}</strong><span class="fine-print">{% if state == 'issued' %}Expires {{ invitation.expires_at|when }}{% elif state == 'accepted' %}Accepted {{ invitation.accepted_at|when }}{% else %}Revoked {{ invitation.revoked_at|when }}{% endif %}</span></span>
+      {{ state|tag }}
+      {% if state == 'issued' %}<form class="m-0" method="post" action="{{ url_for('access.revoke', company_id=company_id, invitation_id=invitation.id) }}">{{ form.hidden_tag() }}<button class="btn btn-outline-danger btn-sm" type="submit">Revoke invitation</button></form>{% endif %}
+    </li>{% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty-state"><img class="logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-mark.webp') }}" width="192" height="170" alt=""><img class="logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-mark-dark.webp') }}" width="192" height="170" alt=""><p class="mb-0">No invitations yet. Invite a colleague so someone else can approve investigations and hold releases.</p></div>
+  {% endif %}
+</section>
 {% endblock %}

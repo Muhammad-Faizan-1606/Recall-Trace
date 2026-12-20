@@ -1,8 +1,19 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% from 'security/_steps.html' import enroll_steps %}
+{% block title %}Save your recovery codes · RecallTrace{% endblock %}
 {% block content %}
-<h1>Save your recovery codes</h1>
-<p>Enrollment is complete. These codes appear once. Save them in a private password manager; each code can replace your authenticator once.</p>
-<ul>{% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
-<p>Other signed-in sessions have been revoked.</p>
-<a class="btn btn-primary" href="{{ url_for('catalog.companies') }}">Continue</a>
+<div class="form-panel guard-panel guard-wide">
+  {{ enroll_steps(4) }}
+  <span class="guard-mark is-done" aria-hidden="true"></span>
+  <h1>Save your recovery codes</h1>
+  <p class="guard-lead">Your authenticator is on. If you lose your phone, each code below signs you in once in place of the app. They appear only now: keep them in a private password manager or print them.</p>
+  <ol class="recovery-stubs" id="recovery-codes" aria-label="Recovery codes">
+    {% for code in codes %}<li><span class="stub-no" aria-hidden="true">{{ '%02d'|format(loop.index) }}</span><code>{{ code }}</code></li>{% endfor %}
+  </ol>
+  <div class="account-actions">
+    <button class="btn btn-outline-secondary" type="button" data-copy="#recovery-codes" hidden>Copy all codes</button>
+    <button class="btn btn-outline-secondary" type="button" data-print hidden>Print</button>
+    <a class="btn btn-primary" href="{{ url_for('security.index') }}">I have saved them</a>
+  </div>
+  <p class="fine-print mt-3 mb-0">For safety, every other signed-in session has been signed out.</p>
+</div>
 {% endblock %}

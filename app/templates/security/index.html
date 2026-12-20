@@ -1,12 +1,86 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% from 'account/_nav.html' import account_nav %}
+{% block title %}Your account · RecallTrace{% endblock %}
 {% block content %}
-<h1>Account security</h1>
-{% if factor and factor.verified_at %}
-<p>An authenticator is enrolled. {{ factor.recovery_code_hashes|length }} recovery codes remain.</p>
-<p><a class="btn btn-primary" href="{{ url_for('security.challenge') }}">Verify authenticator</a> <a class="btn btn-outline-danger" href="{{ url_for('security.disable') }}">Remove authenticator</a></p>
-{% elif configured %}
-<p>Use a TOTP authenticator app to protect each login and confirm high impact actions. Save the one-time recovery codes privately when enrollment finishes.</p>
-<p><a class="btn btn-primary" href="{{ url_for('security.enroll') }}">Enroll authenticator</a></p>
-{% else %}<p>MFA encryption is not configured. Ask the deployment operator to supply the private encryption key.</p>{% endif %}
-<p>Recovery codes are single use. Password recovery does not bypass an enrolled authenticator.</p>
+<div class="page-head">
+  <div><h1>Your account</h1>
+  <p>Who you are in RecallTrace, the companies you work in, and how your sign-in is protected.</p></div>
+</div>
+{{ account_nav('security.index') }}
+
+<div class="account-grid">
+  {# The ID badge: a hang-tag pass with a punched eyelet and a lot-code strip. #}
+  <section class="id-badge" aria-labelledby="badge-name">
+    <div class="id-badge-top">
+      <span class="avatar id-badge-avatar" aria-hidden="true">{{ (current_user.display_name or 'U')[:1] }}</span>
+      <div class="id-badge-who">
+        <p class="id-badge-kicker">RecallTrace pass</p>
+        <h2 id="badge-name">{{ current_user.display_name }}</h2>
+        <p class="id-badge-email">{{ current_user.email }}</p>
+        {% if current_user.email_verified_at %}<span class="tag tag-good">Email verified</span>{% else %}<span class="tag tag-waiting">Email not verified</span>{% endif %}
+      </div>
+    </div>
+    <dl class="id-badge-facts">
+      <div><dt>Companies</dt><dd>{{ places|length }}</dd></div>
+      <div><dt>Signed in</dt><dd>{{ live_sessions|length }} {{ 'place' if live_sessions|length == 1 else 'places' }}</dd></div>
+      <div><dt>Authenticator</dt><dd>{{ 'On' if protection.enrolled else 'Off' }}</dd></div>
+    </dl>
+    <p class="id-badge-code" aria-hidden="true"><span class="id-badge-bars"></span><span>{{ current_user.id|string|truncate(8, true, '') |upper }}</span></p>
+  </section>
+
+  <section class="panel account-panel" aria-labelledby="protect-title">
+    <h2 id="protect-title">Sign-in protection</h2>
+    {% if protection.enrolled %}
+    <div class="protect-state is-on"><span class="protect-mark" aria-hidden="true"></span>
+      <div><strong>Authenticator on</strong><p>Every sign-in and high-impact action asks for a six-digit code from your app.</p></div></div>
+    <div class="codes-left">
+      <p class="codes-left-label"><span>Recovery codes left</span><strong>{{ protection.codes_left }} of {{ protection.codes_total }}</strong></p>
+      {{ meter(protection.codes_left, protection.codes_total) }}
+      {% if protection.codes_left <= 3 %}<p class="fine-print mb-0">Running low. Remove and enroll the authenticator again to get a fresh set.</p>{% endif %}
+    </div>
+    <div class="account-actions">
+      <a class="btn btn-primary" href="{{ url_for('security.challenge') }}">Verify now</a>
+      <a class="btn btn-outline-danger" href="{{ url_for('security.disable') }}">Remove authenticator</a>
+    </div>
+    {% elif protection.configured %}
+    <div class="protect-state"><span class="protect-mark" aria-hidden="true"></span>
+      <div><strong>Authenticator off</strong><p>Add a time-based code app so a stolen password alone cannot open your account. You get ten one-time recovery codes at the end.</p></div></div>
+    <div class="account-actions"><a class="btn btn-primary" href="{{ url_for('security.enroll') }}">Set up an authenticator</a></div>
+    {% else %}
+    <div class="protect-state is-unset"><span class="protect-mark" aria-hidden="true"></span>
+      <div><strong>Not available here</strong><p>Authenticator encryption is not configured on this deployment. Ask the operator to supply the private encryption key.</p></div></div>
+    {% endif %}
+    <p class="fine-print mt-3 mb-0">Recovery codes are single use. Resetting your password never bypasses an enrolled authenticator.</p>
+  </section>
+
+  <section class="panel account-panel" aria-labelledby="sessions-title">
+    <h2 id="sessions-title">Where you are signed in</h2>
+    {% if current_session %}
+    <p class="session-now"><span class="session-pin" aria-hidden="true"></span><span><strong>This browser</strong><span class="fine-print">Signed in {{ current_session.row.created_at|when }}</span></span></p>
+    {% endif %}
+    <p>{% if live_sessions|length > 1 %}You are also signed in {{ live_sessions|length - 1 }} other {{ 'time' if live_sessions|length == 2 else 'times' }}. Sign out anywhere you do not recognise.{% else %}No other sessions are signed in.{% endif %}</p>
+    <div class="account-actions">
+      <a class="btn btn-outline-secondary" href="{{ url_for('sessions.listing') }}">Review sessions</a>
+      {% if live_sessions|length > 1 %}<form method="post" action="{{ url_for('sessions.revoke_others') }}" class="m-0" data-record="{{ current_user.email }}">{{ form.hidden_tag() }}<button class="btn btn-outline-danger" type="submit" data-confirm="Every other browser and device signed in to your account will be signed out." data-confirm-title="Sign out everywhere else?" data-confirm-action="Sign out others">Sign out everywhere else</button></form>{% endif %}
+    </div>
+    <p class="fine-print mt-3 mb-0">A session ends after 8 hours, or after 30 minutes without activity.</p>
+  </section>
+
+  <section class="panel account-panel account-places" aria-labelledby="places-title">
+    <h2 id="places-title">Your companies</h2>
+    {% if places %}
+    <ul class="place-list">
+      {% for place in places %}
+      <li class="place{{ ' is-paused' if not place.active }}">
+        {% if place.active %}<a href="{{ url_for('notices.listing', company_id=place.company.id) if place.partner else url_for('overview.overview', company_id=place.company.id) }}">{% else %}<span class="place-link">{% endif %}
+          <span class="company-initial" aria-hidden="true">{{ place.company.name[:1] }}</span>
+          <span class="place-text"><strong>{{ place.company.name }}</strong>
+            <span class="place-roles">{% if place.partner %}<span class="tag">Partner access</span>{% endif %}{% for role in place.roles %}<span class="tag">{{ role }}</span>{% endfor %}{% if not place.roles and not place.partner %}<span class="fine-print">No role yet</span>{% endif %}{% if not place.active %}<span class="tag tag-waiting">Access paused</span>{% endif %}</span>
+          </span>
+        {% if place.active %}</a>{% else %}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="mb-0">You are not a member of any company yet. Ask a company administrator for an invitation.</p>{% endif %}
+  </section>
+</div>
 {% endblock %}

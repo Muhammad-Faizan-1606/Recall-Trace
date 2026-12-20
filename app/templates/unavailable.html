@@ -1,3 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service unavailable · RecallTrace</title></head>
-<body><main><h1>Unable to complete this request</h1><p>Please try again. If the problem continues, give the operator request reference {{ correlation_id }}.</p></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Service unavailable · RecallTrace</title>
+  {# Deliberately standalone: no database-backed helpers, so it renders even when the database is the problem. #}
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='brand/favicon-32.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="no-sidebar">
+<main id="main" class="content">
+  <section class="lost" aria-labelledby="lost-title">
+    <img class="lost-logo" src="{{ url_for('static', filename='brand/recalltrace-logo.webp') }}" width="520" height="156" alt="RecallTrace">
+    <div class="lost-tag" aria-hidden="true"><span class="lost-tag-label">Code</span><span class="lost-tag-code">500</span></div>
+    <h1 id="lost-title">Unable to complete this request</h1>
+    <p class="lost-text">Nothing you entered was lost on purpose, but this request did not finish. Please try again in a moment. If the problem continues, give the operator this reference.</p>
+    <p class="lost-ref"><code>{{ correlation_id }}</code></p>
+    <div class="lost-actions"><a class="btn btn-primary" href="{{ url_for('catalog.companies') }}">Back to RecallTrace</a></div>
+  </section>
+</main>
+</body>
+</html>

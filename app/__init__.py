@@ -2,12 +2,13 @@ import os
 import uuid
 from datetime import timedelta
 
-from flask import Flask, abort, g, render_template, request, session
+from flask import Flask, abort, g, make_response, render_template, request, session
 from flask_login import current_user, logout_user
 from redis import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import SecurityError
 
 from app.extensions import csrf, db, limiter, login_manager, sessions
 from app.performance import is_static_path
@@ -158,6 +159,39 @@ def create_app(config=None):
         if app.config["APP_ENV"] == "production":
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
+
+    # Our own pages for the common refusals, in place of the server's plain defaults.
+    # They say what happened without revealing whether a record exists (403 and 404
+    # read alike for another company's data), and they keep headers such as Allow.
+    error_pages = {
+        400: ("That request could not be read", "Something in it was missing or malformed. Go back, reload the page and try again."),
+        403: ("You cannot open this", "Your role does not include this page or action. Ask a company administrator if you need it."),
+        404: ("This page is off the trail", "The address may be mistyped, or the record may have moved or belong to a company you cannot see."),
+        405: ("That action needs its form", "This address only accepts a form submission. Go back and use the button on the page."),
+        422: ("That could not be processed", "The form was not accepted. Go back, check the values and try again."),
+        429: ("Too many attempts", "Wait a minute before trying again. Repeated attempts are slowed to protect accounts."),
+    }  # fmt: skip
+
+    def http_error(error):
+        accept = request.accept_mimetypes
+        # An untrusted Host header fails before Flask can build any link, so that request
+        # (and any JSON-only client) gets Werkzeug's plain response instead of the page.
+        # 413 is deliberately not in error_pages: an oversized upload is turned away without
+        # rendering a page, which would start a session and write a CSRF token for it.
+        if isinstance(error, SecurityError) or (accept.accept_json and not accept.accept_html):
+            return error
+        title, message = error_pages[error.code]
+        response = make_response(
+            render_template("http_error.html", code=error.code, title=title, message=message),
+            error.code,
+        )
+        for name, value in error.get_headers():
+            if name.lower() != "content-type":
+                response.headers[name] = value
+        return response
+
+    for code in error_pages:
+        app.register_error_handler(code, http_error)
 
     @app.errorhandler(500)
     def unavailable(_error):

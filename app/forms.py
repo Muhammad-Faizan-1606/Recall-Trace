@@ -18,6 +18,22 @@ from wtforms.validators import (
     ValidationError,
 )
 
+# Pages often hold several small forms (one per row), and each repeats the hidden CSRF
+# token and version fields. WTForms gives every field an id, so those ids were duplicated
+# on the page, which is invalid HTML. Nothing labels or scripts a hidden field by id, so
+# hidden fields render without one. This applies to every FlaskForm, including bare
+# FlaskForm() instances, because WTForms reads render_field from the shared Meta class.
+_render_field = FlaskForm.Meta.render_field
+
+
+def _render_without_hidden_ids(meta, field, render_kw):
+    if field.type in ("CSRFTokenField", "HiddenField") and "id" not in render_kw:
+        render_kw = {**render_kw, "id": False}
+    return _render_field(meta, field, render_kw)
+
+
+FlaskForm.Meta.render_field = _render_without_hidden_ids
+
 
 def trimmed(value):
     if isinstance(value, str) and "\x00" in value:

@@ -22,6 +22,8 @@ from app.models.security import MfaFactor
 from app.policies import membership_for
 from app.services.auth import digest, hasher
 
+RECOVERY_CODES = 10  # one-time codes issued when enrollment is confirmed
+
 
 class MfaError(ValueError):
     pass
@@ -182,7 +184,7 @@ def confirm_enrollment(code):
         if not factor or factor.verified_at:
             raise MfaError("Begin a new enrollment first.")
         _consume(factor, code, allow_recovery=False)
-        codes = [secrets.token_urlsafe(18) for _ in range(10)]
+        codes = [secrets.token_urlsafe(18) for _ in range(RECOVERY_CODES)]
         factor.recovery_code_hashes = [digest(code) for code in codes]
         factor.verified_at = now()
         auth = _auth(lock=True)

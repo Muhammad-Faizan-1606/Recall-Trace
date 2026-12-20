@@ -64,7 +64,7 @@
     // A click on the dimmed backdrop lands on the dialog itself: treat it as Cancel.
     dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.close("cancel"); });
     document.body.append(dialog);
-    return { dialog: dialog, title: title, record: record, go: go };
+    return { dialog: dialog, title: title, record: record, text: text, go: go };
   }
 
   document.addEventListener("submit", function (event) {
@@ -81,10 +81,15 @@
     event.preventDefault();
     confirmDialog = confirmDialog || buildDialog();
     var name = recordName(button);
-    confirmDialog.title.textContent = action + "?";
+    // A button may explain its own consequence (data-confirm) and give a shorter title
+    // and button label; otherwise the dialog repeats the button text.
+    var title = button.getAttribute("data-confirm-title");
+    var goLabel = button.getAttribute("data-confirm-action");
+    confirmDialog.text.textContent = button.getAttribute("data-confirm") || "Check this is the right record before continuing.";
+    confirmDialog.title.textContent = title || action + "?";
     confirmDialog.record.textContent = name;
     confirmDialog.record.hidden = !name;
-    confirmDialog.go.textContent = action;
+    confirmDialog.go.textContent = goLabel || action;
     confirmDialog.dialog.returnValue = "";
     confirmDialog.dialog.addEventListener("close", function () {
       if (confirmDialog.dialog.returnValue !== "confirm") return;
@@ -165,6 +170,43 @@
       var search = document.getElementById("global-search");
       if (search) { event.preventDefault(); search.focus(); }
     }
+  });
+
+  // Copy and print helpers for one-time secrets (authenticator key, recovery codes).
+  // The buttons are hidden until this script runs, so no dead buttons without it.
+  document.querySelectorAll("[data-copy]").forEach(function (button) {
+    var target = document.querySelector(button.getAttribute("data-copy"));
+    if (!target || !navigator.clipboard) return;
+    var label = button.textContent;
+    button.hidden = false;
+    button.addEventListener("click", function () {
+      var codes = target.querySelectorAll("code");
+      var text = codes.length
+        ? Array.prototype.map.call(codes, function (code) { return code.textContent.trim(); }).join("\n")
+        : target.textContent.trim();
+      navigator.clipboard.writeText(text).then(function () {
+        button.textContent = "Copied";
+        button.classList.add("is-copied");
+        setTimeout(function () { button.textContent = label; button.classList.remove("is-copied"); }, 1800);
+      }, function () { button.textContent = "Copy failed: select and copy by hand"; });
+    });
+  });
+  document.querySelectorAll("[data-print]").forEach(function (button) {
+    button.hidden = false;
+    button.addEventListener("click", function () { window.print(); });
+  });
+
+  // "3 of 24 chosen" beside a group of checkboxes, such as a role's permissions.
+  document.querySelectorAll("[data-count-checked]").forEach(function (counter) {
+    var group = counter.closest("fieldset");
+    if (!group) return;
+    var boxes = group.querySelectorAll("input[type=checkbox]");
+    function update() {
+      var chosen = group.querySelectorAll("input[type=checkbox]:checked").length;
+      counter.textContent = chosen + " of " + boxes.length + " chosen";
+    }
+    group.addEventListener("change", update);
+    update();
   });
 
   // Command palette (MCM gap G13): Ctrl+K or Cmd+K jumps to any page in the menu, or runs

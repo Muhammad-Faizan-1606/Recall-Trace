@@ -3,7 +3,6 @@ from flask_login import login_required, logout_user
 from flask_wtf import FlaskForm
 
 from app.services import sessions
-from app.services.auth import digest
 
 bp = Blueprint("sessions", __name__, url_prefix="/account/sessions")
 
@@ -11,12 +10,28 @@ bp = Blueprint("sessions", __name__, url_prefix="/account/sessions")
 @bp.get("")
 @login_required
 def listing():
+    views = sessions.overview()
     return render_template(
         "sessions.html",
-        records=sessions.own_sessions(),
+        live=[v for v in views if v.live],
+        ended=[v for v in views if not v.live],
         form=FlaskForm(),
-        current_digest=digest(session.get("auth_ref", "")),
     )
+
+
+@bp.post("/revoke-others")
+@login_required
+def revoke_others():
+    if not FlaskForm().validate_on_submit():
+        return "", 400
+    count = sessions.revoke_others()
+    flash(
+        f"Signed out {count} other session{'s' if count != 1 else ''}."
+        if count
+        else "No other sessions were signed in.",
+        "success",
+    )
+    return redirect(url_for("sessions.listing"), code=303)
 
 
 @bp.post("/<uuid:session_id>/revoke")

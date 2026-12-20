@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% from 'macros.html' import field %}
+{% block title %}{{ title }} · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('access.dashboard', company_id=company_id) }}">Back to company access</a></p>
+<div class="form-panel role-panel">
+  <h1>{{ title }}</h1>
+  <p class="guard-lead">A role is a set of permissions you give to people in {{ company.name }}. When you save a change, everyone who holds the role is signed out, and their next sign-in uses the new set.</p>
+  {% if role and role.protected %}<div class="alert alert-warning" role="status">This is a protected role. It cannot be changed or removed.</div>{% endif %}
+  {% if form.errors %}<div class="alert alert-danger" role="alert">Please correct the fields below.</div>{% endif %}
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="role-names">{{ field(form.name) }}{{ field(form.code) }}</div>
+    <fieldset class="perm-areas"{% if form.permissions.errors %} aria-describedby="permissions-errors"{% endif %}>
+      <legend class="form-label">Permissions <span class="perm-count" data-count-checked aria-live="polite"></span></legend>
+      <p class="form-text">You can give only the permissions you hold yourself.</p>
+      {% for area, options in areas %}
+      <fieldset class="perm-area">
+        <legend>{{ area }}</legend>
+        <ul class="perm-list">{% for option in options %}
+          <li><label class="perm-option">{{ option(class_='form-check-input', required=False) }}<span class="perm-text"><span class="perm-name">{{ describe.get(option.data, option.label.text) }}</span><span class="perm-meta"><code>{{ option.data }}</code>{% if option.data in partner_only %}<span class="perm-tag">Partner portal</span>{% endif %}</span></span></label></li>{% endfor %}
+        </ul>
+        {% if options|selectattr('data', 'in', partner_only)|list %}<p class="form-text">A role for partner accounts may hold only the partner portal permissions, and must include reading notices.</p>{% endif %}
+      </fieldset>
+      {% endfor %}
+    </fieldset>
+    {% if form.permissions.errors %}<div id="permissions-errors" class="invalid-feedback d-block">{% for error in form.permissions.errors %}{{ error }} {% endfor %}</div>{% endif %}
+    <button class="btn btn-primary" type="submit">Save role</button>
+  </form>
+</div>
+{% endblock %}

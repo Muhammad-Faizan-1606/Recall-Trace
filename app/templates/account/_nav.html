@@ -1,0 +1,8 @@
+{# Tabs shared by the personal account pages, which have no company sidebar. #}
+{% macro account_nav(current) %}
+<nav class="account-tabs" aria-label="Your account">
+  {% for endpoint, label, glyph in [('security.index', 'Account and security', 'key-round'), ('sessions.listing', 'Sessions', 'monitor-smartphone'), ('catalog.companies', 'Your companies', 'building-2')] %}
+  <a class="account-tab{{ ' is-current' if current == endpoint }}" href="{{ url_for(endpoint) }}"{% if current == endpoint %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='brand/icons.svg') }}#i-{{ glyph }}"></use></svg><span>{{ label }}</span></a>
+  {% endfor %}
+</nav>
+{% endmacro %}

@@ -1,9 +1,39 @@
 {% extends 'base.html' %}
+{% block title %}Audit history · {{ company.name }}{% endblock %}
 {% block content %}
-<h1>Audit history</h1>
-<p>Recorded workflow events are immutable. Metadata excludes passwords, tokens, and evidence contents.</p>
-<div class="table-responsive"><table class="table"><thead><tr><th>UTC time</th><th>Action</th><th>Entity</th><th>Actor membership</th><th>Safe metadata</th><th>Correlation</th></tr></thead><tbody>
-{% for event in page.items %}<tr><td>{{ event.created_at|when }}</td><td>{{ event.action }}</td><td>{{ event.entity_kind }} {{ event.entity_id or '' }}</td><td>{{ event.actor_id or 'System' }}</td><td>{{ event.safe_details }}</td><td>{{ event.correlation_id }}</td></tr>{% else %}<tr><td colspan="6">No audit events yet.</td></tr>{% endfor %}
-</tbody></table></div>
-<nav aria-label="Audit pages">{% if page.has_prev %}<a href="{{ url_for('security.audit',company_id=company_id,page=page.prev_num) }}">Previous</a>{% endif %} {% if page.has_next %}<a href="{{ url_for('security.audit',company_id=company_id,page=page.next_num) }}">Next</a>{% endif %}</nav>
+<div class="page-head">
+  <div><h1>Audit history</h1>
+  <p>Every recorded change in this company, newest first. Entries can never be edited or deleted, and they never hold passwords, tokens or evidence contents. Times are in UTC.</p></div>
+</div>
+{% for day, events in days %}
+<section class="audit-day" aria-labelledby="day-{{ loop.index }}">
+  <h2 class="audit-day-head" id="day-{{ loop.index }}"><span>{{ day|day }}</span><span class="count-pill">{{ events|length }}</span></h2>
+  <ol class="audit-trail">
+    {% for event in events %}{% set area, _, verb = event.action.partition('.') %}
+    <li class="audit-stop">
+      <span class="audit-node" aria-hidden="true"></span>
+      <time class="audit-time" datetime="{{ event.created_at.isoformat() }}">{{ event.created_at|clock }}</time>
+      <div class="audit-body">
+        <p class="audit-what"><strong>{{ (verb or area)|replace('_', ' ')|capitalize }}</strong>{% if verb %} <span class="tag">{{ area|replace('_', ' ') }}</span>{% endif %}</p>
+        <p class="audit-meta">
+          <span>{{ actors.get(event.actor_id, 'A removed member') if event.actor_id else 'System' }}</span>
+          <span>{{ event.entity_kind|replace('_', ' ') }}{% if event.entity_id %} <code title="{{ event.entity_id }}">{{ event.entity_id|string|truncate(8, true, '') }}</code>{% endif %}</span>
+          <span class="audit-ref" title="Request reference {{ event.correlation_id }}">ref <code>{{ event.correlation_id|string|truncate(8, true, '') }}</code></span>
+        </p>
+        {% set shown = event.safe_details|dictsort|rejectattr(1, 'none')|list %}{% if shown %}<dl class="audit-details">{% for key, value in shown %}<div><dt>{{ key|replace('_', ' ') }}</dt><dd>{{ value|replace('_', ' ') if value is string else value }}</dd></div>{% endfor %}</dl>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% else %}
+<div class="empty-state"><img class="logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-mark.webp') }}" width="192" height="170" alt=""><img class="logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-mark-dark.webp') }}" width="192" height="170" alt=""><p>No audit entries yet. Changes appear here as soon as anyone records one.</p></div>
+{% endfor %}
+{% if page.pages > 1 %}
+<nav class="pager" aria-label="Audit pages">
+  {% if page.has_prev %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('security.audit', company_id=company_id, page=page.prev_num) }}">Newer</a>{% endif %}
+  <span class="pager-where">Page {{ page.page }} of {{ page.pages }}</span>
+  {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('security.audit', company_id=company_id, page=page.next_num) }}">Older</a>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}

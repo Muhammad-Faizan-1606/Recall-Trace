@@ -8,7 +8,9 @@ from sqlalchemy.exc import IntegrityError
 from wtforms import PasswordField, SelectField, SelectMultipleField, StringField
 from wtforms.fields import SelectChoice
 from wtforms.validators import DataRequired, Length
+from wtforms.widgets import CheckboxInput, ListWidget
 
+from app.core_admin import CORE_PERMISSIONS
 from app.extensions import db, limiter
 from app.forms import ActionForm, email_syntax, trimmed
 from app.models import Membership, Organization, Role
@@ -21,9 +23,51 @@ bp = Blueprint("access", __name__)
 
 
 class RoleForm(ActionForm):
-    code = StringField("Code", validators=[DataRequired(), Length(max=50)], filters=[trimmed])
-    name = StringField("Name", validators=[DataRequired(), Length(max=80)], filters=[trimmed])
-    permissions = SelectMultipleField("Permissions", validators=[DataRequired()])
+    code = StringField(
+        "Code",
+        validators=[DataRequired(), Length(max=50)],
+        filters=[trimmed],
+        description="A short identifier, unique in this company, such as qa-lead.",
+    )
+    name = StringField(
+        "Name",
+        validators=[DataRequired(), Length(max=80)],
+        filters=[trimmed],
+        description="What people see, such as Quality lead.",
+    )
+    # Checkboxes instead of a multi-select: the posted data is the same list of codes.
+    permissions = SelectMultipleField(
+        "Permissions",
+        validators=[DataRequired(message="Choose at least one permission.")],
+        option_widget=CheckboxInput(),
+        widget=ListWidget(prefix_label=False),
+    )
+
+
+# Business areas for the role editor, in the order a company sets a role up.
+PERMISSION_AREAS = (
+    ("Records and master data", ("catalog",)),
+    ("Stock and production", ("inventory", "production")),
+    ("Quality", ("quality",)),
+    ("Trace and recall cases", ("trace", "case", "recovery")),
+    ("Recall notices", ("notice",)),
+    ("Evidence, reports and audit", ("evidence", "reports", "audit")),
+    ("Factory planning", ("factory",)),
+    ("Company access", ("access",)),
+)
+
+
+def permission_areas(options):
+    """Group checkbox options by area; any code without an area is shown last, never dropped."""
+    by_prefix = {}
+    for option in options:
+        by_prefix.setdefault(option.data.split(".", 1)[0], []).append(option)
+    areas = [
+        (title, [option for prefix in prefixes for option in by_prefix.pop(prefix, [])])
+        for title, prefixes in PERMISSION_AREAS
+    ]
+    areas.append(("Other", [option for left in by_prefix.values() for option in left]))
+    return [(title, options) for title, options in areas if options]
 
 
 class MembershipForm(ActionForm):
@@ -141,7 +185,14 @@ def role_edit(company_id, role_id=None):
             flash("Role saved. Affected users must sign in again.", "success")
             return redirect(url_for("access.dashboard", company_id=company_id), code=303)
     return render_template(
-        "form.html", form=form, title="Edit role" if role else "New role", submit="Save role", **ctx
+        "access/role.html",
+        form=form,
+        role=role,
+        areas=permission_areas(form.permissions),
+        describe=CORE_PERMISSIONS,
+        partner_only=access.PARTNER_ACTIONS,
+        title="Edit role" if role else "New role",
+        **ctx,
     ), status
 
 

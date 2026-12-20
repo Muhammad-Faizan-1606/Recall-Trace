@@ -1,9 +1,20 @@
-{% extends 'base.html' %}{% from 'macros.html' import field %}
+{% extends 'base.html' %}{% from 'macros.html' import field %}{% from 'security/_steps.html' import enroll_steps %}
+{% block title %}Set up your authenticator · RecallTrace{% endblock %}
 {% block content %}
-<h1>Set up your authenticator</h1>
-<p>In your authenticator app, add a time-based six-digit code with this manual setup key. This page displays the key once. Keep it private.</p>
-<p><code>{{ secret }}</code></p>
-<details><summary>Authenticator provisioning URI</summary><p class="text-break"><code>{{ uri }}</code></p></details>
-<form method="post" action="{{ url_for('security.confirm') }}">{{ form.hidden_tag() }}{{ field(form.code) }}<button class="btn btn-primary">Confirm enrollment</button></form>
-<p>If you close this page before confirming, begin enrollment again.</p>
+<div class="form-panel guard-panel guard-wide">
+  {{ enroll_steps(2) }}
+  <span class="guard-mark" aria-hidden="true"></span>
+  <h1>Add this key to your authenticator</h1>
+  <p class="guard-lead">In your authenticator app choose <em>enter a setup key</em>, give it the name RecallTrace and paste the key below. It is shown only on this page, so keep it private.</p>
+  <div class="key-stub" data-record="Authenticator setup key">
+    <span class="key-stub-label">Setup key</span>
+    <span class="key-code" id="setup-key"><code>{{ secret }}</code></span>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-copy="#setup-key" hidden>Copy key</button>
+  </div>
+  <details class="key-uri"><summary>Setup link for apps that accept one</summary><p class="text-break mb-0"><code>{{ uri }}</code></p></details>
+  <form method="post" action="{{ url_for('security.confirm') }}" class="mt-4">{{ form.hidden_tag() }}
+    <p class="setup-next"><span class="setup-stop" aria-hidden="true">3</span>Then type the six-digit code your app now shows.</p>
+    {{ field(form.code) }}<button class="btn btn-primary">Confirm and get recovery codes</button></form>
+  <p class="fine-print mt-3 mb-0">If you leave this page before confirming, start the setup again from Your account.</p>
+</div>
 {% endblock %}

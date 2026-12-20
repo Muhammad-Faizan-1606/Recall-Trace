@@ -1,5 +1,7 @@
 """Account security screens and scoped read-only audit history."""
 
+from datetime import UTC
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_limiter.util import get_remote_address
 from flask_login import current_user, login_required
@@ -9,7 +11,7 @@ from wtforms import PasswordField
 from wtforms.validators import DataRequired, Length
 
 from app.extensions import db, limiter
-from app.models import Organization
+from app.models import Membership, Organization, User
 from app.models.security import AuditEvent
 from app.policies import require
 from app.services import mfa
@@ -66,11 +68,13 @@ def enforce_enrolled_factor():
 @bp.get("/security")
 @login_required
 def index():
+    from app.services import account
+
+    configured = bool(mfa.current_app.config.get("MFA_ENCRYPTION_KEY"))
     return render_template(
         "security/index.html",
-        factor=mfa.factor_for_user(current_user.id),
-        configured=bool(mfa.current_app.config.get("MFA_ENCRYPTION_KEY")),
         form=FlaskForm(),
+        **account.summary(configured),
     )
 
 
@@ -162,9 +166,30 @@ def audit(company_id):
         max_per_page=50,
         error_out=False,
     )
+    # Show people's names, not membership ids: only this company's memberships are read.
+    actor_ids = {event.actor_id for event in page.items if event.actor_id}
+    actors = (
+        dict(
+            db.session.execute(
+                select(Membership.id, User.display_name)
+                .join(User, User.id == Membership.user_id)
+                .where(Membership.organization_id == company_id, Membership.id.in_(actor_ids))
+            ).all()
+        )
+        if actor_ids
+        else {}
+    )
+    days = []
+    for event in page.items:
+        day = event.created_at.astimezone(UTC).date()
+        if not days or days[-1][0] != day:
+            days.append((day, []))
+        days[-1][1].append(event)
     return render_template(
         "security/audit.html",
         page=page,
+        days=days,
+        actors=actors,
         company_id=company_id,
         company=db.session.get(Organization, company_id),
     )

@@ -1,8 +1,47 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% from 'account/_nav.html' import account_nav %}
 {% block title %}Your sessions · RecallTrace{% endblock %}
 {% block content %}
-<h1>Your sessions</h1><p>Review your latest 100 sign-ins. Revoke any session you no longer use. Times are shown in UTC.</p>
-<div class="table-responsive"><table class="table"><thead><tr><th>Signed in</th><th>Last activity</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead><tbody>
-{% for record in records %}<tr><td>{{ record.created_at|when }}</td><td>{{ record.last_seen_at|when }}</td><td>{{ record.expires_at|when }}</td><td>{% if record.revoked_at %}Revoked{% elif record.token_digest == current_digest %}This session{% else %}Other session{% endif %}</td><td>{% if not record.revoked_at %}<form method="post" action="{{ url_for('sessions.revoke', session_id=record.id) }}">{{ form.hidden_tag() }}<button class="btn btn-outline-danger btn-sm">Revoke{% if record.token_digest == current_digest %} this session{% endif %}</button></form>{% endif %}</td></tr>{% endfor %}
-</tbody></table></div>
+<div class="page-head">
+  <div><h1>Your sessions</h1>
+  <p>Every place your account is signed in. Sign out any you no longer use or do not recognise. Times are in UTC.</p></div>
+  {% if live|length > 1 %}<div class="page-actions"><form method="post" action="{{ url_for('sessions.revoke_others') }}" class="m-0" data-record="{{ current_user.email }}">{{ form.hidden_tag() }}<button class="btn btn-outline-danger" type="submit" data-confirm="Every other browser and device signed in to your account will be signed out." data-confirm-title="Sign out everywhere else?" data-confirm-action="Sign out others">Sign out everywhere else</button></form></div>{% endif %}
+</div>
+{{ account_nav('sessions.listing') }}
+
+<section class="section" aria-labelledby="live-title">
+  <div class="section-head"><h2 id="live-title">Signed in now <span class="count-pill">{{ live|length }}</span></h2></div>
+  <ol class="session-trail">
+    {% for view in live %}{% set row = view.row %}
+    <li class="session-stop{{ ' is-current' if view.state == 'current' }}" data-record="Session signed in {{ row.created_at|when }}">
+      <span class="session-node" aria-hidden="true"></span>
+      <div class="session-ticket">
+        <div class="session-main">
+          <strong>{% if view.state == 'current' %}This browser{% else %}Another browser or device{% endif %}</strong>
+          {% if view.state == 'current' %}<span class="tag tag-good">You are here</span>{% else %}<span class="tag tag-waiting">Signed in</span>{% endif %}
+        </div>
+        <dl class="session-facts">
+          <div><dt>Signed in</dt><dd>{{ row.created_at|when }}</dd></div>
+          <div><dt>Last active</dt><dd>{{ row.last_seen_at|when }}</dd></div>
+          <div><dt>Ends by</dt><dd>{{ row.expires_at|when }}</dd></div>
+        </dl>
+        <form method="post" action="{{ url_for('sessions.revoke', session_id=row.id) }}" class="session-action">{{ form.hidden_tag() }}<button class="btn btn-outline-danger btn-sm" type="submit">{% if view.state == 'current' %}Sign out this browser{% else %}Sign out{% endif %}</button></form>
+      </div>
+    </li>
+    {% else %}
+    <li class="empty">No live sessions.</li>
+    {% endfor %}
+  </ol>
+</section>
+
+{% if ended %}
+<section class="section" aria-labelledby="ended-title">
+  <details class="ended-sessions">
+    <summary><h2 id="ended-title">Ended sessions <span class="count-pill">{{ ended|length }}</span></h2><span class="fine-print">Signed out, timed out or replaced after a password change. Kept for your review.</span></summary>
+    <div class="table-responsive"><table class="table"><thead><tr><th scope="col">Signed in</th><th scope="col">Last active</th><th scope="col">How it ended</th></tr></thead><tbody>
+    {% for view in ended %}<tr><td>{{ view.row.created_at|when }}</td><td>{{ view.row.last_seen_at|when }}</td><td>{% if view.state == 'signed_out' %}Signed out {{ view.row.revoked_at|when }}{% else %}Timed out{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+</section>
+{% endif %}
+<p class="fine-print">This list shows your latest 100 sign-ins. A session ends after 8 hours, or after 30 minutes without activity.</p>
 {% endblock %}

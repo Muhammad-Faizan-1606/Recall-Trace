@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>{% block title %}RecallTrace{% endblock %}</title>
+  {% set sections = {'overview': 'Overview', 'recall': 'Investigations', 'notices': 'Notices', 'operations': 'Operations', 'factory': 'Factory', 'planning': 'Planning', 'balancing': 'Line balancing', 'shopfloor': 'Shop floor', 'insights': 'Factory dashboard', 'home': 'Home', 'clients': 'Clients', 'maintenance': 'Maintenance', 'quality': 'Quality', 'catalog': 'Catalog', 'master': 'Master data', 'evidence': 'Evidence & reports', 'access': 'Company access', 'security': 'Account security', 'sessions': 'Sessions'} %}
+  {% set section_name = ({'overview.search': 'Search', 'security.audit': 'Audit history', 'home.team': 'Team and access'}.get(request.endpoint) or sections.get(request.blueprint, 'Workspace')) if request else 'Workspace' %}
+  <title>{% block title %}{% if company is defined and company %}{{ section_name }} · {{ company.name }}{% else %}RecallTrace{% endif %}{% endblock %}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='brand/favicon-32.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='brand/apple-touch-icon.png') }}">
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
@@ -99,13 +101,14 @@
       {% if can_access_company(company_id) and admin_view(company_id) %}
       {{ nav_link(url_for('home.team', company_id=company_id), 'Team and access', 'users', ['/companies/' ~ company_id ~ '/team', '/companies/' ~ company_id ~ '/access']) }}
       {% endif %}
-      {{ nav_link(url_for('security.index'), 'Account security', 'key-round') }}
+      {% if shows(company_id, 'audit.read') %}{{ nav_link(url_for('security.audit', company_id=company_id), 'Audit history', 'list-checks') }}{% endif %}
+      {{ nav_link(url_for('security.index'), 'Your account', 'key-round') }}
     </div>
   </nav>
   {% if current_user.is_authenticated %}
   <div class="profile-card">
     <span class="avatar" aria-hidden="true">{{ (current_user.display_name or 'U')[:1] }}</span>
-    <span class="profile-text"><strong>{{ current_user.display_name }}</strong><a href="{{ url_for('sessions.listing') }}">Your sessions</a></span>
+    <span class="profile-text"><strong>{{ current_user.display_name }}</strong><a href="{{ url_for('security.index') }}">Your account</a></span>
     <form method="post" action="{{ url_for('auth.logout') }}">{{ logout_form.hidden_tag() }}<button class="icon-button" type="submit" title="Sign out" aria-label="Sign out">{{ icon('log-out') }}</button></form>
   </div>
   {% endif %}
@@ -117,10 +120,9 @@
     {% if company is defined %}
     <button class="icon-button menu-button" type="button" data-sidebar-open aria-controls="sidebar" aria-label="Open menu">{{ icon('menu') }}</button>
     {{ brand_mark(url_for('overview.overview', company_id=company_id)) }}
-    {% set sections = {'overview': 'Overview', 'recall': 'Investigations', 'notices': 'Notices', 'operations': 'Operations', 'factory': 'Factory', 'planning': 'Planning', 'balancing': 'Line balancing', 'shopfloor': 'Shop floor', 'insights': 'Factory dashboard', 'home': 'Home', 'clients': 'Clients', 'maintenance': 'Maintenance', 'quality': 'Quality', 'catalog': 'Catalog', 'master': 'Master data', 'evidence': 'Evidence & reports', 'access': 'Company access', 'security': 'Account security', 'sessions': 'Sessions'} %}
     <ol class="crumbs" aria-label="You are here">
       <li><a href="{{ url_for('overview.overview', company_id=company_id) }}">{{ company.name }}</a></li>
-      <li><span aria-current="location">{{ 'Search' if request.endpoint == 'overview.search' else sections.get(request.blueprint, 'Workspace') }}</span></li>
+      <li><span aria-current="location">{{ section_name }}</span></li>
     </ol>
     <form class="topbar-search" role="search" method="get" action="{{ url_for('overview.search', company_id=company_id) }}">
       {{ icon('search') }}
@@ -131,7 +133,7 @@
     {% else %}
     {{ brand_logo() }}
     <span class="topbar-spacer"></span>
-    {% if current_user.is_authenticated %}<form class="topbar-user" method="post" action="{{ url_for('auth.logout') }}">{{ logout_form.hidden_tag() }}<a href="{{ url_for('sessions.listing') }}">Your sessions</a><button class="btn btn-sm btn-outline-secondary">Sign out</button></form>{% endif %}
+    {% if current_user.is_authenticated %}<form class="topbar-user" method="post" action="{{ url_for('auth.logout') }}">{{ logout_form.hidden_tag() }}<a class="topbar-account" href="{{ url_for('security.index') }}" title="Your account">{{ icon('key-round') }}<span>Your account</span></a><button class="btn btn-sm btn-outline-secondary">Sign out</button></form>{% endif %}
     {% endif %}
     {% if config.APP_ENV != 'preview' %}<button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Switch between dark and light theme" title="Switch theme"><span class="theme-dark-icon">{{ icon('moon') }}</span><span class="theme-light-icon">{{ icon('sun') }}</span></button>{% endif %}
   </header>

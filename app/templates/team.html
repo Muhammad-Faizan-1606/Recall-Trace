@@ -57,7 +57,7 @@
     </section>
     <section class="panel" aria-labelledby="roles-title">
       <h2 id="roles-title" class="mb-2">Job roles</h2>
-      <dl class="kv">{% for role in roles if role.code in descriptions %}<dt>{{ role.name }}</dt><dd>{{ descriptions[role.code] }}</dd>{% endfor %}</dl>
+      <dl class="role-guide">{% for role in roles if role.code in descriptions %}<div><dt>{{ role.name }}</dt><dd>{{ descriptions[role.code] }}</dd></div>{% endfor %}</dl>
     </section>
   </aside>
 </div>

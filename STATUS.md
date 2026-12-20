@@ -1,5 +1,43 @@
 # RecallTrace implementation status
 
+## Account, sessions, audit, access and error pages in the same language — 20 December 2026
+
+- **Your account** (`/security`, was "Account security"):
+  - A RecallTrace pass on a lanyard: name, email and whether it is verified, then the number of companies, live sign-ins and whether an authenticator is on.
+  - Sign-in protection shows on, off or not configured. When on, it shows how many of the ten recovery codes are left.
+  - "Where you are signed in" adds **Sign out everywhere else** (`POST /account/sessions/revoke-others`). It locks the user row, then this user's other unrevoked sessions in id order, revokes them and leaves the current one alone.
+  - "Your companies" lists only this user's memberships and roles.
+  - Tabs link the account, sessions and company list.
+- **Sessions:** the live sessions are stops on a trail. The current one is pinned "You are here". Ended sessions fold away and say whether they were signed out or timed out (8 hours, or 30 minutes idle).
+- **Authenticator setup:** a four-stop route: password, key, code, recovery codes. The key and the codes are stubs with Copy (and Print for the codes) buttons that stay hidden until the script runs. The challenge and removal screens share the same guarded panel.
+- **Audit history** is now in the Account menu for members with `audit.read`:
+  - Entries are grouped by day.
+  - Each names the person rather than a membership UUID; a removed member reads "A removed member".
+  - It shows the area, a short record reference and the correlation reference. Details hide empty values.
+- **Company access:**
+  - Members are cards. Roles are tags. Protected and archived roles say so.
+  - Removing a role asks first and explains delete versus archive.
+  - Invitations are stubs.
+  - The **role editor** replaces the raw multi-select. Permissions are labelled checkboxes grouped by business area, with a running "N of M chosen" count. Partner portal permissions are marked, and only permissions the editor holds are offered. The posted data and server-side checks are unchanged.
+- **Error pages:**
+  - 400, 403, 404, 405, 422 and 429 now use a branded page with a reference number and keep headers such as `Allow`. 403 and 404 read alike, so another company's records stay unconfirmed.
+  - JSON-only clients, and requests with an untrusted Host header, still get Werkzeug's plain response. 413 stays plain on purpose: rendering a page would start a session for an oversized upload.
+  - The 500 page is now styled too.
+- **Smaller fixes found by a crawl of 40 pages at 390 px and 1440 px:**
+  - Hidden CSRF and version fields no longer repeat `id="csrf_token"` on pages with several forms.
+  - Pages without their own title now read "Section · Company".
+  - At 360–390 px, the account pages no longer scroll sideways ("Your account" becomes a key button) and the member card no longer widens its avatar column.
+  - Each permission checkbox no longer carries `required`, which would have demanded every box.
+- **Checks:**
+  - `pytest tests/test_account_pages.py tests/test_error_pages.py`: 11 passed. These are new tests. They cover the account page scope, sign-out-elsewhere (CSRF, POST only, never another user's sessions), audit names and scope, default titles, the role editor, branded 404/405 with `Allow`, JSON clients and the security headers on error pages.
+  - `pytest tests/test_vercel.py`: 26 passed. The first full run caught that the branded 400/413 broke two Vercel host and body-limit tests; that is fixed as described above.
+  - Full suite locally: 641 passed. The 16 failures are all in `tests/test_database_access.py`: those tests grant the PostgreSQL 17 `MAINTAIN` privilege, which this PostgreSQL 16 container lacks, and CI runs them on PostgreSQL 17.
+  - `ruff check`, `ruff format --check` and `bandit -q -r app -c pyproject.toml` are clean.
+  - Playwright on the local demo:
+    - Authenticator setup ran end to end (enrol, ten codes, Copy shown), then removal.
+    - Role editor: counter, a 422 that keeps the ticks, save, then Remove through the confirm dialog.
+    - Screens at 1440 px light and dark and at 390 px light, with no page errors and no horizontal overflow at 360, 390 or 1440 px.
+
 ## Two more planner features from MCM: command palette and planning rules — 20 December 2026
 
 - **Re-check of the MCM repository:** the owner downloaded the current GitHub copy of falconictech/MCM. Apart from Windows line endings it is identical to the 8 December archive (151 files, `diff -rq --strip-trailing-cr` reports nothing). A second pass over its pages found two features still missing here, now G13 and G14 in documentation/docs/15_MCM_Comparison.md.

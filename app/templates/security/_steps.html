@@ -1,0 +1,8 @@
+{# The four stops of authenticator setup, drawn as a short route. #}
+{% macro enroll_steps(step) %}
+<ol class="setup-route" aria-label="Authenticator setup, step {{ step }} of 4">
+  {% for label in ['Confirm password', 'Add the key', 'Enter a code', 'Save recovery codes'] %}
+  <li class="{{ 'is-done' if loop.index < step else 'is-current' if loop.index == step else '' }}"{% if loop.index == step %} aria-current="step"{% endif %}><span class="setup-stop" aria-hidden="true">{{ loop.index }}</span><span>{{ label }}</span></li>
+  {% endfor %}
+</ol>
+{% endmacro %}

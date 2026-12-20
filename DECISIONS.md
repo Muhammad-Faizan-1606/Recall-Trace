@@ -365,3 +365,14 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Client lines are off until switched on.** Assignments are stored either way, so a planner can prepare them before turning the rule on. A line kept for nobody takes anyone's orders, so turning the rule on never strands a client that has no lines of its own.
 - **The palette reads the menu rather than a second list of pages.** The menu is already filtered by permission and role preview, so the palette cannot offer a page the member would not see. It is a convenience: the server checks access as before.
 
+## 20 December 2026 — Account pages, readable audit history and error pages
+
+- **Sign out everywhere else is a separate, CSRF-checked POST** that revokes only the signed-in user's other sessions. It takes the user row lock first, then the session rows in id order, the same order as the existing single sign-out, so the two cannot deadlock.
+- **Audit history shows names, not identifiers.** The page resolves actor memberships to display names, limited to this company. It still never shows details that `safe_details` drops (passwords, tokens, evidence contents). The full record id stays in a tooltip for support.
+- **Branded error pages do not change what an error reveals.** 403 and 404 keep the same wording for another company's records.
+  - JSON-only clients keep the plain response.
+  - An untrusted Host header gets the plain 400, because no link can be built for it.
+  - 413 is not branded: a templated page builds the sign-out form, which writes a CSRF token and so a session. An oversized request should be turned away without creating server-side state.
+- **Hidden form fields render without an `id`.** CSRF and version fields appear on several forms per page, and duplicate ids are invalid HTML that confuses assistive technology. Nothing in the app or its tests looks these fields up by id.
+- **The role editor groups permissions for people, not for the database.** The groups are a fixed list in the access blueprint, and a code without a group is shown under "Other" rather than hidden. The posted value is the same list of codes, so the existing checks still apply: only permissions the editor holds, portal-only partner roles, version and protected roles.
+

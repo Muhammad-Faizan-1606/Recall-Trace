@@ -12,7 +12,7 @@ def test_revoke_other_and_current_session(client, app, records):
     sessions = db.session.scalars(select(AuthSession).order_by(AuthSession.created_at)).all()
     response = client.get("/account/sessions")
     assert response.status_code == 200
-    assert "This session" in response.text
+    assert "This browser" in response.text and "You are here" in response.text
     assert all(row.token_digest not in response.text for row in sessions)
     assert (
         client.post(
