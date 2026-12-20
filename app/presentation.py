@@ -142,8 +142,9 @@ def meter(part, whole=100):
     except (InvalidOperation, TypeError, ValueError):
         return ""
     state = " is-over" if over else ""
-    return Markup(
-        f'<span class="meter m{level_step(part, whole)}{state}" aria-hidden="true"></span>'
+    # Markup.format escapes its arguments, so nothing here is trusted blindly.
+    return Markup('<span class="meter m{}{}" aria-hidden="true"></span>').format(
+        level_step(part, whole), state
     )
 
 
