@@ -1092,3 +1092,40 @@ class OrderAmendment(Owned, db.Model):
         CheckConstraint("length(trim(reason)) >= 3", name="reason"),
         db.Index("ix_order_amendments_order", "organization_id", "production_order_id"),
     )
+
+
+# ---------- Step 10: planning rules (MCM gap G14) ----------
+# See documentation/docs/15_MCM_Comparison.md.
+
+
+class PlanningRules(Owned, db.Model):
+    """The company's planning rules: one row, created on first save (defaults until then).
+
+    dispatch_buffer_days  days kept back before ex-factory for finishing, QA and dispatch;
+                          delay risk measures an order's margin after this buffer
+    client_lines          when on, a sewing line kept for some clients (line_clients) only
+                          takes their orders; lines kept for nobody take anyone's
+    """
+
+    __tablename__ = "planning_rules"
+    dispatch_buffer_days: Mapped[int] = mapped_column(default=2, server_default="2")
+    client_lines: Mapped[bool] = mapped_column(default=False, server_default=db.false())
+    updated_by_id: Mapped[uuid.UUID | None] = mapped_column()
+    __table_args__ = (
+        *identity(),
+        tenant_fk("updated_by_id", "memberships"),
+        CheckConstraint("dispatch_buffer_days BETWEEN 0 AND 30", name="dispatch_buffer_days"),
+    )
+
+
+class LineClient(Owned, db.Model):
+    """A sewing line kept for a client. A line may be kept for several clients."""
+
+    __tablename__ = "line_clients"
+    work_center_id: Mapped[uuid.UUID] = mapped_column()
+    partner_id: Mapped[uuid.UUID] = mapped_column()
+    __table_args__ = (
+        *identity("work_center_id", "partner_id"),
+        tenant_fk("work_center_id", "work_centers"),
+        tenant_fk("partner_id", "partners"),
+    )

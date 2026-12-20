@@ -27,6 +27,8 @@ How an order becomes a plan (every number is shown to the planner with its worki
    there keep their plan (app/services/attendance.py).
 7. When two sewing lines would finish an order on the same day, the one whose previous
    style needs the smaller changeover wins (app/services/changeover.py).
+8. Planning rules (app/services/planning_rules.py): when "client lines" is on, a sewing
+   line kept for some clients only takes their orders; lines kept for nobody take anyone's.
 """
 
 import math
@@ -51,7 +53,7 @@ from app.models.factory import (
     WorkCenter,
 )
 from app.policies import require
-from app.services import attendance, capacity, engineering
+from app.services import attendance, capacity, engineering, planning_rules
 from app.services.audit import record as audit
 from app.services.business import DomainError, company_lock, scoped
 from app.services.factory import exceptions_by_site, machines_by_center
@@ -232,6 +234,10 @@ class Floor:
             company_id, today, today + timedelta(days=HORIZON_DAYS)
         )
         self.frozen = attendance.frozen_weeks(company_id)
+        # Client-dedicated lines apply only while the rule is on.
+        rules = planning_rules.current(company_id)
+        self.line_clients = planning_rules.line_clients(company_id) if rules.client_lines else {}
+        self.style_client = planning_rules.style_clients(company_id) if self.line_clients else {}
         self.extra_overtime = extra_overtime
         self.used = {}
         self._capacity = {}
@@ -274,12 +280,16 @@ class Floor:
         needed = self.machine_sets.get(bulletin_id, frozenset())
         return 1 if needed <= self.machine_sets.get(previous, frozenset()) else 2
 
-    def candidates(self, department, unit):
-        return [
+    def candidates(self, department, unit, style_id=None):
+        found = [
             c
             for c in self.centers
             if c.department == department and self.rates[c.id].get(unit, Decimal(0)) > 0
         ]
+        if department == "sewing" and self.line_clients:
+            client = self.style_client.get(style_id)
+            found = [c for c in found if planning_rules.allows(self.line_clients.get(c.id), client)]
+        return found
 
     def transit_hours(self, from_site, to_site):
         if from_site is None or from_site == to_site:
@@ -324,7 +334,14 @@ def plan_order(floor, order, loads, relaxation_hours):
         load = loads.get(stage)
         if load is None or load.quantity <= TINY:
             continue
-        centers = floor.candidates(department, unit)
+        centers = floor.candidates(department, unit, getattr(order, "style_id", None))
+        if not centers and department == "sewing" and floor.line_clients:
+            plan.problems.append(
+                "Every sewing line is kept for other clients (planning rules), so this order "
+                "cannot be sewn. Keep a line for its client, or open one to everyone."
+            )
+            plan.finish = None
+            return plan
         if not centers:
             plan.problems.append(
                 f"No {department} capacity is registered, so this stage is skipped."

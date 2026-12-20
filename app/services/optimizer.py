@@ -32,7 +32,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.extensions import db
 from app.models.factory import LineAttendance, ProductionOrder, WorkCenter
 from app.policies import require
-from app.services import attendance, planning
+from app.services import attendance, planning, planning_rules
 from app.services.audit import record as audit
 from app.services.business import DomainError, company_lock
 from app.services.capacity import week_start
@@ -97,6 +97,11 @@ def fingerprint(company_id):
     ):
         parts.append(f"a{row.id}:{row.version}")
     parts.extend(f"f{w.isoformat()}" for w in sorted(attendance.frozen_weeks(company_id)))
+    # Planning rules change where orders may sew, so a rules change also makes it stale.
+    rules = planning_rules.current(company_id)
+    parts.append(f"r{rules.client_lines}:{rules.version}")
+    for line_id, clients in sorted(planning_rules.line_clients(company_id).items(), key=str):
+        parts.append(f"c{line_id}:{','.join(sorted(map(str, clients)))}")
     return hashlib.sha256("|".join(parts).encode()).hexdigest()
 
 

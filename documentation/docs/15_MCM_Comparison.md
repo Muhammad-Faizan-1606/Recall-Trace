@@ -1,6 +1,6 @@
 # MCM base project compared with the RecallTrace Factory Suite
 
-Status: analysis, 8 December 2026; G1–G12 implemented the same day (section 5). Source: the owner-supplied `MCM.zip`, a copy of the Falconic Tech MCM repository (Nuxt 4 / Vue 3 / Nitro / PostgreSQL, README dated 3 September 2026, `MCM_MVP_Plan.md` v1.0). The archive was read only. None of its code was run or copied into this repository.
+Status: analysis, 8 December 2026; G1–G12 implemented the same day (section 5); G13–G14 added on 20 December 2026 (section 6). Source: the owner-supplied `MCM.zip`, a copy of the Falconic Tech MCM repository (Nuxt 4 / Vue 3 / Nitro / PostgreSQL, README dated 3 September 2026, `MCM_MVP_Plan.md` v1.0). The archive was read only. None of its code was run or copied into this repository.
 
 MCM is the project base the Factory Suite is meant to improve on. This note records what MCM does, what RecallTrace already does better, and which MCM planner features RecallTrace still lacks.
 
@@ -75,4 +75,20 @@ The owner chose all four groups. Each gap is built as a Flask/Jinja screen with 
 | G10 Optimizer | `services/optimizer.py`, **Optimizer** screen | All fifteen combinations of four levers simulated on a copy of the plan and ranked against the current plan; applying checks a fingerprint so a changed plan is not overwritten. |
 | G11 Getting started | `services/onboarding.py` | Ten steps ticked from existing records, not checkboxes. |
 | G12 Trends | `services/trends.py`, **Trends** screen and CSV | Twelve weeks of on-time delivery, adherence, sewing efficiency, end-line DHU and changeovers from recorded data; CSV cells are guarded against formula injection. |
+
+## 6. Re-check against the GitHub copy (20 December 2026)
+
+The owner downloaded the current GitHub copy of falconictech/MCM (`MCM-master.zip`). Apart from Windows line endings it is identical to the 8 December archive: 151 files, and `diff -rq --strip-trailing-cr` reports nothing. A second pass over MCM's pages and its scheduler found two more gaps.
+
+| Gap | MCM feature | RecallTrace implementation |
+| --- | --- | --- |
+| G13 | Command palette (Ctrl/⌘+K) to jump to pages and run actions. | `app/static/app.js`: a `<dialog>` palette listing the menu pages this member can see, plus "search records" and "switch theme". It is an ARIA combobox and listbox, built without inline markup or styles. There is also a compass button in the top bar. |
+| G14 | Planner rules: `lagDays` and per-line `customers`. | `services/planning_rules.py`, the **Planning rules** screen, and the `planning_rules` and `line_clients` tables (migration `f12a01`). The dispatch buffer (0–30 days) feeds Delay risk. With client lines on, the scheduler keeps a client's orders to lines kept for that client or for nobody. Saving re-plans every open order and makes older optimizer scenarios stale. |
+
+Checked and not adopted:
+
+- **Follow repeat** forces an order onto its previous line even when that makes it late. Our changeover tie-break already prefers a line that sewed the same style.
+- **Follow family** and **utilisation first** are stored by MCM but not read by its scheduler.
+- **Order cancel** and an **actions list** already exist here as order transitions and factory alerts (acknowledge and resolve).
+- **Line efficiency** and **changeover threshold** already exist as work-centre target efficiency and machine-set changeover classes.
 

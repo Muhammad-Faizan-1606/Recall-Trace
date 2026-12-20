@@ -355,3 +355,13 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **The menu is a route map (8 December 2026).** RecallTrace follows lots along a route, so the menu is drawn as one: pages are stops on a trail, and the current page is the pin. It is all CSS on the existing links, so keyboard focus, `aria-current` and the collapsed and mobile menus behave as before.
 - **Empty and loading states (8 December 2026).** An empty list shows a trail that has not reached its pin yet, in place of a generic illustration. Loading feedback appears only after 180 ms, so quick pages do not flicker, and it always clears itself. Blocking a second submit is a convenience against double clicks, not a guarantee: the server keeps its own idempotency keys and locking rules for anything that posts stock or history.
 - **Meters and vats show real values only (20 December 2026).** A trail meter appears only where the figure has a true whole: a count out of a total, a load out of a capacity, or a percentage. Figures with no whole, such as alert counts, keep the plain trail. The steps are coarse on purpose (5% for meters, 10% for vats) and the exact number is always printed. The drawings are hidden from screen readers, because the text already says it.
+
+## 20 December 2026 — Planning rules and the command palette (MCM G13, G14)
+
+- **Only rules that change the plan were adopted.** MCM's lag days became the dispatch buffer, and its line customers became client lines.
+  - "Follow repeat" was not adopted. It forces an order onto its previous line, which can make it late; our changeover tie-break already prefers a line that sewed the same style.
+  - MCM's "follow family" and "utilisation first" flags have no effect in its scheduler, so there was nothing to copy.
+  - Line efficiency and changeover thresholds already exist here, on work centres and machine-set classes.
+- **Client lines are off until switched on.** Assignments are stored either way, so a planner can prepare them before turning the rule on. A line kept for nobody takes anyone's orders, so turning the rule on never strands a client that has no lines of its own.
+- **The palette reads the menu rather than a second list of pages.** The menu is already filtered by permission and role preview, so the palette cannot offer a page the member would not see. It is a convenience: the server checks access as before.
+

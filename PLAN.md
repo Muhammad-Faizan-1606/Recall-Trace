@@ -40,7 +40,7 @@ On 13 November 2026 the owner asked to grow the product into a general factory m
 
 ## M9 Planner features from the MCM base — implemented
 
-On 8 December 2026 the owner supplied the Falconic Tech MCM project as the base to improve on. documentation/docs/15_MCM_Comparison.md records the comparison and the twelve gaps (G1–G12). All twelve are implemented: attendance and overtime, frozen weeks, critical path, plan baseline and adherence, delay risk, buyer schedule with revocable share link, order CSV import, amendments, changeovers, scenario optimizer, getting started and trends. Eight Factory tables were added (108 in total).
+On 8 December 2026 the owner supplied the Falconic Tech MCM project as the base to improve on. documentation/docs/15_MCM_Comparison.md records the comparison and the twelve gaps (G1–G12). All twelve are implemented: attendance and overtime, frozen weeks, critical path, plan baseline and adherence, delay risk, buyer schedule with revocable share link, order CSV import, amendments, changeovers, scenario optimizer, getting started and trends. Eight Factory tables were added (108 in total). On 20 December 2026 a re-check of the current GitHub copy (identical code) found two more gaps, G13 command palette and G14 planning rules (dispatch buffer and client lines); both are implemented, with two more tables (110 in total).
 
 ## Open grading clarification
 

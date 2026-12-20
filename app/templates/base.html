@@ -55,6 +55,7 @@
       {{ nav_link(url_for('planner.changeovers', company_id=company_id), 'Changeovers', 'swap', [fbase ~ 'changeovers']) }}
       {{ nav_link(url_for('planner.optimizer_page', company_id=company_id), 'Optimizer', 'sliders', [fbase ~ 'optimizer']) }}
       {{ nav_link(url_for('buyer.index', company_id=company_id), 'Buyer schedules', 'truck', [fbase ~ 'buyer-schedule']) }}
+      {{ nav_link(url_for('planner.rules_page', company_id=company_id), 'Planning rules', 'wrench', [fbase ~ 'rules']) }}
       {% endif %}
       {% if sees(company_id, 'floor') %}
       {{ nav_link(url_for('shopfloor.floor', company_id=company_id), 'Shop floor', 'monitor-smartphone', [fbase ~ 'floor']) }}
@@ -126,6 +127,7 @@
       <label class="visually-hidden" for="global-search">Search lots, investigations, items and partners</label>
       <input id="global-search" name="q" type="search" placeholder="Search lots, investigations, items" value="{{ query if query is defined else '' }}" autocomplete="off"><kbd aria-hidden="true">/</kbd>
     </form>
+    <button class="icon-button palette-open" type="button" data-palette-open hidden aria-label="Jump to a page (Ctrl K)" title="Jump to a page (Ctrl K)">{{ icon('compass') }}<kbd aria-hidden="true">Ctrl K</kbd></button>
     {% else %}
     {{ brand_logo() }}
     <span class="topbar-spacer"></span>

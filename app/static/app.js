@@ -167,6 +167,184 @@
     }
   });
 
+  // Command palette (MCM gap G13): Ctrl+K or Cmd+K jumps to any page in the menu, or runs
+  // a few actions. It reads the sidebar links already on the page, so it only offers pages
+  // this member is allowed to see; the server still checks every request. Built with
+  // textContent only, as the Content Security Policy allows no inline markup or styles.
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll(".sidebar .side-link, .sidebar .company-chip"));
+    if (!links.length) return;
+    var entries = links.map(function (link) {
+      var group = link.closest(".side-group");
+      var heading = group && group.querySelector(".side-heading");
+      var label = link.querySelector("span") || link;
+      var name = (link.classList.contains("company-chip") ? "Switch company" : label.textContent).trim();
+      return { name: name, group: heading ? heading.textContent.trim() : "Pages", href: link.getAttribute("href"), icon: link.querySelector("svg") };
+    });
+    var search = document.getElementById("global-search");
+    var themeButton = document.querySelector("[data-theme-toggle]");
+    var dialog, input, list, empty, shown = [], active = 0, opener = null;
+
+    function build() {
+      dialog = document.createElement("dialog");
+      dialog.className = "rt-palette";
+      dialog.setAttribute("aria-label", "Jump to a page or action");
+      var box = document.createElement("div");
+      box.className = "rt-palette-body";
+      var field = document.createElement("div");
+      field.className = "rt-palette-field";
+      var label = document.createElement("label");
+      label.className = "visually-hidden";
+      label.setAttribute("for", "rt-palette-input");
+      label.textContent = "Jump to a page or action";
+      input = document.createElement("input");
+      input.id = "rt-palette-input";
+      input.type = "text";
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.placeholder = "Jump to a page, or type to search records";
+      input.setAttribute("role", "combobox");
+      input.setAttribute("aria-expanded", "true");
+      input.setAttribute("aria-controls", "rt-palette-list");
+      input.setAttribute("aria-autocomplete", "list");
+      var esc = document.createElement("kbd");
+      esc.textContent = "Esc";
+      field.append(label, input, esc);
+      list = document.createElement("ul");
+      list.id = "rt-palette-list";
+      list.className = "rt-palette-list";
+      list.setAttribute("role", "listbox");
+      list.setAttribute("aria-label", "Pages and actions");
+      empty = document.createElement("p");
+      empty.className = "rt-palette-empty";
+      empty.hidden = true;
+      empty.textContent = "No page matches. Press Enter to search records instead.";
+      var foot = document.createElement("p");
+      foot.className = "rt-palette-foot";
+      [["↑↓", "move"], ["Enter", "open"], ["Ctrl K", "toggle"]].forEach(function (pair) {
+        var key = document.createElement("kbd");
+        key.textContent = pair[0];
+        foot.append(key, " " + pair[1] + " ");
+      });
+      box.append(field, list, empty, foot);
+      dialog.append(box);
+      document.body.append(dialog);
+      input.addEventListener("input", function () { active = 0; render(); });
+      input.addEventListener("keydown", onKey);
+      list.addEventListener("click", function (event) {
+        var option = event.target.closest("[role=option]");
+        if (option) { active = Number(option.dataset.index); run(); }
+      });
+      list.addEventListener("mousemove", function (event) {
+        var option = event.target.closest("[role=option]");
+        if (option && Number(option.dataset.index) !== active) { active = Number(option.dataset.index); mark(); }
+      });
+      dialog.addEventListener("click", function (event) { if (event.target === dialog) close(); });
+      dialog.addEventListener("close", function () { if (opener) opener.focus(); });
+    }
+
+    function actions(query) {
+      var found = [];
+      if (search && query) found.push({ name: "Search records for “" + query + "”", group: "Actions", search: query });
+      if (themeButton) found.push({ name: "Switch light or dark theme", group: "Actions", theme: true });
+      return found;
+    }
+
+    function render() {
+      var query = input.value.trim();
+      var words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      var pages = entries.filter(function (entry) {
+        var text = (entry.name + " " + entry.group).toLowerCase();
+        return words.every(function (word) { return text.indexOf(word) !== -1; });
+      });
+      var extra = actions(query).filter(function (entry) {
+        return entry.search || !words.length || words.every(function (word) { return entry.name.toLowerCase().indexOf(word) !== -1; });
+      });
+      shown = pages.concat(extra);
+      list.replaceChildren();
+      var lastGroup = null;
+      shown.forEach(function (entry, index) {
+        if (entry.group !== lastGroup) {
+          var heading = document.createElement("li");
+          heading.className = "rt-palette-group";
+          heading.setAttribute("role", "presentation");
+          heading.textContent = entry.group;
+          list.append(heading);
+          lastGroup = entry.group;
+        }
+        var option = document.createElement("li");
+        option.id = "rt-palette-option-" + index;
+        option.className = "rt-palette-option";
+        option.setAttribute("role", "option");
+        option.dataset.index = String(index);
+        if (entry.icon) option.append(entry.icon.cloneNode(true));
+        else { var dot = document.createElement("span"); dot.className = "rt-palette-dot"; dot.setAttribute("aria-hidden", "true"); option.append(dot); }
+        var name = document.createElement("span");
+        name.textContent = entry.name;
+        option.append(name);
+        list.append(option);
+      });
+      empty.hidden = shown.length > 0;
+      if (active >= shown.length) active = 0;
+      mark();
+    }
+
+    function mark() {
+      list.querySelectorAll("[role=option]").forEach(function (option) {
+        var on = Number(option.dataset.index) === active;
+        option.setAttribute("aria-selected", on ? "true" : "false");
+        if (on) option.scrollIntoView({ block: "nearest" });
+      });
+      if (shown.length) input.setAttribute("aria-activedescendant", "rt-palette-option-" + active);
+      else input.removeAttribute("aria-activedescendant");
+    }
+
+    function run() {
+      var entry = shown[active];
+      var query = input.value.trim();
+      if (!entry && search && query) entry = { search: query };
+      if (!entry) return;
+      dialog.close();
+      if (entry.href) window.location.assign(entry.href);
+      else if (entry.search) { search.value = entry.search; search.form.submit(); }
+      else if (entry.theme) themeButton.click();
+    }
+
+    function onKey(event) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (!shown.length) return;
+        active = (active + (event.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length;
+        mark();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        run();
+      }
+    }
+
+    function open() {
+      if (!dialog) build();
+      if (dialog.open) { dialog.close(); return; }
+      opener = document.activeElement;
+      input.value = "";
+      active = 0;
+      render();
+      dialog.showModal();
+      input.focus();
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "k" || event.key === "K")) {
+        event.preventDefault();
+        open();
+      }
+    });
+    document.querySelectorAll("[data-palette-open]").forEach(function (button) {
+      button.hidden = false;
+      button.addEventListener("click", open);
+    });
+  })();
+
   // Quick filter for longer tables: hides rows that do not contain the typed text.
   document.querySelectorAll(".table-responsive").forEach(function (wrapper, index) {
     var table = wrapper.querySelector("table");

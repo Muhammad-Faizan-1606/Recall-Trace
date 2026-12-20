@@ -47,6 +47,8 @@ FACTORY_TABLES = {
     "client_brands",
     "line_attendance",
     "frozen_weeks",
+    "planning_rules",
+    "line_clients",
     "milestone_templates",
     "order_milestones",
     "plan_baselines",

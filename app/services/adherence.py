@@ -18,7 +18,8 @@ Delay risk (MCM's formula, with the rate taken from real output):
     remaining   = ordered pieces − good pieces made
     rate        = good pieces over the order's last 5 production days ÷ those days
     days needed = remaining ÷ rate, rounded up
-    score       = (days to ex-factory − buffer) − days needed       buffer = 2 days
+    score       = (days to ex-factory − buffer) − days needed
+    buffer      = the company's dispatch buffer (planning rules, default 2 days)
 
     score < 0 critical · < 3 warning · < 7 caution · otherwise on track
 
@@ -51,7 +52,6 @@ from app.services.shopfloor import effective
 
 PERMISSION = "factory.plan"
 MEETS = Decimal("0.9")
-BUFFER_DAYS = 2
 RATE_DAYS = 5
 LEVELS = ("critical", "warning", "caution", "on_track")
 LEVEL_NAMES = {
@@ -303,6 +303,7 @@ class Risk:
     days_left: int
     days_needed: int | None
     basis: str  # "output" or "plan"
+    buffer: int = 2
 
     @property
     def name(self):
@@ -316,11 +317,11 @@ class Risk:
             return (
                 f"No output yet. Planned finish {self.order.planned_finish_on:%d %b} leaves "
                 f"{self.score} day{'s' if self.score != 1 else ''} before ex-factory, "
-                f"less {BUFFER_DAYS} days' buffer."
+                f"less {self.buffer} days' buffer."
             )
         return (
             f"{self.remaining:,} pieces left at {self.rate:.0f} a day = {self.days_needed} "
-            f"days; {self.days_left} days to ex-factory − {BUFFER_DAYS} buffer → "
+            f"days; {self.days_left} days to ex-factory − {self.buffer} buffer → "
             f"{self.score} day{'s' if self.score not in (1, -1) else ''} of margin."
         )
 
@@ -337,10 +338,13 @@ def level_for(score):
 
 def risks(company_id, orders, today=None):
     """{order id: Risk} for planned and released orders."""
+    from app.services import planning_rules
+
     today = today or date.today()
     ids = [o.id for o in orders]
     if not ids:
         return {}
+    buffer = planning_rules.buffer_days(company_id)
     rows = effective(
         db.session.scalars(
             select(OutputLog).where(
@@ -364,18 +368,45 @@ def risks(company_id, orders, today=None):
         if good_days:
             rate = Decimal(sum(good_days)) / len(good_days)
             needed = math.ceil(Decimal(remaining) / rate) if remaining else 0
-            score = days_left - BUFFER_DAYS - needed
+            score = days_left - buffer - needed
             found[order.id] = Risk(
-                order, level_for(score), score, done, remaining, rate, days_left, needed, "output"
+                order,
+                level_for(score),
+                score,
+                done,
+                remaining,
+                rate,
+                days_left,
+                needed,
+                "output",
+                buffer,
             )
         elif order.planned_finish_on is not None:
-            score = (order.ex_factory_on - order.planned_finish_on).days - BUFFER_DAYS
+            score = (order.ex_factory_on - order.planned_finish_on).days - buffer
             found[order.id] = Risk(
-                order, level_for(score), score, done, remaining, None, days_left, None, "plan"
+                order,
+                level_for(score),
+                score,
+                done,
+                remaining,
+                None,
+                days_left,
+                None,
+                "plan",
+                buffer,
             )
         else:
             found[order.id] = Risk(
-                order, "critical", None, done, remaining, None, days_left, None, "plan"
+                order,
+                "critical",
+                None,
+                done,
+                remaining,
+                None,
+                days_left,
+                None,
+                "plan",
+                buffer,
             )
     return found
 

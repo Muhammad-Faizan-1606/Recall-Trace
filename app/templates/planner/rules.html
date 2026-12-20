@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% from 'factory/_clients.html' import client_chip with context %}
+{% block title %}Planning rules · {{ company.name }}{% endblock %}
+{% block content %}
+<p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
+<div class="page-head">
+  <div><h1>Planning rules</h1>
+  <p>How much time to keep back before ex-factory, and which sewing lines are kept for which clients. Saving re-plans every open order.</p></div>
+</div>
+
+<form method="post" action="{{ url_for('planner.rules_save', company_id=company_id) }}" class="rules-form">
+  {{ action_form.hidden_tag() }}
+  <input type="hidden" name="rules_version" value="{{ rules.version if rules.version is not none else '' }}">
+  <fieldset {{ 'disabled' if not can_plan }}>
+  <div class="rules-grid">
+    <section class="panel" aria-labelledby="buffer-title">
+      <h2 id="buffer-title">Dispatch buffer</h2>
+      <p class="fine-print">Days kept back before ex-factory for finishing, final QA and dispatch. Delay risk measures each order's margin after this buffer.</p>
+      <label class="form-label" for="dispatch_buffer_days">Days before ex-factory</label>
+      <input class="form-control rules-days" id="dispatch_buffer_days" name="dispatch_buffer_days" type="number" min="0" max="30" required value="{{ rules.dispatch_buffer_days }}" aria-describedby="buffer-help">
+      <div id="buffer-help" class="form-text">0 to 30 days. Currently {{ rules.dispatch_buffer_days }} day{{ 's' if rules.dispatch_buffer_days != 1 }}.</div>
+    </section>
+
+    <section class="panel" aria-labelledby="client-title">
+      <h2 id="client-title">Client lines</h2>
+      <p class="fine-print">Keep some sewing lines for particular clients, for example lines trained on a buyer's quality standard. A line kept for nobody takes anyone's orders.</p>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="client_lines" name="client_lines" value="on" {{ 'checked' if rules.client_lines }}>
+        <label class="form-check-label" for="client_lines">Keep clients on their own lines</label>
+      </div>
+      <p class="form-text mb-0">When this is off, the lines below are remembered but the plan ignores them.</p>
+    </section>
+  </div>
+
+  <section class="mt-4" aria-labelledby="lines-title">
+    <div class="section-head"><h2 id="lines-title">Which clients each sewing line is kept for</h2><span class="count-pill">{{ lines|length }}</span></div>
+    {% if not badges %}
+      <p class="empty">No clients yet. Add a client to keep lines for it.</p>
+    {% elif not lines %}
+      <p class="empty">No active sewing lines yet.</p>
+    {% else %}
+    <div class="table-responsive"><table class="table rules-matrix">
+      <thead><tr><th scope="col">Sewing line</th><th scope="col" class="num">Stations</th>{% for badge in badges %}<th scope="col" class="text-center">{{ client_chip(badge, company_id) }}</th>{% endfor %}<th scope="col">Takes</th></tr></thead>
+      <tbody>{% for line in lines %}{% set kept_for = kept.get(line.id, []) %}
+        <tr>
+          <th scope="row">{{ line.code }}<div class="fine-print">{{ line.name }}</div></th>
+          <td class="num">{{ stations.get(line.id, 0) }}</td>
+          {% for badge in badges %}<td class="text-center"><input class="form-check-input" type="checkbox" id="l-{{ line.id }}-{{ badge.partner_id }}" name="line-{{ line.id }}" value="{{ badge.partner_id }}" {{ 'checked' if badge.partner_id in kept_for }}><label class="visually-hidden" for="l-{{ line.id }}-{{ badge.partner_id }}">Keep {{ line.code }} for {{ badge.name }}</label></td>{% endfor %}
+          <td>{% if kept_for %}<span class="tag tag-waiting">{{ kept_for|length }} client{{ 's' if kept_for|length != 1 }} only</span>{% else %}<span class="fine-print">Anyone</span>{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody>
+    </table></div>
+    {% endif %}
+  </section>
+
+  {% if can_plan %}<div class="form-actions mt-3"><button class="btn btn-primary" type="submit">Save and re-plan</button></div>
+  {% else %}<p class="fine-print mt-3">You can read these rules; changing them needs the planning permission.</p>{% endif %}
+  </fieldset>
+</form>
+
+<section class="panel mt-4" aria-labelledby="explain-title">
+  <h2 id="explain-title">What these rules change</h2>
+  <ul class="mb-0">
+    <li><strong>Dispatch buffer</strong>: an order whose forecast or planned finish leaves less than this many days before ex-factory shows as at risk on Delay risk.</li>
+    <li><strong>Client lines</strong>: with the rule on, a line kept for some clients only takes their orders. An order whose client has no line of its own still uses the open lines. If every line is kept for other clients, the order cannot be planned and says so.</li>
+    <li>Line efficiency comes from each work centre's target efficiency, and changeovers from the machines each style needs; both are set in Factory setup.</li>
+  </ul>
+</section>
+{% endblock %}

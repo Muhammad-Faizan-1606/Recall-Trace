@@ -1,5 +1,20 @@
 # RecallTrace implementation status
 
+## Two more planner features from MCM: command palette and planning rules — 20 December 2026
+
+- **Re-check of the MCM repository:** the owner downloaded the current GitHub copy of falconictech/MCM. Apart from Windows line endings it is identical to the 8 December archive (151 files, `diff -rq --strip-trailing-cr` reports nothing). A second pass over its pages found two features still missing here, now G13 and G14 in documentation/docs/15_MCM_Comparison.md.
+- **G13 command palette:** Ctrl+K (Cmd+K on a Mac), or the compass button in the top bar, opens a "jump to" box. It lists the pages in the menu, which are only those this member may see, plus two actions: search records for the typed text, and switch theme. Typing filters, the arrow keys move, Enter opens and Esc closes. It is an ARIA combobox with a listbox, built with `textContent` only so the strict CSP still holds. Page access is still checked on the server.
+- **G14 planning rules** (Factory → Planning rules, `/factory/rules`):
+  - **Dispatch buffer**, 0–30 days, default 2. This was a fixed constant; Delay risk now reads the company's value.
+  - **Client lines:** a sewing line can be kept for one or more clients. When the rule is on, the scheduler places a client's order only on lines kept for that client or kept for nobody. If every line is kept for other clients, the order stays unplanned with a clear problem message. When the rule is off, the assignments are kept but ignored.
+  - Saving checks the `factory.plan` permission under the company lock, refuses a stale form, audits `factory.planning_rules_saved` and re-plans every open order. The rules also feed the optimizer fingerprint, so a scenario prepared before a rules change cannot be applied afterwards.
+- **Schema:** migration `f12a01` adds `planning_rules` (one row per company) and `line_clients` (a line and client pair, with same-company composite foreign keys). The schema is now 110 tables: 72 Core and 38 Factory.
+- **Checks:**
+  - `pytest tests/test_planning_rules.py`: 10 passed. They cover the buffer changing risk, client lines steering sewing, the rule switched off, every line kept for others, validation, the stale form, the optimizer fingerprint, the page over HTTP with CSRF, and the permission check.
+  - `pytest tests/test_catalog.py tests/test_clients.py tests/test_core_contract.py tests/test_planner.py tests/test_planning.py tests/test_planning_rules.py tests/test_vercel.py`: 95 passed. The table counts were updated from 108 to 110.
+  - Full suite locally: 629 passed; 17 failed, all in `tests/test_database_access.py`. The extra one showed that `operations/database_access.py` still expected 108 application tables. With that set to 110, the file is back to its 16 known failures, which are PostgreSQL 17 `MAINTAIN` grants that this PostgreSQL 16 container cannot run; CI runs them on PostgreSQL 17. `ruff check`, `ruff format --check` and `bandit` are clean.
+  - Playwright on the local demo: the rules page at 1440 px in light and dark and at 390 px rendered with no page errors and no overflow. A palette run opened it with Ctrl+K, filtered for "plan", moved with the arrow keys and closed with Esc. Enter then opened Planning rules, and Enter on unmatched text opened record search.
+
 ## Dashboards, stat tiles and launch tiles in the same language — 20 December 2026
 
 - **Stat tiles:** each key figure is a numbered ticket ("No. 01"); the serial is drawn by CSS and hidden from screen readers. Where a figure is part of a whole, a trail meter runs out to it and ends in the trace node, coral when the tile needs attention, and a coral pin when over capacity. The meter is drawn in 5% steps from the server; the number beside it is the exact value.

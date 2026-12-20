@@ -27,6 +27,8 @@ from app.services import (
     milestones,
     onboarding,
     optimizer,
+    planning,
+    planning_rules,
     trends,
 )
 from app.services.business import DomainError
@@ -124,6 +126,44 @@ def week_lock(company_id, action):
     if request.form.get("back") == "board":
         return redirect(url_for("planning.board", company_id=company_id), code=303)
     return redirect(url_for(".attendance_grid", company_id=company_id), code=303)
+
+
+# ---------- Planning rules (MCM gap G14) ----------
+
+
+@bp.get("/rules")
+@login_required
+def rules_page(company_id):
+    ctx = context(company_id, area="planning")
+    lines = planning_rules.sewing_lines(company_id)
+    return render_template(
+        "planner/rules.html",
+        rules=planning_rules.current(company_id),
+        lines=lines,
+        kept=planning_rules.line_clients(company_id),
+        badges=sorted(clients.badges(company_id).values(), key=lambda b: b.code),
+        stations=planning.sewing_stations(company_id),
+        can_plan=can_plan(company_id),
+        action_form=ActionForm(version="1"),
+        **ctx,
+    )
+
+
+@bp.post("/rules")
+@login_required
+def rules_save(company_id):
+    _guard_post(company_id)
+    try:
+        planning_rules.save(company_id, request.form)
+    except DomainError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for(".rules_page", company_id=company_id), code=303)
+    alerts.scan_quietly(company_id)
+    return _done(
+        "Planning rules saved and every open order re-planned.",
+        ".rules_page",
+        company_id=company_id,
+    )
 
 
 # ---------- Critical path ----------
@@ -356,7 +396,7 @@ def risk(company_id):
         names=adherence.LEVEL_NAMES,
         styles=styles,
         badges=clients.order_badges(company_id, orders),
-        buffer=adherence.BUFFER_DAYS,
+        buffer=planning_rules.buffer_days(company_id),
         **ctx,
     )
 

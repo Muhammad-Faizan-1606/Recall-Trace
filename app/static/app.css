@@ -2268,3 +2268,54 @@ html.is-navigating, html.is-navigating * { cursor: progress; }
 .heat td.cell > span[class*=" f"], .heat td.cell > span.off-cell { outline: 0; }
 /* A cell's number can sit across the fill line, so it wears a thin halo of the surface colour. */
 .heat td.cell > span.u1, .heat td.cell > span.u2, .heat td.cell > span.u3 { text-shadow: 0 0 2px var(--surface), 0 0 4px var(--surface), 0 0 1px var(--surface); }
+
+/* ---------- Planning rules (MCM gap G14) ---------- */
+.rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+.rules-grid .panel h2, .rules-form + .panel h2 { font-size: 1.0625rem; }
+.rules-days { max-width: 8rem; }
+.rules-form fieldset { min-width: 0; }
+.rules-matrix td.text-center .form-check-input { float: none; margin: 0; }
+
+/* ---------- Command palette (MCM gap G13, 20 December 2026) ----------
+   A ticket torn from the trail: the dashed seam inside the card, the pages listed as stops
+   on a dotted route, and the chosen stop marked with the coral pin. */
+.palette-open { display: inline-flex; align-items: center; width: auto; gap: .375rem; padding: 0 .5rem; }
+.palette-open[hidden] { display: none; }
+.palette-open kbd { font-size: .6875rem; padding: .0625rem .375rem; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--sunken); color: var(--muted); font-family: inherit; }
+@media (max-width: 760px) { .palette-open kbd { display: none; } }
+.rt-palette {
+  width: min(36rem, calc(100vw - 2rem)); max-width: none; margin: 12vh auto auto; padding: 0;
+  border: 1px solid var(--line); border-radius: 20px 20px 20px 6px; background: var(--surface); color: var(--ink);
+  box-shadow: 0 30px 80px -24px rgba(9, 20, 35, .6), 0 2px 6px rgba(9, 20, 35, .08);
+}
+.rt-palette::backdrop { background: rgba(9, 20, 35, .52); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.rt-palette[open] { animation: dialog-in .32s var(--spring) both; }
+.rt-palette-body { position: relative; padding: .75rem; }
+.rt-palette-body::before { content: ""; position: absolute; inset: 6px; border: 1px dashed var(--line); border-radius: 15px 15px 15px 3px; pointer-events: none; }
+.rt-palette-field { position: relative; display: flex; align-items: center; gap: .5rem; padding: .375rem .5rem .625rem 2.25rem;
+  background: linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 10px) left bottom / 10px 1.5px repeat-x; }
+.rt-palette-field::before { content: ""; position: absolute; left: .625rem; top: .875rem; width: 1.125rem; height: 1.125rem; background: var(--coral);
+  -webkit-mask: url("brand/glyphs/search-lens.svg") center / contain no-repeat; mask: url("brand/glyphs/search-lens.svg") center / contain no-repeat; }
+.rt-palette-field input { flex: 1; min-width: 0; padding: .375rem 0; border: 0; background: transparent; color: var(--ink); font-size: 1.0625rem; outline: 0; }
+.rt-palette-field input::placeholder { color: var(--muted); }
+.rt-palette kbd { font-size: .6875rem; padding: .0625rem .375rem; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--sunken); color: var(--muted); font-family: inherit; box-shadow: none; }
+.rt-palette-list { list-style: none; margin: .5rem 0 0; padding: 0 .25rem; max-height: min(24rem, 55vh); overflow-y: auto; overscroll-behavior: contain; }
+.rt-palette-group { margin: .625rem 0 .25rem; padding-left: .75rem; color: var(--muted); font-size: .6875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.rt-palette-group:first-child { margin-top: .25rem; }
+.rt-palette-option { position: relative; display: flex; align-items: center; gap: .625rem; padding: .5rem .75rem .5rem 1.75rem; border-radius: 10px 10px 10px 3px; cursor: pointer; }
+/* Each option is a stop on a dotted mint route running down the list. */
+.rt-palette-option::before { content: ""; position: absolute; left: .75rem; top: 0; bottom: 0; width: 4px;
+  background: radial-gradient(circle, var(--mint) 0 1.2px, transparent 1.5px) center top / 4px 5px repeat-y; opacity: .7; }
+.rt-palette-option::after { content: ""; position: absolute; left: .5625rem; top: 50%; width: 9px; height: 9px; margin-top: -4.5px;
+  border: 1.5px solid var(--line-strong); border-radius: 50%; background: var(--surface); }
+.rt-palette-option[aria-selected="true"] { background: var(--accent-wash); }
+.rt-palette-option[aria-selected="true"]::after { border: 0; width: 11px; height: 11px; margin-top: -6px; left: .5rem; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--coral); }
+.rt-palette-option .icon { flex: none; width: 1.125rem; height: 1.125rem; color: var(--muted); }
+.rt-palette-option[aria-selected="true"] .icon { color: var(--ink); }
+.rt-palette-dot { flex: none; width: 1.125rem; height: 1.125rem; background: var(--mint);
+  -webkit-mask: url("brand/glyphs/trail-arrow.svg") center / contain no-repeat; mask: url("brand/glyphs/trail-arrow.svg") center / contain no-repeat; }
+.rt-palette-empty { margin: .75rem; color: var(--muted); font-size: .9375rem; }
+.rt-palette-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin: .5rem .25rem 0; padding: .625rem .5rem .125rem; color: var(--muted); font-size: .75rem;
+  background: linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 10px) left top / 10px 1.5px repeat-x; }
+@media (max-width: 480px) { .rt-palette { margin-top: 4vh; } .rt-palette-foot { display: none; } }
+@media (prefers-reduced-motion: reduce) { .rt-palette[open] { animation: none; } }
