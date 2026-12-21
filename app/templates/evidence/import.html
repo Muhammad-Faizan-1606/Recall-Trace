@@ -1,1 +1,45 @@
-{% extends 'base.html' %}{% block content %}<h1>Catalog import preview</h1><p>{{ job.row_count }} rows, {{ job.status|tag }}. Showing up to the first 30 rows. All rows were validated; commit rechecks uniqueness in one transaction.</p><table class="table"><thead><tr><th>Code</th><th>Name</th><th>Kind</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.kind }}</td></tr>{% endfor %}</tbody></table>{% if job.status == 'validated' %}<form method="post" action="{{ url_for('evidence.commit_import',company_id=company_id,job_id=job.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-primary">Commit all rows</button></form><form class="my-3" method="post" action="{{ url_for('evidence.cancel_import',company_id=company_id,job_id=job.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-outline-danger">Cancel import</button></form>{% endif %}<a href="{{ url_for('evidence.listing',company_id=company_id) }}">Evidence and data tools</a>{% endblock %}
+{% extends 'base.html' %}
+{% from 'evidence/_macros.html' import import_tag %}
+{% block title %}Catalog import preview · RecallTrace{% endblock %}
+{% block content %}
+{% set step = 3 if job.status == 'validated' else 4 %}
+<p class="back-link"><a href="{{ url_for('evidence.listing', company_id=company_id) }}#reports">Evidence &amp; reports</a></p>
+<div class="record-head">
+  <div>
+    <h1>Catalog import preview</h1>
+    <p class="record-meta"><span>{{ source.original_name }}</span><span>{{ job.row_count }} {{ 'row' if job.row_count == 1 else 'rows' }}</span> {{ import_tag(job) }}</p>
+  </div>
+</div>
+
+<ol class="setup-route import-route" aria-label="Catalog import, {{ 'step 3 of 4' if step == 3 else 'finished' }}">
+  {% for label in ['Upload CSV', 'Check every row', 'Review preview', ('Cancelled' if job.status == 'cancelled' else 'Commit')] %}
+  <li class="{{ 'is-done' if loop.index < step else 'is-current' if loop.index == step else '' }}"{% if loop.index == step %} aria-current="step"{% endif %}><span class="setup-stop" aria-hidden="true">{{ loop.index }}</span><span>{{ label }}</span></li>
+  {% endfor %}
+</ol>
+
+<div class="split">
+  <section aria-labelledby="rows-heading">
+    <div class="section-head"><h2 id="rows-heading">Rows in this file</h2><span class="section-note">{% if job.row_count > rows|length %}First {{ rows|length }} of {{ job.row_count }}{% else %}All {{ job.row_count }}{% endif %}</span></div>
+    <div class="table-responsive"><table class="table import-table">
+      <thead><tr><th scope="col" class="num">#</th><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Kind</th></tr></thead>
+      <tbody>{% for row in rows %}<tr><td class="num fine-print">{{ loop.index }}</td><td><code>{{ row.code }}</code></td><td>{{ row.name }}</td><td><span class="kind-chip">{{ row.kind }}</span></td></tr>{% else %}<tr><td colspan="4" class="empty">This file has no rows to show.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <aside class="rail">
+    {% if job.status == 'validated' %}
+    <section class="panel next-step" aria-labelledby="commit-heading">
+      <h2 id="commit-heading">Ready to commit</h2>
+      <p>Every row passed its checks. Committing checks the codes again and saves all {{ job.row_count }} items in one transaction, or none of them.</p>
+      <form method="post" action="{{ url_for('evidence.commit_import', company_id=company_id, job_id=job.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-primary">Commit all rows</button></form>
+      <form method="post" action="{{ url_for('evidence.cancel_import', company_id=company_id, job_id=job.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-outline-danger" type="submit" data-confirm="Nothing from this file is saved. Upload the file again to import it later." data-confirm-title="Cancel this import?" data-confirm-action="Cancel import">Cancel import</button></form>
+    </section>
+    {% else %}
+    <section class="panel" aria-labelledby="outcome-heading">
+      <h2 id="outcome-heading">{{ 'Committed' if job.status == 'committed' else 'Cancelled' }}</h2>
+      <p>{% if job.status == 'committed' %}All {{ job.row_count }} items were saved to the catalog together.{% else %}This import was cancelled. Nothing from the file was saved.{% endif %}</p>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

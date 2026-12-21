@@ -1,7 +1,66 @@
-{% extends 'base.html' %}{% from 'macros.html' import field %}
-{% block content %}<h1>{{ record.original_name }}</h1><dl><dt>Content type</dt><dd>{{ record.media_type }}</dd><dt>Bytes</dt><dd>{{ record.size_bytes }}</dd><dt>SHA-256</dt><dd class="text-break">{{ record.sha256 }}</dd><dt>Scan</dt><dd>{{ record.scan_status }}</dd><dt>State</dt><dd>{{ record.state }}</dd></dl>
-{% if record.scan_status == 'clean' and record.state == 'active' %}<a class="btn btn-primary" href="{{ url_for('evidence.download',company_id=company_id,document_id=record.id) }}">Download evidence</a>{% else %}<p role="status">This file is quarantined. No download is available.</p>{% endif %}
-{% if can_upload %}{% if record.state == 'quarantined' %}<form class="my-3" method="post" action="{{ url_for('evidence.rescan',company_id=company_id,document_id=record.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-outline-primary">Request scanner check</button></form>{% endif %}
-<form class="my-3" method="post" action="{{ url_for('evidence.rename',company_id=company_id,document_id=record.id) }}">{{ rename_form.hidden_tag() }}{{ field(rename_form.original_name) }}<button class="btn btn-outline-primary">Rename display filename</button></form>
-<form class="my-3" method="post" action="{{ url_for('evidence.delete',company_id=company_id,document_id=record.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-outline-danger">Delete unused document</button></form>{% endif %}
-<a href="{{ url_for('evidence.listing',company_id=company_id) }}">All evidence</a>{% endblock %}
+{% extends 'base.html' %}
+{% from 'macros.html' import field %}
+{% from 'evidence/_macros.html' import scan_tag, file_kind, clear_route %}
+{% block title %}{{ record.original_name }} · Evidence{% endblock %}
+{% block content %}
+{% set cleared = record.state == 'active' and record.scan_status == 'clean' %}
+{% set link_words = {'receipts': ('goods receipt', 'goods receipts'), 'quality': ('quality record', 'quality records'), 'investigations': ('investigation', 'investigations'), 'imports': ('catalog import', 'catalog imports'), 'exports': ('report', 'reports')} %}
+<p class="back-link"><a href="{{ url_for('evidence.listing', company_id=company_id) }}">All evidence</a></p>
+<div class="record-head">
+  <div>
+    <h1 class="evidence-title">{{ record.original_name }}</h1>
+    <p class="record-meta"><span>{{ file_kind(record.media_type) }} · {{ record.size_bytes|filesizeformat(true) }}</span> {{ scan_tag(record) }}{% if not cleared %} <span class="held-note">In quarantine</span>{% endif %}</p>
+  </div>
+  {% if cleared %}<a class="btn btn-primary" href="{{ url_for('evidence.download', company_id=company_id, document_id=record.id) }}">Download evidence</a>{% endif %}
+</div>
+
+<div class="split">
+  <div class="evidence-body">
+    <section class="evidence-label" aria-labelledby="label-heading">
+      <h2 id="label-heading">Evidence tag</h2>
+      <dl class="kv">
+        <dt>File type</dt><dd>{{ file_kind(record.media_type) }} <span class="fine-print">{{ record.media_type }}</span></dd>
+        <dt>Size</dt><dd>{{ record.size_bytes|filesizeformat(true) }}{% if record.size_bytes >= 1024 %} <span class="fine-print">{{ record.size_bytes|qty }} bytes</span>{% endif %}</dd>
+        <dt>Uploaded</dt><dd>{{ record.created_at|when }}</dd>
+        <dt>Uploaded by</dt><dd>{{ uploader or 'A former member' }}</dd>
+        <dt>Scan result</dt><dd>{{ scan_tag(record) }}</dd>
+      </dl>
+      <div class="key-stub print-stub">
+        <span class="key-stub-label">SHA-256 fingerprint</span>
+        <span class="key-code"><code id="file-print">{{ record.sha256 }}</code></span>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-copy="#file-print" hidden>Copy fingerprint</button>
+      </div>
+      <p class="fine-print">Every download re-reads the stored bytes and refuses them if the size or this fingerprint no longer match.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="clearance-heading">
+      <h2 id="clearance-heading">Clearance</h2>
+      {{ clear_route(record) }}
+      {% if cleared %}<p>Scanned clean. Anyone in {{ company.name }} who can read evidence can download it.</p>
+      {% elif record.scan_status == 'infected' %}<p>The scanner flagged this file. It stays in quarantine and cannot be downloaded.</p>
+      {% elif record.scan_status == 'unavailable' %}<p>No scanner answered when this file was checked, so it stays in quarantine and cannot be downloaded. Ask for a fresh scan once a scanner is configured.</p>
+      {% else %}<p>Waiting for the scanner. Until a scan reports it clean, the file stays in quarantine and cannot be downloaded.</p>{% endif %}
+      {% if can_upload and record.state == 'quarantined' %}<form class="m-0" method="post" action="{{ url_for('evidence.rescan', company_id=company_id, document_id=record.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-outline-secondary">Request a fresh scan</button></form>{% endif %}
+    </section>
+  </div>
+
+  <aside class="rail">
+    <section class="panel" aria-labelledby="links-heading">
+      <h2 id="links-heading">Where it is used</h2>
+      {% if links %}
+      <ul class="row-list">{% for kind, count in links.items() %}{% set one, many = link_words.get(kind, (kind, kind)) %}<li><span>{{ one|capitalize if count == 1 else many|capitalize }}</span><span class="count-pill">{{ count }}</span></li>{% endfor %}</ul>
+      <p class="fine-print">Linked evidence is protected history: it stays with its records and cannot be deleted.</p>
+      {% else %}
+      <p class="fine-print">Not linked to any receipt, quality record, investigation, import or report yet.</p>
+      {% endif %}
+    </section>
+    {% if can_upload %}
+    <section class="panel" aria-labelledby="manage-heading">
+      <h2 id="manage-heading">Manage file</h2>
+      <form method="post" action="{{ url_for('evidence.rename', company_id=company_id, document_id=record.id) }}">{{ rename_form.hidden_tag() }}{{ field(rename_form.original_name) }}<button class="btn btn-outline-secondary">Rename</button></form>
+      {% if not links %}<form class="danger-line" method="post" action="{{ url_for('evidence.delete', company_id=company_id, document_id=record.id) }}" data-record="{{ record.original_name }}">{{ action_form.hidden_tag() }}<button class="btn btn-outline-danger" type="submit" data-confirm="The file and its stored bytes are removed for everyone. Only unlinked evidence can be deleted." data-confirm-title="Delete this evidence file?" data-confirm-action="Delete file">Delete unused file</button></form>{% endif %}
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

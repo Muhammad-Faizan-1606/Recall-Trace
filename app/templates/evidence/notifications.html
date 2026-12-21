@@ -1,1 +1,52 @@
-{% extends 'base.html' %}{% from 'macros.html' import field %}{% block content %}<h1>Your notifications</h1><ul class="list-group mb-4">{% for row in page.items %}<li class="list-group-item"><strong>{{ row.event_type|capitalize }}</strong> {{ row.safe_payload.get('message','') }} {% if not row.read_at %}<form method="post" action="{{ url_for('evidence.mark_read',company_id=company_id,notification_id=row.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-sm btn-outline-primary">Mark read</button></form>{% else %}<span>Read</span>{% endif %}</li>{% else %}<li class="list-group-item">No notifications.</li>{% endfor %}</ul><h2>Notification preference</h2><form method="post" action="{{ url_for('evidence.preferences',company_id=company_id) }}">{{ preference_form.hidden_tag() }}{{ field(preference_form.event_type) }}{{ field(preference_form.enabled) }}<button class="btn btn-primary">Save preference</button></form><ul>{% for row in preferences %}<li>{{ row.event_type }}: {{ 'enabled' if row.enabled else 'disabled' }}</li>{% endfor %}</ul>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Your notifications · RecallTrace{% endblock %}
+{% block content %}
+{% set glyphs = {'case': 'scan-search', 'notice': 'megaphone', 'quality': 'clipboard-check', 'export': 'database', 'import': 'list-checks', 'factory_alert': 'alert-triangle'} %}
+<div class="page-head">
+  <div>
+    <h1>Your notifications</h1>
+    <p>Messages for you alone in {{ company.name }}. {% if unread %}{{ unread }} still {{ 'needs' if unread == 1 else 'need' }} reading.{% else %}You are all caught up.{% endif %}</p>
+  </div>
+  {% if shows(company_id, 'evidence.read') %}<div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('evidence.listing', company_id=company_id) }}">Evidence &amp; reports</a></div>{% endif %}
+</div>
+
+<div class="split">
+  <section aria-labelledby="inbox-heading">
+    <div class="section-head"><h2 id="inbox-heading">Inbox</h2><span class="section-note">Newest first</span></div>
+    {% if page.items %}
+    <ol class="note-stubs">
+      {% for row in page.items %}{% set payload = row.safe_payload or {} %}
+      <li class="{{ 'is-unread' if not row.read_at else 'is-read' }}">
+        <span class="note-stub" aria-hidden="true">{{ icon(glyphs.get(row.event_type, 'activity')) }}<span>{{ row.created_at|day }}</span></span>
+        <div class="note-main">
+          <p class="note-kind">{{ event_labels.get(row.event_type, row.event_type|replace('_', ' ')|capitalize) }}{% if not row.read_at %} <span class="new-mark">New</span>{% endif %}</p>
+          <p class="note-text">{{ payload.get('message', '') }}</p>
+          <p class="row-meta">{{ row.created_at|when }}{% if payload.get('case_id') %} · <a href="{{ url_for('recall.detail', company_id=company_id, case_id=payload.get('case_id')) }}">Open investigation</a>{% elif payload.get('notice_id') %} · <a href="{{ url_for('notices.detail', company_id=company_id, notice_id=payload.get('notice_id')) }}">Open recall notice</a>{% elif row.event_type == 'factory_alert' %} · <a href="{{ url_for('insights.listing', company_id=company_id) }}">Open alerts</a>{% endif %}</p>
+        </div>
+        <div class="note-end">{% if not row.read_at %}<form class="m-0" method="post" action="{{ url_for('evidence.mark_read', company_id=company_id, notification_id=row.id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-sm btn-outline-secondary">Mark read<span class="visually-hidden">: {{ payload.get('message', '') }}</span></button></form>{% else %}<span class="read-mark">Read</span>{% endif %}</div>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if page.pages > 1 %}<nav class="pager" aria-label="Notification pages">{% if page.has_prev %}<a href="{{ url_for('evidence.notifications', company_id=company_id, page=page.prev_num) }}">← Newer</a>{% endif %}<span>Page {{ page.page }} of {{ page.pages }}</span>{% if page.has_next %}<a href="{{ url_for('evidence.notifications', company_id=company_id, page=page.next_num) }}">Older →</a>{% endif %}</nav>{% endif %}
+    {% else %}
+    <div class="empty-state"><img class="logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-mark.webp') }}" width="192" height="170" alt=""><img class="logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-mark-dark.webp') }}" width="192" height="170" alt=""><p><strong>No notifications.</strong>Approvals, finished reports and alerts assigned to you arrive here.</p></div>
+    {% endif %}
+  </section>
+
+  <aside class="rail">
+    <section class="panel" aria-labelledby="prefs-heading">
+      <h2 id="prefs-heading">What reaches you</h2>
+      <p class="fine-print">Muting an event stops new in-app messages of that kind. Messages already here stay.</p>
+      <ul class="pref-list">
+        {% for kind, label in event_labels|dictsort(by='value') %}{% set shown = kind not in muted %}
+        <li class="{{ 'is-shown' if shown else 'is-muted' }}">
+          <span class="pref-name">{{ icon(glyphs.get(kind, 'activity')) }}{{ label }}</span>
+          <span class="pref-state">{{ 'Shown' if shown else 'Muted' }}</span>
+          <form class="m-0" method="post" action="{{ url_for('evidence.preferences', company_id=company_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="event_type" value="{{ kind }}">{% if not shown %}<input type="hidden" name="enabled" value="y">{% endif %}<button class="btn btn-sm btn-link">{{ 'Mute' if shown else 'Show' }}<span class="visually-hidden"> {{ label }} notifications</span></button></form>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}

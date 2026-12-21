@@ -1,0 +1,28 @@
+{# Shared pieces of the evidence pages: the scan tag, the file-kind label and the clearance route. #}
+{% set scan_words = {
+  'clean': ('Scanned clean', 'good'),
+  'pending': ('Waiting for scan', 'waiting'),
+  'unavailable': ('Scanner unavailable', 'waiting'),
+  'infected': ('Infected', 'bad'),
+} %}
+
+{# The scan result in words, coloured like a quality tag (green clear, amber held, red failed). #}
+{% macro scan_tag(row) %}{% set words, tone = scan_words.get(row.scan_status, (row.scan_status, '')) %}<span class="tag{{ ' tag-' ~ tone if tone }}">{{ words }}</span>{% endmacro %}
+
+{# PDF / PNG / JPEG instead of the stored media type. #}
+{% macro file_kind(media_type) %}{{ {'application/pdf': 'PDF', 'image/png': 'PNG', 'image/jpeg': 'JPEG'}.get(media_type, 'File') }}{% endmacro %}
+
+{# Uploaded, scanned, cleared: where a file stands on its way out of quarantine. #}
+{% macro clear_route(row) %}
+{% set cleared = row.state == 'active' and row.scan_status == 'clean' %}
+{# Until a scan reports clean the file waits at the scan stop; an infected file never moves on. #}
+{% set step = 4 if cleared else 2 %}
+<ol class="setup-route clear-route" aria-label="Clearance, {{ 'complete' if cleared else 'step ' ~ step ~ ' of 3' }}">
+  {% for label in ['Uploaded privately', 'Scanned', 'Cleared to download'] %}
+  <li class="{{ 'is-done' if loop.index < step else 'is-current' if loop.index == step else '' }}"{% if loop.index == step %} aria-current="step"{% endif %}><span class="setup-stop" aria-hidden="true">{{ loop.index }}</span><span>{{ label }}</span></li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{# An import is checked, then either committed in one transaction or cancelled. #}
+{% macro import_tag(job) %}{% set words, tone = {'validated': ('Waiting to commit', 'waiting'), 'committed': ('Committed', 'good'), 'cancelled': ('Cancelled', '')}.get(job.status, (job.status, '')) %}<span class="tag{{ ' tag-' ~ tone if tone }}">{{ words }}</span>{% endmacro %}

@@ -2740,3 +2740,174 @@ html.is-navigating, html.is-navigating * { cursor: progress; }
 }
 .rail-more:hover::after, .rail-more:focus-visible::after { width: 42px; }
 @media (prefers-reduced-motion: reduce) { .rail-more::after { transition: none; } }
+
+/* ---------- Evidence & reports: files are hang-tags, reports are tear-off stubs (21 December 2026) ----------
+   Each evidence file hangs on a small kind tag (PDF / PNG / JPEG) with a punched eyelet and a
+   mint thread. The file page shows the full evidence tag with its fingerprint on a stub, and the
+   clearance route reuses the dotted setup route. Status stays on the quality tags. */
+.evidence-tags { list-style: none; display: grid; gap: .625rem; margin: 0; padding: 0; }
+.evidence-tags > li {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .375rem 1rem;
+  padding: .75rem 1rem .75rem 1.125rem; border: 1px solid var(--line); border-radius: 14px 14px 14px 4px;
+  background: var(--surface); box-shadow: var(--card-shadow);
+  transition: border-color .2s var(--out), transform .25s var(--out);
+}
+.evidence-tags > li:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.evidence-tags > li:has(.evidence-name:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+.evidence-tags .evidence-name:focus-visible { outline: 0; }
+/* The kind tag: a punched eyelet on the left, tied to the card edge by a short mint thread. */
+.file-kind {
+  position: relative; display: grid; place-items: center; min-width: 3.375rem; height: 2.25rem; padding: 0 .5rem 0 1.25rem;
+  border: 1px solid var(--line-strong); border-radius: 5px 10px 10px 5px;
+  background: radial-gradient(circle at .5625rem 50%, var(--surface) 0 2.5px, var(--line-strong) 3px 3.75px, transparent 4.25px), var(--sunken);
+  color: var(--ink-2); font-size: .6875rem; font-weight: 800; letter-spacing: .08em;
+}
+.file-kind::before {
+  content: ""; position: absolute; left: -1.125rem; top: calc(50% - 1px); width: 1.6875rem; height: 2px;
+  background: radial-gradient(circle, var(--mint) 0 1px, transparent 1.3px) left center / 4px 2px repeat-x;
+}
+.evidence-main { min-width: 0; }
+.evidence-name { color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.evidence-name::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.evidence-name:hover { color: var(--link); text-decoration: underline; }
+.evidence-meta { display: flex; flex-wrap: wrap; gap: .125rem 1rem; margin: .125rem 0 0; color: var(--muted); font-size: .8125rem; }
+.evidence-print { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .75rem; letter-spacing: .04em; }
+.evidence-print::before { content: "#"; margin-right: .125rem; opacity: .6; }
+.evidence-state { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }
+.held-note { padding: 0 .5rem; border: 1px dashed var(--line-strong); border-radius: 999px; color: var(--muted); font-size: .6875rem; font-weight: 600; white-space: nowrap; }
+.evidence-tags > li.is-held .file-kind { border-style: dashed; }
+
+/* Uploading: the file slot is a stitched pocket. */
+.drop-slot { margin: 0 0 1rem; padding: .875rem .875rem .75rem; border: 1.5px dashed var(--line-strong); border-radius: 12px 12px 12px 4px; background: var(--sunken); transition: border-color .2s var(--out); }
+.drop-slot:focus-within, .drop-slot:hover { border-color: var(--mint); }
+.drop-slot .mb-3 { margin-bottom: .375rem !important; }
+.drop-slot .form-control { background: var(--surface); }
+.drop-slot .fine-print { margin: 0; font-size: .75rem; }
+.upload-panel .btn-primary { width: 100%; }
+
+/* Three-stop clearance route (uploaded, scanned, cleared) and the four-stop import route. */
+.setup-route.clear-route { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: .5rem 0 .875rem; }
+.setup-route.import-route { margin: 1.5rem 0 2rem; }
+
+/* Reports and imports: each run is a tear-off stub with a perforated CSV end. */
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start; gap: 1rem; margin-top: 2rem; scroll-margin-top: calc(var(--topbar-h, 4rem) + 1rem); }
+.report-grid .panel > p.fine-print { margin: .375rem 0 .875rem; }
+.report-grid .inline-form { margin-top: 0; }
+.report-grid .inline-form .mb-3 { flex: 1 1 12rem; min-width: 0; }
+.report-stubs { list-style: none; display: grid; gap: .5rem; margin: 1.125rem 0 0; padding: 0; }
+.report-stubs > li:not(.empty) {
+  position: relative; display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: .75rem;
+  min-height: 3.25rem; padding-right: .875rem; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 10px 10px 10px 3px; background: var(--surface);
+}
+.stub-mark {
+  align-self: stretch; display: grid; place-items: center; color: var(--muted); font-size: .625rem; font-weight: 800; letter-spacing: .12em;
+  background: radial-gradient(circle, var(--line-strong) 0 1.2px, transparent 1.5px) right top / 3px 6px repeat-y, var(--sunken);
+}
+.report-stubs .is-live .stub-mark { color: var(--good); background-color: var(--good-wash); background-image: radial-gradient(circle, var(--good-line) 0 1.2px, transparent 1.5px); }
+.report-stubs .is-waiting .stub-mark { color: var(--hold); background-color: var(--hold-wash); background-image: radial-gradient(circle, var(--hold-line) 0 1.2px, transparent 1.5px); }
+.report-main { display: grid; min-width: 0; line-height: 1.35; }
+.report-name { color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+a.report-name::after { content: ""; position: absolute; inset: 0; }
+a.report-name:hover { color: var(--link); text-decoration: underline; }
+.report-stubs .row-meta { white-space: normal; font-size: .75rem; }
+.report-stubs .is-spent .report-name { color: var(--ink-2); font-weight: 500; }
+.report-end { display: flex; align-items: center; gap: .5rem; }
+.report-get { display: inline-flex; align-items: center; gap: .5rem; font-size: .8125rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.report-get::after {
+  content: ""; width: 26px; height: 14px; background: currentColor; opacity: .8;
+  -webkit-mask: url("brand/glyphs/trail-arrow.svg") right center / 14px no-repeat,
+                repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px) left center / calc(100% - 16px) 2px no-repeat;
+  mask: url("brand/glyphs/trail-arrow.svg") right center / 14px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px) left center / calc(100% - 16px) 2px no-repeat;
+  transition: width .3s var(--out);
+}
+.report-get:hover::after, .report-get:focus-visible::after { width: 38px; }
+
+/* The file page: the full evidence tag, eyelet and perforated stub on the left. */
+.evidence-title { overflow-wrap: anywhere; }
+.evidence-body { display: grid; gap: 1rem; min-width: 0; }
+.evidence-label {
+  position: relative; padding: 1.125rem 1.375rem 1.25rem 3.375rem;
+  border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; background: var(--surface); box-shadow: var(--card-shadow);
+}
+.evidence-label::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2.25rem; border-radius: 15px 0 0 3px;
+  background:
+    radial-gradient(circle at 50% 24px, var(--bg) 0 4px, var(--line-strong) 4.5px 5.75px, transparent 6.25px) 0 0 / 100% 48px no-repeat,
+    radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) right top / 2px 6px repeat-y,
+    var(--sunken);
+}
+/* The thread through the eyelet, running out past the tag's edge. */
+.evidence-label::after {
+  content: ""; position: absolute; left: -.75rem; top: 23px; width: 1.875rem; height: 2px;
+  background: radial-gradient(circle, var(--mint) 0 1px, transparent 1.3px) left center / 4px 2px repeat-x;
+}
+.evidence-label > h2 { margin: 0 0 .75rem; color: var(--muted); font-size: .6875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.evidence-label .kv { margin-bottom: 1rem; }
+.evidence-label .kv dd .fine-print { margin-left: .25rem; font-weight: 400; }
+.evidence-label > .fine-print { margin: .625rem 0 0; }
+.print-stub .key-code { flex: 1 1 100%; }
+.print-stub code { font-size: .8125rem; letter-spacing: .06em; }
+.danger-line { margin-top: 1rem; padding-top: 1rem; background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.3px) left top / 6px 2px repeat-x; }
+.rail .row-list li { align-items: center; font-size: .875rem; }
+
+/* Import preview: codes in type, kinds as small sewn chips. */
+.import-table code { color: var(--ink); background: none; padding: 0; font-size: .8125rem; letter-spacing: .03em; }
+.kind-chip { display: inline-block; padding: 0 .5rem; border: 1px dashed var(--line-strong); border-radius: 999px; color: var(--ink-2); font-size: .75rem; font-weight: 600; }
+.next-step .btn-outline-danger {
+  --bs-btn-color: #ffc2b8; --bs-btn-border-color: rgba(255, 194, 184, .5); --bs-btn-bg: transparent;
+  --bs-btn-hover-bg: rgba(255, 255, 255, .08); --bs-btn-hover-color: #fff; --bs-btn-hover-border-color: #ffc2b8;
+  --bs-btn-active-bg: rgba(255, 255, 255, .12); --bs-btn-active-color: #fff; --bs-btn-active-border-color: #ffc2b8;
+}
+
+/* Notifications: each message is a stub with its kind and day, the inbox reads like a ticket roll. */
+.note-stubs { list-style: none; display: grid; gap: .5rem; margin: 0; padding: 0; }
+.note-stubs > li {
+  display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: stretch; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px 12px 12px 4px; background: var(--surface); box-shadow: var(--card-shadow);
+}
+.note-stub {
+  display: grid; align-content: center; justify-items: center; gap: .3125rem; padding: .625rem .25rem;
+  color: var(--muted); font-size: .6875rem; font-weight: 700; text-align: center; line-height: 1.2;
+  background: radial-gradient(circle, var(--line-strong) 0 1.2px, transparent 1.5px) right top / 3px 6px repeat-y, var(--sunken);
+}
+.note-stub .icon { width: 1.125rem; height: 1.125rem; color: var(--ink-2); }
+.note-main { min-width: 0; padding: .75rem 1rem; }
+.note-kind { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--muted); font-size: .6875rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.note-text { margin: .1875rem 0 .25rem; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.note-stubs .row-meta { display: block; white-space: normal; }
+.note-end { display: flex; align-items: center; padding: .5rem 1rem .5rem 0; }
+.new-mark { padding: .0625rem .4375rem; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: .625rem; letter-spacing: .06em; }
+.note-stubs > .is-unread { border-color: var(--line-strong); }
+.note-stubs > .is-unread .note-stub { color: var(--ink-2); }
+.note-stubs > .is-read .note-text { color: var(--ink-2); font-weight: 400; }
+.read-mark { display: inline-flex; align-items: center; gap: .3125rem; color: var(--muted); font-size: .75rem; font-weight: 600; }
+.read-mark::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: url("brand/glyphs/tick.svg") center / contain no-repeat; mask: url("brand/glyphs/tick.svg") center / contain no-repeat; }
+
+/* Notification preferences: one line per event, a quiet switch at the end. */
+.pref-list { list-style: none; margin: .75rem 0 0; padding: 0; }
+.pref-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .625rem; padding: .4375rem 0; font-size: .875rem; }
+.pref-list li + li { background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.3px) left top / 6px 2px repeat-x; }
+.pref-name { display: flex; align-items: center; gap: .5rem; min-width: 0; font-weight: 500; color: var(--ink); }
+.pref-name .icon { flex: none; width: 1rem; height: 1rem; color: var(--muted); }
+.pref-state { padding: 0 .5rem; border-radius: 999px; background: var(--neutral-wash); color: var(--ink-2); font-size: .6875rem; font-weight: 600; }
+.pref-list .is-muted .pref-name { color: var(--muted); }
+.pref-list .is-muted .pref-state { background: none; border: 1px dashed var(--line-strong); color: var(--muted); }
+.pref-list .btn-link { padding: 0; font-size: .8125rem; font-weight: 600; text-decoration: none; }
+
+@media (max-width: 600px) {
+  .evidence-tags > li { grid-template-columns: auto minmax(0, 1fr); }
+  .evidence-state { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
+  .note-stubs > li { grid-template-columns: 3.75rem minmax(0, 1fr); }
+  .note-end { grid-column: 2; padding: 0 1rem .75rem; }
+  .report-stubs > li:not(.empty) { grid-template-columns: 2.75rem minmax(0, 1fr); row-gap: 0; }
+  .report-end { grid-column: 2; padding-bottom: .625rem; }
+  .evidence-label { padding-right: 1rem; }
+  .evidence-label .kv { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .report-get::after, .evidence-tags > li { transition: none; } }
+@media (forced-colors: active) {
+  .file-kind, .stub-mark, .note-stub, .evidence-label::before { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .file-kind::before, .evidence-label::after { display: none; }
+}

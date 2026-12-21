@@ -15,7 +15,7 @@ from urllib.parse import quote, urlparse
 
 import requests
 from flask import abort, current_app
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
@@ -27,7 +27,16 @@ from app.services.business import DomainError, actor, company_lock, scoped
 
 MAX_BYTES = 10 * 1024 * 1024
 KINDS = {"component", "finished", "packaging"}
-EVENT_TYPES = {"case", "notice", "quality", "export", "import", "factory_alert"}
+# Each in-app event type and the words a member reads for it.
+EVENT_LABELS = {
+    "case": "Investigation",
+    "notice": "Recall notice",
+    "quality": "Quality",
+    "export": "Report ready",
+    "import": "Catalog import",
+    "factory_alert": "Factory alert",
+}
+EVENT_TYPES = set(EVENT_LABELS)
 
 
 def max_bytes():
@@ -392,6 +401,37 @@ def downloadable(company_id, document_id):
     return record, read_bytes(record)
 
 
+def references(company_id, document_id):
+    """Which business records cite a document, as {kind: count} for the kinds that do.
+
+    Any citation protects the document from deletion: receipts, quality records and
+    investigations keep their evidence, and imports and exports keep their files.
+    Callers authorize first; every count is limited to the same company.
+    """
+    from app.models.operations import ReceiptDocument
+    from app.models.quality import QualityDocument
+    from app.models.recall import CaseDocument
+
+    def cited_by(model, column):
+        return (
+            select(func.count())
+            .select_from(model)
+            .where(model.organization_id == company_id, column == document_id)
+            .scalar_subquery()
+        )
+
+    row = db.session.execute(
+        select(
+            cited_by(ReceiptDocument, ReceiptDocument.document_id).label("receipts"),
+            cited_by(QualityDocument, QualityDocument.document_id).label("quality"),
+            cited_by(CaseDocument, CaseDocument.document_id).label("investigations"),
+            cited_by(ImportJob, ImportJob.source_document_id).label("imports"),
+            cited_by(ExportJob, ExportJob.output_document_id).label("exports"),
+        )
+    ).one()
+    return {kind: count for kind, count in row._asdict().items() if count}
+
+
 def remove_document(company_id, document_id, version):
     company_lock(company_id)
     actor(company_id, "evidence.upload")
@@ -399,29 +439,7 @@ def remove_document(company_id, document_id, version):
     if record.version != version:
         raise DomainError("Document changed; reload before removing it.")
     # Retain all bytes and metadata when linked to protected business history.
-    from app.models.operations import ReceiptDocument
-    from app.models.quality import QualityDocument
-    from app.models.recall import CaseDocument
-
-    referenced = any(
-        db.session.scalar(
-            select(model.id)
-            .where(model.organization_id == company_id, model.document_id == record.id)
-            .limit(1)
-        )
-        for model in (ReceiptDocument, QualityDocument, CaseDocument)
-    )
-    referenced = referenced or db.session.scalar(
-        select(ImportJob.id).where(
-            ImportJob.organization_id == company_id, ImportJob.source_document_id == record.id
-        )
-    )
-    referenced = referenced or db.session.scalar(
-        select(ExportJob.id).where(
-            ExportJob.organization_id == company_id, ExportJob.output_document_id == record.id
-        )
-    )
-    if referenced:
+    if references(company_id, record.id):
         # Evidence links must remain accessible to an investigation; archive is metadata only.
         raise DomainError("Referenced evidence is protected; retain it with its business record.")
     key = record.object_key

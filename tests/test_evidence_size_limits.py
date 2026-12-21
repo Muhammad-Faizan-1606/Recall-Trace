@@ -245,13 +245,17 @@ def test_evidence_page_displays_the_configured_file_limit(size_app, monkeypatch)
     with size_app.test_request_context("/"):
         html = render_template(
             "evidence/list.html",
-            page=SimpleNamespace(items=[], has_prev=False, has_next=False),
+            page=SimpleNamespace(items=[], has_prev=False, has_next=False, total=0, pages=0),
             imports=[],
             exports=[],
+            figures=SimpleNamespace(
+                files=0, quarantined=0, cleared=0, reports=0, imports=0, unread=0
+            ),
+            now=None,
             upload_form=evidence_routes.UploadForm(),
             import_form=evidence_routes.ImportForm(),
             export_form=evidence_routes.ExportForm(),
             **evidence_routes.context(uuid.uuid4()),
         )
-    assert "File limit: 4 MiB per file" in html
-    assert "up to 10 MiB" not in html
+    assert "Up to 4 MiB." in html and "a file of at most 4 MiB" in html
+    assert "10 MiB" not in html

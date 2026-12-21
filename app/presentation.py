@@ -177,6 +177,7 @@ PAGES = {
     "overview.search": "Search",
     "security.audit": "Audit history",
     "home.team": "Team and access",
+    "evidence.notifications": "Your notifications",
     "planner.attendance_grid": "Attendance & OT",
     "planner.rules_page": "Planning rules",
     "planner.critical_path": "Critical path",

@@ -1,4 +1,4 @@
-"""Key figures for the hub dashboards (Quality, Investigations, Operations, Master data).
+"""Key figures for the hub pages (Quality, Investigations, Operations, Master data, Evidence).
 
 Every function here only reads. Each one checks the caller may read the company,
 filters every count by ``organization_id`` and gathers its figures in a single
@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from sqlalchemy import func, literal, select, union_all
 
 from app.extensions import db
+from app.models import now
+from app.models.evidence import Document, ExportJob, ImportJob, Notification
 from app.models.operations import StockBalance
 from app.models.quality import Inspection, InspectionTemplate, Nonconformance, QualityHold
 from app.models.recall import RecallCase
@@ -99,3 +101,42 @@ def master_records(company_id):
         )
     )
     return {name: total for name, total in db.session.execute(counts)}
+
+
+def evidence(company_id, member_id):
+    """Files on the evidence list and where they stand, plus this member's own work.
+
+    ``files`` matches what the evidence list shows (active and quarantined documents).
+    ``cleared`` counts the files that can be downloaded: scanned clean and active.
+    ``reports``, ``imports`` and ``unread`` count only the member's own exports that
+    have not expired, imports waiting for a commit and unread notifications.
+    """
+    require(company_id, "evidence.read")
+    own_export = ExportJob.requested_by_id == member_id
+    return _one(
+        files=_count(Document, company_id, Document.state.in_(("active", "quarantined"))),
+        quarantined=_count(Document, company_id, Document.state == "quarantined"),
+        cleared=_count(
+            Document, company_id, Document.state == "active", Document.scan_status == "clean"
+        ),
+        reports=_count(
+            ExportJob,
+            company_id,
+            own_export,
+            ExportJob.status == "completed",
+            ExportJob.expires_at > now(),
+        ),
+        imports=_count(
+            ImportJob,
+            company_id,
+            ImportJob.requested_by_id == member_id,
+            ImportJob.status == "validated",
+        ),
+        unread=_count(
+            Notification,
+            company_id,
+            Notification.membership_id == member_id,
+            Notification.read_at.is_(None),
+            Notification.archived_at.is_(None),
+        ),
+    )

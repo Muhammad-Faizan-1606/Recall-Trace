@@ -1,5 +1,24 @@
 # RecallTrace implementation status
 
+## Evidence & reports pages in the RecallTrace language — 21 December 2026
+
+- **Evidence & reports** (`/companies/<id>/evidence`, was "Private evidence and data tools"):
+  - Lot-ticket figures: evidence files, in quarantine (amber when above zero), cleared to download, and your reports ready (or imports to commit for someone who can import but not export). They come from `figures.evidence()`, one query, `evidence.read`, every count filtered by company; the member-specific ones count only the member's own rows.
+  - Files are hang-tags: a PDF / PNG / JPEG kind tag with an eyelet and a mint thread, the file name, a readable size (28.2 KiB, not 28925), the upload time, the first 12 characters of the SHA-256 and a scan tag in words ("Scanned clean", "Waiting for scan", "Scanner unavailable", "Infected"), with "In quarantine" written beside it while held. Pages of 30 with Newer / Older links.
+  - The side panel holds the upload slot (a stitched pocket) and a three-stop route showing how a file is cleared.
+  - CSV reports and catalog imports sit side by side. Each run is a tear-off stub: a report shows its expiry and a Download link while it is still valid, then "Expired"; an import shows its row count and "Waiting to commit", "Committed" or "Cancelled".
+  - "Your notifications" is a button in the page header with the unread count.
+- **A file's page** shows the full evidence tag (type, size, uploader, scan result), the SHA-256 on a copyable stub, a clearance route (uploaded, scanned, cleared) with a plain explanation of the current scan state, and "Request a fresh scan" while quarantined. The side panel lists where the file is used; Delete appears only for unlinked files and asks first. `evidence.references()` is the one place that counts links, and `remove_document()` uses it too.
+- **Import preview** shows the source file name, a four-stop route (upload, check every row, review preview, commit), numbered rows with codes in type and kinds as chips, and a navy "Ready to commit" panel with Commit and a confirmed Cancel.
+- **Your notifications** (breadcrumb now "Your notifications"): each message is a stub with its event icon and day, a readable event name, "New" while unread, a link when its payload names an investigation or recall notice (or the alerts list for factory alerts), and Mark read. Preferences are one line per event with Shown or Muted and a Mute / Show button.
+- **Checks:**
+  - New tests in `tests/test_evidence.py` (5): the evidence figures equal direct counts and ignore another member's and another company's rows; they refuse a company without `evidence.read`; `references()` counts an import's source and nothing across companies, and linked evidence cannot be deleted; the pages show readable kinds, sizes, scan words, reports, routes and no Delete for linked files; the notification page shows labels, the alerts link and the breadcrumb, and its per-event switches mute and show again.
+  - `tests/test_evidence_size_limits.py`: the template test now supplies the figures and checks the configured limit in the new wording ("Up to 4 MiB.", "a file of at most 4 MiB").
+  - `pytest tests/test_evidence.py tests/test_adversarial_evidence.py tests/test_evidence_size_limits.py tests/test_key_figures.py tests/test_preview.py`: passed after the fixes above (first run: two of the new tests had wrong expectations; each export also notifies its requester, and an import's CSV is a `source` document that is not listed).
+  - Full suite (`timeout 1700 python -m pytest -q -p no:cacheprovider`): 650 passed and 16 failed. All 16 are the PostgreSQL 17 `MAINTAIN` tests in `tests/test_database_access.py`; this container runs PostgreSQL 16 and CI runs them on 17.
+  - `ruff check .`, `ruff format --check .` and `bandit -q -r app -c pyproject.toml` are clean.
+  - Playwright on the local demo (fictional files seeded into the local dev database only): screens at 1440 px light and dark and at 390 px with no page errors; no horizontal overflow at 360 px on the list, two file pages, the import preview and notifications; Mute then Show round-trips; the fingerprint copy button copies the exact hash; Delete opens the confirm dialog and Escape leaves the file in place; keyboard focus outlines the whole file card.
+
 ## Lot-ticket figures, hub dashboard figures and the factory rail — 21 December 2026
 
 - **Key figures are separate lot tickets.** Each figure is its own card with a torn stub. The stub shows the serial ("No. 01") printed up it, a punched eyelet, a perforation and notches at the tear line.

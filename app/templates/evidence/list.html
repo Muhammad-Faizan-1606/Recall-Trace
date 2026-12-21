@@ -1,13 +1,108 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import field %}
+{% from 'evidence/_macros.html' import scan_tag, file_kind, import_tag %}
+{% block title %}Evidence &amp; reports · RecallTrace{% endblock %}
 {% block content %}
-<h1>Private evidence and data tools</h1>
-<p>Evidence remains quarantined until a configured scanner reports it clean. Original bytes are private and integrity checked at download.</p>
-<p>File limit: {{ max_file_size }} per file for uploads, CSV imports and downloads.</p>
-{% if can_upload %}<section class="card card-body mb-4"><h2>Upload evidence</h2><form method="post" enctype="multipart/form-data" action="{{ url_for('evidence.upload',company_id=company_id) }}">{{ upload_form.hidden_tag() }}{{ field(upload_form.file) }}<button class="btn btn-primary">Upload privately</button></form></section>{% endif %}
-<div class="table-responsive"><table class="table"><thead><tr><th>File</th><th>Type</th><th>Bytes</th><th>Scan</th></tr></thead><tbody>{% for row in page.items %}<tr><td><a href="{{ url_for('evidence.detail',company_id=company_id,document_id=row.id) }}">{{ row.original_name }}</a></td><td>{{ row.media_type }}</td><td>{{ row.size_bytes }}</td><td>{{ row.scan_status }}</td></tr>{% else %}<tr><td colspan="4">No uploaded evidence yet.</td></tr>{% endfor %}</tbody></table></div>
-{% if page.has_prev %}<a href="{{ url_for('evidence.listing',company_id=company_id,page=page.prev_num) }}">Previous</a>{% endif %} {% if page.has_next %}<a href="{{ url_for('evidence.listing',company_id=company_id,page=page.next_num) }}">Next</a>{% endif %}
-{% if can_import %}<section class="card card-body my-4"><h2>Import catalog items</h2><p>UTF-8 CSV, exactly <code>code,name,kind</code>; kind is component, finished or packaging. Up to 10,000 rows. New codes only. A preview and explicit commit are required.</p><form method="post" enctype="multipart/form-data" action="{{ url_for('evidence.prepare_import',company_id=company_id) }}">{{ import_form.hidden_tag() }}{{ field(import_form.identifier) }}{{ field(import_form.file) }}<button class="btn btn-primary">Validate and preview</button></form><ul>{% for job in imports %}<li><a href="{{ url_for('evidence.import_detail',company_id=company_id,job_id=job.id) }}">{{ job.row_count }} rows — {{ job.status|tag }}</a></li>{% endfor %}</ul></section>{% endif %}
-{% if can_export %}<section class="card card-body my-4"><h2>Export private data</h2><p>Downloads expire after 24 hours and require your current permission.</p><form method="post" action="{{ url_for('evidence.create_export',company_id=company_id) }}">{{ export_form.hidden_tag() }}{{ field(export_form.kind) }}<button class="btn btn-primary">Create CSV export</button></form><ul>{% for job in exports %}<li>{{ job.kind }} — {{ job.status|tag }} — expires {{ job.expires_at|when }} {% if job.output_document_id %}<a href="{{ url_for('evidence.download',company_id=company_id,document_id=job.output_document_id) }}">Download</a>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
-<a href="{{ url_for('evidence.notifications',company_id=company_id) }}">Your notifications</a>
+{% set report_names = {'items': 'Catalog items', 'stock': 'Stock balances', 'case_exposure': 'Case exposure'} %}
+<div class="page-head">
+  <div>
+    <h1>Evidence &amp; reports</h1>
+    <p>Private files that back each trace, plus catalog imports and CSV reports. A new file stays in quarantine until a scanner reports it clean, and every download is checked against the fingerprint taken at upload.</p>
+  </div>
+  <div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('evidence.notifications', company_id=company_id) }}">Your notifications{% if figures.unread %} <span class="count-pill">{{ figures.unread }}<span class="visually-hidden"> unread</span></span>{% endif %}</a></div>
+</div>
+
+<nav aria-label="On this page"><dl class="facts">
+  <div><dt>Evidence files</dt><dd><a href="#files">{{ figures.files }}</a></dd></div>
+  <div class="{{ 'is-warn' if figures.quarantined }}"><dt>In quarantine</dt><dd><a href="#files">{{ figures.quarantined }}</a></dd></div>
+  <div class="{{ 'is-good' if figures.cleared }}"><dt>Cleared to download</dt><dd><a href="#files">{{ figures.cleared }}</a></dd></div>
+  {% if can_export %}<div class="{{ 'is-good' if figures.reports }}"><dt>Your reports ready</dt><dd><a href="#reports">{{ figures.reports }}</a></dd></div>
+  {% elif can_import %}<div class="{{ 'is-warn' if figures.imports }}"><dt>Imports to commit</dt><dd><a href="#reports">{{ figures.imports }}</a></dd></div>{% endif %}
+</dl></nav>
+
+<div class="split evidence-desk">
+  <section id="files" aria-labelledby="files-heading">
+    <div class="section-head"><h2 id="files-heading">Evidence files</h2><span class="section-note">{{ page.total }} on record · newest first</span></div>
+    {% if page.items %}
+    <ol class="evidence-tags">
+      {% for row in page.items %}{% set cleared = row.state == 'active' and row.scan_status == 'clean' %}
+      <li class="{{ 'is-cleared' if cleared else 'is-held' }}">
+        <span class="file-kind" aria-hidden="true">{{ file_kind(row.media_type) }}</span>
+        <div class="evidence-main">
+          <a class="evidence-name" href="{{ url_for('evidence.detail', company_id=company_id, document_id=row.id) }}">{{ row.original_name }}</a>
+          <p class="evidence-meta"><span>{{ file_kind(row.media_type) }} · {{ row.size_bytes|filesizeformat(true) }}</span><span>Uploaded {{ row.created_at|when }}</span><span class="evidence-print"><span class="visually-hidden">SHA-256 begins </span>{{ row.sha256[:12] }}</span></p>
+        </div>
+        <span class="evidence-state">{{ scan_tag(row) }}{% if not cleared %}<span class="held-note">In quarantine</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if page.pages > 1 %}<nav class="pager" aria-label="Evidence pages">{% if page.has_prev %}<a href="{{ url_for('evidence.listing', company_id=company_id, page=page.prev_num) }}#files">← Newer</a>{% endif %}<span>Page {{ page.page }} of {{ page.pages }}</span>{% if page.has_next %}<a href="{{ url_for('evidence.listing', company_id=company_id, page=page.next_num) }}#files">Older →</a>{% endif %}</nav>{% endif %}
+    {% else %}
+    <div class="empty-state"><img class="logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-mark.webp') }}" width="192" height="170" alt=""><img class="logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-mark-dark.webp') }}" width="192" height="170" alt=""><p><strong>No evidence files yet.</strong>{% if can_upload %}Upload a supplier certificate, test report or photo to keep it with the trace.{% else %}Files appear here once a colleague uploads them.{% endif %}</p></div>
+    {% endif %}
+  </section>
+
+  <aside class="rail">
+    {% if can_upload %}
+    <section class="panel upload-panel" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">Add evidence</h2>
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('evidence.upload', company_id=company_id) }}">
+        {{ upload_form.hidden_tag() }}
+        <div class="drop-slot">{{ field(upload_form.file) }}<p class="fine-print">Up to {{ max_file_size }}. The content must really be a PDF, PNG or JPEG.</p></div>
+        <button class="btn btn-primary">Upload privately</button>
+      </form>
+    </section>
+    {% endif %}
+    <section class="panel" aria-labelledby="clearing-heading">
+      <h2 id="clearing-heading">How a file is cleared</h2>
+      <ol class="setup-route clear-route" aria-label="The three stops every file passes">
+        <li><span class="setup-stop" aria-hidden="true">1</span><span>Uploaded privately</span></li>
+        <li><span class="setup-stop" aria-hidden="true">2</span><span>Scanned</span></li>
+        <li><span class="setup-stop" aria-hidden="true">3</span><span>Cleared to download</span></li>
+      </ol>
+      <p class="fine-print">Nobody can download a file in quarantine. If the scanner was unavailable, ask for a fresh scan from the file's page.</p>
+    </section>
+  </aside>
+</div>
+
+{% if can_export or can_import %}
+<div class="report-grid" id="reports">
+  {% if can_export %}
+  <section class="panel" aria-labelledby="export-heading">
+    <h2 id="export-heading">CSV reports</h2>
+    <p class="fine-print">A private CSV for you alone. It stays downloadable for 24 hours while you can still export.</p>
+    <form class="inline-form" method="post" action="{{ url_for('evidence.create_export', company_id=company_id) }}">{{ export_form.hidden_tag() }}{{ field(export_form.kind) }}<button class="btn btn-primary">Create CSV report</button></form>
+    <ol class="report-stubs" aria-label="Your recent reports">
+      {% for job in exports %}{% set live = job.status == 'completed' and job.output_document_id and job.expires_at and job.expires_at > now %}{% set name = report_names.get(job.kind, job.kind|replace('_', ' ')) %}
+      <li class="{{ 'is-live' if live else 'is-spent' }}">
+        <span class="stub-mark" aria-hidden="true">CSV</span>
+        <span class="report-main"><span class="report-name">{{ name }}</span><span class="row-meta">{% if live %}Until {{ job.expires_at|when }}{% else %}Made {{ job.created_at|when }}{% endif %}</span></span>
+        <span class="report-end">{% if live %}<a class="report-get" href="{{ url_for('evidence.download', company_id=company_id, document_id=job.output_document_id) }}">Download<span class="visually-hidden"> {{ name }} report</span></a>{% else %}{{ ('expired' if job.status == 'completed' else job.status)|tag }}{% endif %}</span>
+      </li>
+      {% else %}
+      <li class="empty">No reports yet. Choose one above to make your first.</li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+  {% if can_import %}
+  <section class="panel" aria-labelledby="import-heading">
+    <h2 id="import-heading">Import catalog items</h2>
+    <p class="fine-print">A UTF-8 CSV headed <code>code,name,kind</code>, where kind is component, finished or packaging. Up to 10,000 new codes in a file of at most {{ max_file_size }}. You see a preview before anything is saved.</p>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('evidence.prepare_import', company_id=company_id) }}">{{ import_form.hidden_tag() }}{{ field(import_form.file) }}{{ field(import_form.identifier) }}<button class="btn btn-primary">Validate and preview</button></form>
+    <ol class="report-stubs" aria-label="Your recent imports">
+      {% for job in imports %}
+      <li class="{{ 'is-waiting' if job.status == 'validated' else 'is-spent' }}">
+        <span class="stub-mark" aria-hidden="true">CSV</span>
+        <span class="report-main"><a class="report-name" href="{{ url_for('evidence.import_detail', company_id=company_id, job_id=job.id) }}">{{ job.row_count }} {{ 'row' if job.row_count == 1 else 'rows' }}<span class="visually-hidden"> imported {{ job.created_at|when }}</span></a><span class="row-meta">Checked {{ job.created_at|when }}</span></span>
+        <span class="report-end">{{ import_tag(job) }}</span>
+      </li>
+      {% else %}
+      <li class="empty">No imports yet.</li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}

@@ -7,17 +7,18 @@ from flask import Blueprint, abort, flash, redirect, render_template, send_file,
 from flask_login import login_required
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileRequired
-from sqlalchemy import select
+from sqlalchemy import func, select
 from wtforms import BooleanField, SelectField, StringField
 from wtforms.fields import SelectChoice
 from wtforms.validators import DataRequired, Length, Regexp
 
 from app.extensions import db
 from app.forms import ActionForm
-from app.models import Organization
+from app.models import Membership, Organization, User, now
 from app.models.evidence import Document, ExportJob, ImportJob, Notification, NotificationPreference
 from app.policies import allowed, membership_for, require
 from app.services import evidence
+from app.services import figures as key_figures
 from app.services.business import DomainError, scoped
 
 bp = Blueprint("evidence", __name__)
@@ -77,6 +78,7 @@ def context(company_id):
         "can_import": allowed(company_id, "catalog.manage"),
         "can_export": allowed(company_id, "reports.export"),
         "max_file_size": evidence.max_bytes_label(),
+        "event_labels": evidence.EVENT_LABELS,
     }
 
 
@@ -126,6 +128,8 @@ def evidence_page(company_id, import_form=None, status=200):
         page=documents,
         imports=imports,
         exports=exports,
+        figures=key_figures.evidence(company_id, ctx["member"].id),
+        now=now(),
         upload_form=UploadForm(),
         import_form=import_form or ImportForm(identifier=secrets.token_urlsafe(24)),
         export_form=ExportForm(),
@@ -160,9 +164,16 @@ def detail(company_id, document_id):
     row = scoped(Document, company_id, document_id)
     if row.state not in {"active", "quarantined"}:
         abort(404)
+    uploader = db.session.scalar(
+        select(User.display_name)
+        .join(Membership, Membership.user_id == User.id)
+        .where(Membership.organization_id == company_id, Membership.id == row.uploaded_by_id)
+    )
     return render_template(
         "evidence/detail.html",
         record=row,
+        uploader=uploader,
+        links=evidence.references(company_id, row.id),
         action_form=ActionForm(version=str(row.version)),
         rename_form=RenameForm(version=str(row.version), original_name=row.original_name),
         **context(company_id),
@@ -268,7 +279,12 @@ def import_detail(company_id, job_id):
     except DomainError as exc:
         return failure(exc)
     return render_template(
-        "evidence/import.html", job=job, rows=rows, action_form=FlaskForm(), **context(company_id)
+        "evidence/import.html",
+        job=job,
+        rows=rows,
+        source=source,
+        action_form=FlaskForm(),
+        **context(company_id),
     )
 
 
@@ -337,13 +353,25 @@ def notifications(company_id):
         select(NotificationPreference).where(
             NotificationPreference.organization_id == company_id,
             NotificationPreference.membership_id == ctx["member"].id,
+            NotificationPreference.channel == "in_app",
         )
     ).all()
+    unread = db.session.scalar(
+        select(func.count())
+        .select_from(Notification)
+        .where(
+            Notification.organization_id == company_id,
+            Notification.membership_id == ctx["member"].id,
+            Notification.read_at.is_(None),
+            Notification.archived_at.is_(None),
+        )
+    )
     return render_template(
         "evidence/notifications.html",
         page=rows,
-        preferences=preferences,
-        preference_form=PreferenceForm(),
+        unread=unread,
+        # An event type with no saved preference is shown, as evidence.notify() does.
+        muted={row.event_type for row in preferences if not row.enabled},
         action_form=FlaskForm(),
         **ctx,
     )
