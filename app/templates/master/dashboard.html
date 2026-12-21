@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Master data · RecallTrace{% endblock %}
+{% block title %}Master data · {{ company.name }}{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Master data</h1><p>Maintain the partners, facilities, catalog classifications and lot identities used by operational workflows.</p></div></div>
 {% set groups = [
@@ -7,5 +7,8 @@
   ('Facilities', [('sites', 'Your factories and offices'), ('warehouses', 'Buildings that hold stock'), ('locations', 'Shelves, bays and quarantine areas inside a warehouse')]),
   ('Products and lots', [('lots', 'Every batch you receive or produce'), ('supplier-items', 'Which supplier part matches which of your items'), ('categories', 'Groups for organising items'), ('classifications', 'Which category each item belongs to')]),
 ] %}
-<div class="directory">{% for heading, entries in groups %}<section aria-labelledby="group-{{ loop.index }}"><h2 id="group-{{ loop.index }}">{{ heading }}</h2><ul>{% for resource_name, blurb in entries if resource_name in titles %}<li><a href="{{ url_for('master.listing', company_id=company_id, resource=resource_name) }}"><span><strong>{{ titles[resource_name] }}</strong><span>{{ blurb }}</span></span>{{ icon('chevron-right') }}<span class="visually-hidden">Open {{ titles[resource_name]|lower }}</span></a></li>{% endfor %}</ul></section>{% endfor %}</div>
+<dl class="facts">
+  {% for resource_name in ('partners', 'sites', 'locations', 'lots') %}<div><dt>{{ titles[resource_name] }}</dt><dd><a href="{{ url_for('master.listing', company_id=company_id, resource=resource_name) }}">{{ counts.get(resource_name, 0) }}</a></dd></div>{% endfor %}
+</dl>
+<div class="directory">{% for heading, entries in groups %}<section aria-labelledby="group-{{ loop.index }}"><h2 id="group-{{ loop.index }}">{{ heading }}</h2><ul>{% for resource_name, blurb in entries if resource_name in titles %}<li><a href="{{ url_for('master.listing', company_id=company_id, resource=resource_name) }}"><span><strong>{{ titles[resource_name] }}</strong><span>{{ blurb }}</span></span><span class="count-pill">{{ counts.get(resource_name, 0) }}<span class="visually-hidden"> recorded</span></span>{{ icon('chevron-right') }}<span class="visually-hidden">Open {{ titles[resource_name]|lower }}</span></a></li>{% endfor %}</ul></section>{% endfor %}</div>
 {% endblock %}

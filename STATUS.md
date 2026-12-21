@@ -1,5 +1,37 @@
 # RecallTrace implementation status
 
+## Lot-ticket figures, hub dashboard figures and the factory rail — 21 December 2026
+
+- **Key figures are separate lot tickets.** Each figure is its own card with a torn stub. The stub shows the serial ("No. 01") printed up it, a punched eyelet, a perforation and notches at the tear line.
+  - **Colours:** status colours only. Red marks an alert, amber a warning or hold, green good. A colour appears only when its count is above zero.
+  - **Links:** a figure with a link makes the whole ticket clickable, with a trail arrow.
+  - **Layout:** four tickets a row on wide screens and two below 1200 px. A slimmer stub at 760 px and under keeps them two a row on phones.
+  - The 22 existing strips use the new look without template changes. The five old stylesheet layers for the strip were removed and replaced by one block.
+- **Delay risk tickets now have colours.** Critical is red, warning and caution are amber, on track is green.
+- **Hub pages gained true figures** (`app/services/figures.py`: one query per page, `catalog.read`, every count filtered by company):
+  - **Quality:** open quality issues, lots on hold (with the hold count when it differs), inspections in progress and published checklists. Each links to its section. They replace the old tab row.
+  - **Investigations:** open, waiting for approval, recall under way, and closed.
+  - **Operations:** lots in stock, locations holding stock, drafts not yet posted, and the journal check (reconciliation mismatches, green at zero). Each document type in the list shows how many are recorded, and how many are drafts.
+  - **Master data:** partners, sites, storage locations and lots, each linking to its list. Every list entry shows its record count. The page title now names the company.
+- **Factory dashboard side panel:**
+  - Orders at risk are stops on a route: a coral pin for a late order and a mint ring for a tight one. Each shows its margin, such as "1 day late", in a chip. Any orders past the first eight are counted, with a link to Delay risk.
+  - Latest alerts show the severity tag with the date first seen, then the alert on its own line, and end with a trail link to all alerts.
+- **Breadcrumbs:** planner pages and buyer schedules said "Workspace". They now use their sidebar names (Delay risk, Plan vs actual, Trends and so on). The lookup moved from the base template to `app/presentation.py`, and the public preview registers it too.
+- **Checks:**
+  - `pytest tests/test_key_figures.py`: 4 passed. These are new tests:
+    - Every figure equals a direct count of this company's rows.
+    - Another company's partner and lot do not change Aurora's figures.
+    - The figure functions refuse a company the reader does not belong to.
+    - Each hub page shows its tickets, tones and record counts, and returns 404 for another company.
+    - Section names are correct.
+  - `pytest tests/test_planner.py`: its page smoke test now checks that each page's breadcrumb is not "Workspace" and checks five names exactly.
+  - The first full run gave 628 passed and 33 failed. Seventeen failures were the preview tests (the breadcrumb helper was missing from the preview app); after the fix, `pytest tests/test_preview.py tests/test_preview_export.py` gave 49 passed. The other 16 are in `tests/test_database_access.py`: they need the PostgreSQL 17 `MAINTAIN` privilege, which this PostgreSQL 16 container lacks, and CI runs them on PostgreSQL 17.
+  - Full suite after the fix: 645 passed and 16 failed. All 16 failures are the PostgreSQL 17 `MAINTAIN` tests in `tests/test_database_access.py`.
+  - `ruff check`, `ruff format --check` and `bandit -q -r app -c pyproject.toml` are clean.
+  - Playwright on the local demo, with no page errors:
+    - Screens at 1440 px light and dark, 1024 px and 390 px.
+    - No horizontal overflow at 360 px on Quality, Investigations, Operations, Master data, Factory dashboard, Delay risk, Overview or Maintenance.
+
 ## Account, sessions, audit, access and error pages in the same language — 20 December 2026
 
 - **Your account** (`/security`, was "Account security"):

@@ -148,6 +148,52 @@ def meter(part, whole=100):
     )
 
 
+# Where the reader is, for the breadcrumb and the page title: a page's own name first,
+# then its blueprint's. Planner pages each have their own sidebar entry, so they are
+# named one by one; anything unnamed falls back to "Workspace".
+SECTIONS = {
+    "overview": "Overview",
+    "recall": "Investigations",
+    "notices": "Notices",
+    "operations": "Operations",
+    "factory": "Factory",
+    "planning": "Planning",
+    "balancing": "Line balancing",
+    "shopfloor": "Shop floor",
+    "insights": "Factory dashboard",
+    "home": "Home",
+    "clients": "Clients",
+    "maintenance": "Maintenance",
+    "quality": "Quality",
+    "catalog": "Catalog",
+    "master": "Master data",
+    "evidence": "Evidence & reports",
+    "access": "Company access",
+    "security": "Account security",
+    "sessions": "Sessions",
+    "buyer": "Buyer schedules",
+}
+PAGES = {
+    "overview.search": "Search",
+    "security.audit": "Audit history",
+    "home.team": "Team and access",
+    "planner.attendance_grid": "Attendance & OT",
+    "planner.rules_page": "Planning rules",
+    "planner.critical_path": "Critical path",
+    "planner.adherence_week": "Plan vs actual",
+    "planner.risk": "Delay risk",
+    "planner.changeovers": "Changeovers",
+    "planner.optimizer_page": "Optimizer",
+    "planner.getting_started": "Getting started",
+    "planner.trend_page": "Trends",
+}
+
+
+def section_name(endpoint=None, blueprint=None):
+    """The breadcrumb's last stop for a request's endpoint."""
+    return PAGES.get(endpoint or "") or SECTIONS.get(blueprint or "", "Workspace")
+
+
 def register(app):
     app.add_template_filter(quantity_text, "qty")
     app.add_template_filter(status_tag, "tag")
@@ -157,3 +203,4 @@ def register(app):
     app.add_template_global(today_text, "today_text")
     app.add_template_filter(level_step, "level")
     app.add_template_global(meter, "meter")
+    app.add_template_global(section_name, "section_for")

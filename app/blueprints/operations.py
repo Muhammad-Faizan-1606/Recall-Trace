@@ -35,6 +35,7 @@ from app.models.operations import (
 )
 from app.policies import allowed, require
 from app.presentation import quantity_text
+from app.services import figures as key_figures
 from app.services import operations as service
 from app.services.business import DomainError, scoped
 
@@ -284,6 +285,7 @@ def dashboard(company_id):
         lots=lots,
         locations=locations,
         mismatches=service.reconciliation(company_id),
+        figures=key_figures.stock(company_id),
         **ctx,
     )
 

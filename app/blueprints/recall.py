@@ -24,6 +24,7 @@ from app.models.recall import (
     TraceRun,
 )
 from app.policies import allowed
+from app.services import figures as key_figures
 from app.services import recall as service
 from app.services import trace as tracing
 from app.services.business import DomainError, actor, scoped
@@ -139,7 +140,12 @@ def dashboard(company_id):
         max_per_page=30,
         error_out=False,
     )
-    return render_template("recall/dashboard.html", **context(company_id), page=page)
+    return render_template(
+        "recall/dashboard.html",
+        **context(company_id),
+        page=page,
+        figures=key_figures.cases(company_id),
+    )
 
 
 @bp.route("/new", methods=["GET", "POST"])

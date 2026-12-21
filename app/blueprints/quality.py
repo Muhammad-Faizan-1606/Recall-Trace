@@ -24,6 +24,7 @@ from app.models.quality import (
     QualityHold,
 )
 from app.policies import allowed
+from app.services import figures as key_figures
 from app.services import quality as service
 from app.services.business import DomainError, actor, scoped
 
@@ -163,6 +164,7 @@ def dashboard(company_id):
     return render_template(
         "quality/dashboard.html",
         **context(company_id),
+        figures=key_figures.quality(company_id),
         templates=db.session.scalars(
             select(InspectionTemplate)
             .where(InspectionTemplate.organization_id == company_id)

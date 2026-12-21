@@ -279,16 +279,6 @@ td.empty { padding: 1.5rem .875rem !important; text-align: left; }
 .fine-print { color: var(--muted); font-size: .8125rem; }
 .count-pill { display: inline-block; min-width: 1.5rem; padding: 0 .4375rem; border-radius: .75em .75em .75em .15em; background: var(--neutral-wash); color: var(--ink-2); font-size: .75rem; font-weight: 600; text-align: center; }
 
-/* Facts line: counts as plain text, not hero tiles. */
-.facts { display: flex; flex-wrap: wrap; margin: 0 0 1.75rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
-.facts > div { flex: 1 1 10rem; padding: .75rem 1rem; border-left: 1px solid var(--line); }
-.facts > div:first-child { border-left: 0; }
-.facts dt { font-size: .8125rem; font-weight: 500; color: var(--muted); }
-.facts dd { margin: .125rem 0 0; font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
-.facts dd a { color: var(--ink); text-decoration: none; }
-.facts dd a:hover { color: var(--link); text-decoration: underline; }
-.facts .is-alert dd, .facts .is-alert dd a { color: var(--bad); }
-
 /* Definition list used in rails and record pages. */
 .kv { display: grid; grid-template-columns: auto 1fr; gap: .375rem 1rem; margin: 0; font-size: .875rem; }
 .kv dt { color: var(--muted); font-weight: 400; white-space: nowrap; }
@@ -440,7 +430,7 @@ details > form { padding: 1rem; border: 1px solid var(--line); border-radius: va
 .table tbody tr { transition: background-color .1s var(--ease); }
 .table tbody tr:hover { background: var(--hover); }
 .table td.text-break { min-width: 16rem; }
-.table td a, .row-title, .stack-list a, .facts a { font-weight: 500; text-decoration: none; }
+.table td a, .row-title, .stack-list a { font-weight: 500; text-decoration: none; }
 .table td a:hover, .row-title:hover, .stack-list a:hover { text-decoration: underline; }
 .table .num, .table td.text-end, .table th.text-end { text-align: right; }
 .table-responsive > .table thead th:first-child { border-top-left-radius: var(--radius-lg); }
@@ -551,7 +541,7 @@ details > form { padding: 1rem; border: 1px solid var(--line); border-radius: va
 .trace-graph text { fill: var(--ink); font-family: var(--font); }
 
 /* ---------- Brand layer: navy sidebar, cream canvas, navy feature cards ---------- */
-.panel, .table-responsive, .stack-list, .facts, .form-panel, details > form, .card { box-shadow: var(--card-shadow); }
+.panel, .table-responsive, .stack-list, .form-panel, details > form, .card { box-shadow: var(--card-shadow); }
 
 .sidebar { background: var(--navy); border-right: 0; color: var(--on-navy-2); }
 .sidebar .brand .logo { max-width: 196px; }
@@ -576,9 +566,6 @@ details > form { padding: 1rem; border: 1px solid var(--line); border-radius: va
 .sidebar .profile-card .icon-button { color: var(--on-navy-2); }
 .sidebar .profile-card .icon-button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 
-/* Numbers that matter use the display face. */
-.facts dd { font-family: var(--display); font-size: 1.75rem; letter-spacing: -.02em; line-height: 1.15; margin-top: .25rem; }
-.facts > div { padding: .875rem 1.125rem 1rem; }
 .kv dd { font-variant-numeric: tabular-nums; }
 
 /* Feature card: the one navy element on a page, carrying the next action. */
@@ -663,7 +650,6 @@ details > form { padding: 1rem; border: 1px solid var(--line); border-radius: va
 fieldset { border: 0; padding: 0; margin: 0; }
 .working { margin: 0 0 .75rem; padding-left: 1.25rem; font-variant-numeric: tabular-nums; }
 .working li { padding: .25rem 0; }
-.facts small.fine-print { font-family: var(--font); font-size: .8125rem; letter-spacing: 0; }
 
 
 /* ---------- Planning board ---------- */
@@ -1008,7 +994,6 @@ a.machine-dot:hover, a.machine-dot:focus-visible { border-color: var(--ink); }
 .scan-form { max-width: 520px; }
 .defect-row { display: grid; grid-template-columns: 1fr 5.5rem; grid-auto-flow: dense; gap: .375rem; margin-bottom: .625rem; }
 .defect-row select[name^="operation"] { grid-column: 1 / -1; }
-.facts-compact > div { padding-top: .5rem; padding-bottom: .5rem; }
 .check-list { max-height: 260px; overflow-y: auto; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .check-list .form-check { display: flex; gap: .5rem; align-items: center; min-height: 36px; margin: 0; }
 .ticket-code svg.qr { display: block; width: 168px; height: 168px; flex: none; background: #fff; padding: 6px; border-radius: 8px; }
@@ -1077,13 +1062,11 @@ html { scroll-behavior: smooth; interpolate-size: allow-keywords; }
 .directory li a:hover { padding-left: .75rem; padding-right: .75rem; }
 .directory li a .icon { transition: transform .25s var(--out); }
 .directory li a:hover .icon { transform: translateX(4px); color: var(--ink); }
-.panel, .stack-list, .table-responsive, .facts { transition: box-shadow .3s var(--out), border-color .3s var(--out); }
-.panel:hover, .facts:hover { box-shadow: 0 12px 28px -16px rgba(17, 38, 63, .25); }
+.panel, .stack-list, .table-responsive { transition: box-shadow .3s var(--out), border-color .3s var(--out); }
+.panel:hover { box-shadow: 0 12px 28px -16px rgba(17, 38, 63, .25); }
 tr[data-href] { cursor: pointer; }
 tr[data-href] td:first-child a::after { content: "\2192"; display: inline-block; margin-left: .375rem; opacity: 0; transform: translateX(-4px); transition: opacity .2s var(--out), transform .2s var(--out); }
 tr[data-href]:hover td:first-child a::after { opacity: 1; transform: none; }
-.facts > div { transition: background-color .25s var(--out); }
-.facts > div:hover { background: var(--hover); }
 .tabs a { position: relative; transition: color .2s var(--out); }
 .tabs a::after { content: ""; position: absolute; left: .75rem; right: .75rem; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform .3s var(--out); }
 .tabs a:hover::after, .tabs a[aria-current]::after { transform: scaleX(1); }
@@ -1186,9 +1169,6 @@ kbd { border-radius: 6px; }
   .crumbs li:not(:last-child) { display: none; }
   .crumbs li + li::before { content: none; }
   .topbar-search { width: auto; flex: 1; }
-  .facts > div { flex-basis: 50%; border-left: 0; border-top: 1px solid var(--line); }
-  .facts > div:nth-child(-n+2) { border-top: 0; }
-  .facts > div:nth-child(even) { border-left: 1px solid var(--line); }
   h1, .h1 { font-size: 1.375rem; }
   body { font-size: .9375rem; }
   .table > :not(caption) > * > * { padding: .5rem .625rem; }
@@ -1455,44 +1435,6 @@ tr.is-best td { background: var(--good-wash); }
      labels, and a coral trace rail on the row under the pointer.
    ========================================================================== */
 
-/* ---- Stat strip: a batch ticket ---- */
-.facts {
-  position: relative; border-radius: 16px; overflow: hidden;
-  /* Ticket notches bitten out of both ends (real holes: the page shows through). */
-  -webkit-mask: radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
-                radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
-  mask: radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
-        radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
-}
-.facts > div { position: relative; border-left: 0; padding: 1rem 1.25rem 1.0625rem; }
-/* Perforation between figures: a column of punched dots, not a ruled line. */
-.facts > div + div::before {
-  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px;
-  background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) center top / 2px 6px repeat-y;
-}
-.facts dt {
-  display: flex; align-items: center; gap: .4375rem;
-  font-size: .6875rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
-}
-/* The trace node: a mint ring on every figure, a solid coral pin when it needs attention. */
-.facts dt::before {
-  content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%;
-  box-shadow: inset 0 0 0 1.75px var(--mint);
-}
-.facts .is-alert { background: linear-gradient(180deg, var(--bad-wash), transparent 85%); }
-.facts .is-alert dt { color: var(--bad); }
-.facts .is-alert dt::before { box-shadow: none; background: var(--coral); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
-.facts dd { font-variant-numeric: tabular-nums lining-nums; }
-/* A short mint trail under each figure, like the logo's run line. */
-.facts dd::after {
-  content: ""; display: block; width: 2.25rem; height: 2px; margin-top: .5rem; border-radius: 1px;
-  background: radial-gradient(circle, var(--mint) 0 1px, transparent 1.3px) left center / 5px 2px repeat-x;
-  opacity: .9; transition: width .35s var(--out);
-}
-.facts > div:hover dd::after { width: 3.5rem; }
-.facts .is-alert dd::after { background-image: radial-gradient(circle, var(--coral) 0 1px, transparent 1.3px); }
-.facts-compact dd::after { display: none; }
-
 /* ---- Panels: a sewn label ---- */
 .panel, .form-panel { position: relative; border-radius: 16px; }
 .panel::before, .form-panel::before {
@@ -1541,13 +1483,7 @@ tr.is-best td { background: var(--good-wash); }
 .tile::after { content: ""; position: absolute; inset: 5px; border: 1px dashed var(--line); border-radius: 15px; opacity: 0; transition: opacity .2s var(--out); pointer-events: none; }
 .tile:hover::after, .tile:focus-visible::after { opacity: 1; }
 
-@media (max-width: 760px) {
-  .facts > div { border-top: 0 !important; border-left: 0 !important; }
-  .facts > div + div::before { left: 12px; right: 12px; top: 0; bottom: auto; width: auto; height: 2px; background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) left center / 6px 2px repeat-x; }
-  .facts > div:nth-child(2)::before { display: none; }
-  .facts > div:nth-child(even)::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) center top / 2px 6px repeat-y; }
-}
-@media (prefers-reduced-motion: reduce) { .table tbody tr > :first-child::before, .facts dd::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .table tbody tr > :first-child::before { transition: none; } }
 
 /* Keep absolutely positioned helpers (e.g. a .visually-hidden header label) inside the
    scroll box, so a wide table never widens the page on a phone. */
@@ -2115,23 +2051,8 @@ html.is-navigating, html.is-navigating * { cursor: progress; }
    runs out to it with the trace node at its end. Home tiles are hang-tags on an eyelet,
    hub lists are stops on a route, and capacity cells fill like a dye vat to their load. */
 
-/* ---- Stat tickets: a printed serial on every figure ---- */
-.facts { counter-reset: fact; }
-.facts > div { counter-increment: fact; }
-.facts > div::after {
-  content: "No. " counter(fact, decimal-leading-zero);
-  content: "No. " counter(fact, decimal-leading-zero) / "";
-  position: absolute; top: .9375rem; right: 1rem;
-  font-size: .625rem; font-weight: 600; letter-spacing: .08em; color: var(--muted); opacity: .7;
-  font-variant-numeric: tabular-nums;
-}
-.facts dt { padding-right: 2.5rem; }
-.facts-compact > div::after { content: none; }
-.facts-compact dt { padding-right: 0; }
-
 /* Trail meter: how far the figure has come along its whole (5% steps from the server). */
 .meter.m0 { --m: 0%; } .meter.m1 { --m: 5%; } .meter.m2 { --m: 10%; } .meter.m3 { --m: 15%; } .meter.m4 { --m: 20%; } .meter.m5 { --m: 25%; } .meter.m6 { --m: 30%; } .meter.m7 { --m: 35%; } .meter.m8 { --m: 40%; } .meter.m9 { --m: 45%; } .meter.m10 { --m: 50%; } .meter.m11 { --m: 55%; } .meter.m12 { --m: 60%; } .meter.m13 { --m: 65%; } .meter.m14 { --m: 70%; } .meter.m15 { --m: 75%; } .meter.m16 { --m: 80%; } .meter.m17 { --m: 85%; } .meter.m18 { --m: 90%; } .meter.m19 { --m: 95%; } .meter.m20 { --m: 100%; }
-.facts dd:has(> .meter)::after { display: none; }
 .meter {
   display: block; position: relative; width: min(100%, 8.5rem); height: 9px; margin-top: .5rem;
   background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.3px) left center / 5px 2px repeat-x;
@@ -2144,8 +2065,6 @@ html.is-navigating, html.is-navigating * { cursor: progress; }
   content: ""; position: absolute; top: 0; left: clamp(0px, calc(var(--m) - 4.5px), calc(100% - 9px));
   width: 9px; height: 9px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--trail);
 }
-.facts .is-alert .meter::before { background: var(--coral); }
-.facts .is-alert .meter::after { box-shadow: inset 0 0 0 2px var(--coral); }
 .meter.is-over::before { background: var(--coral); }
 .meter.is-over::after { box-shadow: none; background: var(--coral); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
 
@@ -2253,16 +2172,6 @@ html.is-navigating, html.is-navigating * { cursor: progress; }
 @media (prefers-reduced-motion: reduce) {
   .meter::before, .tile-text::after, .tile-icon::after, .directory li a::before, .directory li a::after { transition: none; }
   .tile:hover, .tile:focus-visible { transform: none; }
-}
-/* On narrow screens the figures pair up; the serials give way to the labels, and the even
-   figures keep the perforation they draw with ::after. */
-@media (max-width: 760px) {
-  .facts > div::after { content: none; }
-  .facts dt { padding-right: 0; }
-  .facts > div:nth-child(even)::after {
-    content: ""; position: absolute; left: 0; right: auto; top: 10px; bottom: 10px; width: 2px; opacity: 1;
-    background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) center top / 2px 6px repeat-y;
-  }
 }
 /* Vats draw their own rim, and an empty "—" cell is just text. */
 .heat td.cell > span[class*=" f"], .heat td.cell > span.off-cell { outline: 0; }
@@ -2656,3 +2565,178 @@ html.is-navigating, html.is-navigating * { cursor: progress; }
   .account-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
   .account-tab { flex-direction: column; justify-content: flex-start; gap: .25rem; padding: .375rem .25rem; font-size: .8125rem; line-height: 1.25; text-align: center; }
 }
+
+/* ---------- Key figures: every figure is a lot ticket (21 December 2026) ----------
+   This one block replaces the earlier stat-strip layers. Each figure is its own ticket
+   with a torn stub on the left: the stub carries the serial (No. 01, No. 02 …) written
+   up the stub like a raffle ticket, a punched eyelet, and a perforation with a notch
+   bitten out of the top and bottom edge. Tone comes from the status colours only:
+   is-alert (red), is-warn (amber hold), is-good (green); coral and mint stay decoration. */
+.facts {
+  --stub: 2.25rem;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .875rem;
+  margin: 0 0 1.75rem; padding: 0; counter-reset: fact;
+  /* The tickets are masked to their notched shape, so the shadow is drawn around that shape. */
+  filter: drop-shadow(0 1px 1.5px rgba(17, 38, 63, .08));
+}
+[data-theme="dark"] .facts { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
+.facts > div {
+  --tone: var(--muted); --tone-wash: var(--sunken); --trail-dot: var(--mint);
+  position: relative; min-width: 0; counter-increment: fact;
+  padding: .9375rem 1.125rem 1rem calc(var(--stub) + 1rem);
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  -webkit-mask: radial-gradient(circle at var(--stub) 0, transparent 6px, #000 6.5px) top / 100% 51% no-repeat,
+                radial-gradient(circle at var(--stub) 100%, transparent 6px, #000 6.5px) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle at var(--stub) 0, transparent 6px, #000 6.5px) top / 100% 51% no-repeat,
+        radial-gradient(circle at var(--stub) 100%, transparent 6px, #000 6.5px) bottom / 100% 51% no-repeat;
+  transition: transform .3s var(--out);
+}
+/* The stub: a tinted strip with a punched eyelet, closed by a column of perforation dots. */
+.facts > div::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--stub); border-radius: 13px 0 0 13px;
+  background:
+    radial-gradient(circle at 50% 15px, var(--bg) 0 3.25px, var(--line-strong) 3.5px 4.5px, transparent 5px) 0 0 / 100% 30px no-repeat,
+    radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) right top / 2px 6px repeat-y,
+    var(--tone-wash);
+}
+/* The serial runs up the stub. The second content line gives it empty alt text. */
+.facts > div::after {
+  content: "No. " counter(fact, decimal-leading-zero);
+  content: "No. " counter(fact, decimal-leading-zero) / "";
+  position: absolute; left: 0; top: 24px; bottom: 6px; width: var(--stub);
+  display: flex; align-items: center; justify-content: center;
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-size: .625rem; font-weight: 700; letter-spacing: .14em; color: var(--tone); opacity: .85;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.facts dt {
+  display: flex; align-items: center; gap: .4375rem;
+  font-size: .6875rem; font-weight: 600; letter-spacing: .07em; line-height: 1.35; text-transform: uppercase; color: var(--muted);
+}
+/* The trace node on each label: a mint ring by default. */
+.facts dt::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.75px var(--mint); }
+.facts dd {
+  margin: .3125rem 0 0; font-family: var(--display); font-size: 1.875rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1;
+  color: var(--ink); font-variant-numeric: tabular-nums lining-nums;
+}
+.facts small.fine-print { font-family: var(--font); font-size: .8125rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+/* A short dotted run line under a figure that has no meter. */
+.facts dd::after {
+  content: ""; display: block; width: 2.25rem; height: 2px; margin-top: .5rem;
+  background: radial-gradient(circle, var(--trail-dot) 0 1px, transparent 1.3px) left center / 5px 2px repeat-x;
+  transition: width .35s var(--out);
+}
+.facts dd:has(> .meter)::after { display: none; }
+.facts > div:hover dd::after { width: 3.5rem; }
+.facts > div:hover { transform: translateY(-2px); }
+
+/* Tones. */
+.facts .is-alert { --tone: var(--bad); --tone-wash: var(--bad-wash); --trail-dot: var(--coral); }
+.facts .is-warn { --tone: var(--hold); --tone-wash: var(--hold-wash); --trail-dot: var(--hold); }
+.facts .is-good { --tone: var(--good); --tone-wash: var(--good-wash); --trail-dot: var(--good); }
+.facts .is-alert dt, .facts .is-warn dt, .facts .is-good dt { color: var(--tone); }
+.facts .is-alert dd { color: var(--bad); }
+.facts .is-alert dt::before { box-shadow: none; background: var(--coral); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.facts .is-warn dt::before { box-shadow: inset 0 0 0 1.75px var(--hold); background: var(--hold-wash); }
+.facts .is-good dt::before { box-shadow: none; background: var(--good); }
+.facts .is-alert .meter::before { background: var(--coral); }
+.facts .is-alert .meter::after { box-shadow: inset 0 0 0 2px var(--coral); }
+
+/* A figure with a link: the whole ticket is the link, and a trail runs off it to where it goes. */
+.facts dd a { color: inherit; font-weight: inherit; text-decoration: none; }
+.facts dd a::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 14px; }
+.facts dd a:focus-visible { outline: 0; }
+.facts dd a:focus-visible::before { outline: 2px solid var(--link); outline-offset: -3px; }
+.facts dd a::after {
+  content: ""; position: absolute; right: .875rem; bottom: .9375rem; width: 34px; height: 16px; background: var(--muted); opacity: .75;
+  -webkit-mask: url("brand/glyphs/trail-arrow.svg") right center / 16px no-repeat,
+                repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px) left center / calc(100% - 18px) 2px no-repeat;
+  mask: url("brand/glyphs/trail-arrow.svg") right center / 16px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px) left center / calc(100% - 18px) 2px no-repeat;
+  transition: width .3s var(--out), background-color .2s var(--out), opacity .2s var(--out);
+}
+.facts > div:hover dd a::after, .facts dd a:focus-visible::after { width: 52px; background: var(--coral); opacity: 1; }
+
+/* Compact tickets sit inside a section, beside a table. */
+.facts-compact { --stub: 1.75rem; gap: .625rem; margin-bottom: 1rem; }
+.facts-compact > div { padding: .625rem .875rem .6875rem calc(var(--stub) + .75rem); }
+.facts-compact > div::before { background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.4px) right top / 2px 6px repeat-y, var(--tone-wash); }
+.facts-compact > div::after { top: 6px; }
+.facts-compact dd { font-size: 1.375rem; }
+.facts-compact dd::after { display: none; }
+
+/* Narrower screens: two tickets a row, then a slimmer stub. */
+@media (max-width: 1199px) {
+  .facts { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts-compact { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+}
+@media (max-width: 760px) {
+  .facts { --stub: 1.75rem; gap: .5rem; }
+  .facts > div { padding: .75rem .75rem .8125rem calc(var(--stub) + .625rem); border-radius: 12px; }
+  .facts > div::before { border-radius: 11px 0 0 11px; background-size: 100% 26px, 2px 6px, auto; background-position: 0 -2px, right top, 0 0; }
+  .facts > div::after { top: 20px; font-size: .5625rem; letter-spacing: .1em; }
+  .facts dt { font-size: .625rem; letter-spacing: .05em; }
+  .facts dd { font-size: 1.5rem; }
+  .facts small.fine-print { font-size: .75rem; }
+  .facts dd a::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .facts > div, .facts dd::after, .facts dd a::after { transition: none; }
+  .facts > div:hover { transform: none; }
+}
+@media print {
+  .facts { filter: none; }
+  .facts > div { -webkit-mask: none; mask: none; break-inside: avoid; }
+  .facts dd a::after { display: none; }
+}
+@media (forced-colors: active) {
+  .facts > div { -webkit-mask: none; mask: none; border: 1px solid CanvasText; }
+  .facts > div::before { background: none; border-right: 1px dashed CanvasText; }
+}
+/* A route stop can carry how many records it holds, pushed against its trail arrow. */
+.directory li a > .count-pill { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* ---- Factory dashboard rail ----
+   Orders at risk are stops on a dotted route: a late order is a coral pin, an order with
+   little spare is an open mint ring, and each carries its margin as a small chip. Latest
+   alerts are torn stubs: the severity tag, the alert, and when it was first seen. */
+.risk-route { list-style: none; position: relative; margin: .625rem 0 .375rem; padding: 0; }
+.risk-route::before {
+  content: ""; position: absolute; left: 5px; top: 1rem; bottom: 1.25rem; width: 2px;
+  background: radial-gradient(circle, var(--on-navy-3) 0 1px, transparent 1.3px) center top / 2px 6px repeat-y;
+}
+.risk-route li {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: .5rem; padding: .4375rem 0 .4375rem 1.5rem; font-size: .875rem;
+}
+.risk-route li::before {
+  content: ""; position: absolute; left: 0; top: .6875rem; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--navy); box-shadow: inset 0 0 0 2px var(--mint);
+}
+.risk-route li.is-late::before { background: var(--coral); box-shadow: 0 0 0 3px var(--navy); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.risk-route a { justify-self: start; font-weight: 600; }
+.risk-margin {
+  padding: .0625rem .5rem; border-radius: .75em .75em .75em .15em; white-space: nowrap;
+  font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: rgba(109, 209, 168, .16); color: #c4f1dd;
+}
+.risk-route .is-late .risk-margin { background: rgba(242, 108, 80, .22); color: #ffd6cc; }
+.next-step .risk-route .fine-print { grid-column: 1 / -1; margin: .0625rem 0 0; padding: 0; border: 0; font-size: .75rem; }
+.next-step > .fine-print a { font-weight: 600; }
+
+.alert-stubs { list-style: none; margin: 0 0 .625rem; padding: 0; }
+.alert-stubs li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: .5rem; row-gap: .25rem; padding: .625rem 0; font-size: .875rem; line-height: 1.4; }
+.alert-stubs .alert-stub-title { grid-column: 1 / -1; }
+.alert-stubs li + li { background: radial-gradient(circle, var(--line-strong) 0 1px, transparent 1.3px) left top / 6px 2px repeat-x; }
+.alert-stubs .fine-print { justify-self: end; margin: 0; font-size: .75rem; text-align: right; }
+.rail-more { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 600; text-decoration: none; }
+.rail-more::after {
+  content: ""; width: 30px; height: 14px; background: currentColor; opacity: .8;
+  -webkit-mask: url("brand/glyphs/trail-arrow.svg") right center / 14px no-repeat,
+                repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px) left center / calc(100% - 16px) 2px no-repeat;
+  mask: url("brand/glyphs/trail-arrow.svg") right center / 14px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px) left center / calc(100% - 16px) 2px no-repeat;
+  transition: width .3s var(--out);
+}
+.rail-more:hover::after, .rail-more:focus-visible::after { width: 42px; }
+@media (prefers-reduced-motion: reduce) { .rail-more::after { transition: none; } }

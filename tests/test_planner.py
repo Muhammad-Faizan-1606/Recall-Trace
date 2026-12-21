@@ -330,6 +330,18 @@ def test_planner_screens_render_and_share_page_is_public(factory, client, app):
     ):
         response = client.get(f"{base}/{path}")
         assert response.status_code == 200, (path, response.text[:500])
+        # The breadcrumb names the page the way the sidebar does, never "Workspace".
+        crumb = re.search(r'<span aria-current="location">([^<]+)</span>', response.text)
+        assert crumb and crumb.group(1) != "Workspace", path
+    crumbs = {
+        "attendance": "Attendance &amp; OT",
+        "adherence": "Plan vs actual",
+        "risk": "Delay risk",
+        "trends": "Trends",
+        "buyer-schedule": "Buyer schedules",
+    }
+    for path, name in crumbs.items():
+        assert f'<span aria-current="location">{name}</span>' in client.get(f"{base}/{path}").text
     assert client.get(f"{base}/trends.csv").text.startswith("Week,")
     assert client.get(f"{base}/adherence.csv").status_code == 200
     page = client.get(f"{base}/orders/import")

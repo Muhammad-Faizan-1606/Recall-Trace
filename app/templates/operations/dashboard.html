@@ -5,8 +5,14 @@
   <div><h1>Operations</h1><p>Receive supplier lots, record production genealogy and dispatch finished stock. Quantities use each SKU's base unit.</p></div>
   <div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('operations.journal',company_id=company_id) }}">Stock journal</a></div>
 </div>
+<dl class="facts">
+  <div><dt>Lots in stock</dt><dd><a href="#stock-heading">{{ figures.lots }}</a></dd></div>
+  <div><dt>Locations holding stock</dt><dd>{{ figures.locations }}</dd></div>
+  <div class="{{ 'is-warn' if figures.unposted }}"><dt>Drafts not yet posted</dt><dd>{{ figures.unposted }}</dd></div>
+  <div class="{{ 'is-alert' if mismatches else 'is-good' }}"><dt>Journal check</dt><dd>{{ mismatches|length }}<small class="fine-print"> {{ 'mismatch' if mismatches|length == 1 else 'mismatches' }}</small></dd></div>
+</dl>
 {% set describe = {'purchase-orders': 'What you ordered from suppliers', 'receipts': 'Supplier lots arriving into stock', 'production': 'Which lots went into which products', 'sales-orders': 'What customers ordered', 'shipments': 'Lots dispatched to customers', 'transfers': 'Stock moved between locations'} %}
-<nav aria-label="Operations" class="directory mb-4"><div><h2>Documents</h2><ul>{% for key in kinds %}<li><a href="{{ url_for('operations.listing',company_id=company_id,kind=key) }}"><span><strong>{{ key.replace('-',' ').title() }}</strong><span>{{ describe.get(key, '') }}</span></span>{{ icon('chevron-right') }}</a></li>{% endfor %}</ul></div></nav>
+<nav aria-label="Operations" class="directory mb-4"><div><h2>Documents</h2><ul>{% for key in kinds %}<li><a href="{{ url_for('operations.listing',company_id=company_id,kind=key) }}"><span><strong>{{ key.replace('-',' ').title() }}</strong><span>{{ describe.get(key, '') }}{% if figures.drafts[key] %} · {{ figures.drafts[key] }} draft{{ 's' if figures.drafts[key] != 1 }}{% endif %}</span></span><span class="count-pill">{{ figures.documents[key] }}<span class="visually-hidden"> recorded</span></span>{{ icon('chevron-right') }}</a></li>{% endfor %}</ul></div></nav>
 <section class="section" aria-labelledby="stock-heading">
 <div class="section-head"><h2 id="stock-heading">Stock by lot and location</h2>{% if not mismatches %}<span class="section-note text-success">Recorded balances reconcile with the posted stock journal.</span>{% endif %}</div>
 {% if mismatches %}<div class="alert alert-danger" role="alert">Stock reconciliation found {{ mismatches|length }} discrepancies. Investigate before posting further movements.</div>{% endif %}

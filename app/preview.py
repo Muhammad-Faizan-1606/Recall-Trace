@@ -12,6 +12,8 @@ from types import SimpleNamespace
 from flask import Flask, Response, abort, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from app.presentation import section_name
+
 PAGES = {
     "dashboard": (
         "Workspace overview",
@@ -122,6 +124,10 @@ def create_preview_app(config=None):
     )
     if hops:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=0)
+
+    # The shared base names the current section in its breadcrumb. The helper is a
+    # plain lookup (standard library only), so the preview stays free of services.
+    app.add_template_global(section_name, "section_for")
 
     @app.context_processor
     def preview_context():

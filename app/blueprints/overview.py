@@ -13,11 +13,11 @@ from app.models.recall import CaseTask, RecallCase
 from app.models.security import AuditEvent
 from app.policies import membership_for, require
 from app.services import jobroles
+from app.services.figures import CLOSED_CASE_STATES
 from app.services.master import lot_name
 
 bp = Blueprint("overview", __name__)
 
-CLOSED_CASE_STATES = ("closed", "cancelled", "rejected")
 # Plain-language wording for audit actions, so activity reads like a sentence.
 ACTIONS = {
     "quality.observe": "recorded an inspection result",

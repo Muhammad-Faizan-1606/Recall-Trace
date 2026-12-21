@@ -8,7 +8,12 @@
     <a class="btn btn-primary" href="{{ url_for('quality.issue_form',company_id=company_id) }}">Report quality issue</a>
   </div>
 </div>
-<nav aria-label="On this page"><ul class="tabs"><li><a href="#issues">Quality issues <span class="count-pill">{{ issues|length }}</span></a></li><li><a href="#holds">Lot holds <span class="count-pill">{{ holds|selectattr('released_at', 'none')|list|length }}</span></a></li><li><a href="#inspections">Inspections <span class="count-pill">{{ inspections|length }}</span></a></li><li><a href="#templates">Inspection templates <span class="count-pill">{{ templates|length }}</span></a></li></ul></nav>
+<nav aria-label="On this page"><dl class="facts">
+  <div class="{{ 'is-alert' if figures.open_issues }}"><dt>Open quality issues</dt><dd><a href="#issues">{{ figures.open_issues }}</a></dd></div>
+  <div class="{{ 'is-warn' if figures.lots_held }}"><dt>Lots on hold</dt><dd><a href="#holds">{{ figures.lots_held }}</a>{% if figures.holds != figures.lots_held %}<small class="fine-print"> · {{ figures.holds }} holds</small>{% endif %}</dd></div>
+  <div class="{{ 'is-warn' if figures.inspecting }}"><dt>Inspections in progress</dt><dd><a href="#inspections">{{ figures.inspecting }}</a></dd></div>
+  <div><dt>Published checklists</dt><dd><a href="#templates">{{ figures.checklists }}</a></dd></div>
+</dl></nav>
 
 <section class="section" id="issues" aria-labelledby="issues-heading"><h2 id="issues-heading">Quality issues</h2>
 <div class="table-responsive"><table class="table"><thead><tr><th scope="col">Reference</th><th scope="col">What was found</th><th scope="col">Severity</th><th scope="col">Status</th></tr></thead><tbody>{% for row in issues %}<tr><td><a href="{{ url_for('quality.issue',company_id=company_id,record_id=row.id) }}">{{ row.reference }}</a></td><td class="text-break">{{ row.description }}</td><td>{{ row.severity|tag }}</td><td>{{ row.status|tag }}</td></tr>{% else %}<tr><td colspan="4" class="empty">No quality issues reported.</td></tr>{% endfor %}</tbody></table></div></section>

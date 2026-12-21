@@ -7,7 +7,7 @@
   <div><h1>Delay risk</h1>
   <p>Each open order's margin before ex-factory. Once sewing output exists, the forecast uses the last five working days' rate; before that it uses the planned finish. {{ buffer }} days are kept back for finishing and dispatch.</p></div>
 </div>
-<dl class="facts">{% for key in ('critical', 'warning', 'caution', 'on_track') %}<div class="{{ 'is-alert' if key == 'critical' and counts[key] }}"><dt>{{ names[key] }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
+<dl class="facts">{% for key in ('critical', 'warning', 'caution', 'on_track') %}<div class="{{ {'critical': 'is-alert', 'warning': 'is-warn', 'caution': 'is-warn', 'on_track': 'is-good'}[key] if counts[key] }}"><dt>{{ names[key] }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
 <p class="fine-print">Critical: margin below zero. Warning: 0–2 days. Caution: 3–6 days. On track: 7 days or more.</p>
 <div class="table-responsive"><table class="table">
   <thead><tr><th scope="col">Order</th><th scope="col">Style</th><th scope="col">Ex-factory</th><th scope="col" class="num">Sewn</th><th scope="col" class="num">Left</th><th scope="col">Risk</th><th scope="col">Why</th></tr></thead>

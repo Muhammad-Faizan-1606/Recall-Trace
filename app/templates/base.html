@@ -3,8 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  {% set sections = {'overview': 'Overview', 'recall': 'Investigations', 'notices': 'Notices', 'operations': 'Operations', 'factory': 'Factory', 'planning': 'Planning', 'balancing': 'Line balancing', 'shopfloor': 'Shop floor', 'insights': 'Factory dashboard', 'home': 'Home', 'clients': 'Clients', 'maintenance': 'Maintenance', 'quality': 'Quality', 'catalog': 'Catalog', 'master': 'Master data', 'evidence': 'Evidence & reports', 'access': 'Company access', 'security': 'Account security', 'sessions': 'Sessions'} %}
-  {% set section_name = ({'overview.search': 'Search', 'security.audit': 'Audit history', 'home.team': 'Team and access'}.get(request.endpoint) or sections.get(request.blueprint, 'Workspace')) if request else 'Workspace' %}
+  {% set section_name = section_for(request.endpoint, request.blueprint) if request else 'Workspace' %}
   <title>{% block title %}{% if company is defined and company %}{{ section_name }} · {{ company.name }}{% else %}RecallTrace{% endif %}{% endblock %}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='brand/favicon-32.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='brand/apple-touch-icon.png') }}">

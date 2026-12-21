@@ -11,6 +11,7 @@ from app.extensions import db
 from app.forms import ActionForm, trimmed
 from app.models import Organization
 from app.policies import allowed, require
+from app.services import figures as key_figures
 from app.services.business import DomainError
 from app.services.master import (
     FIELDS,
@@ -178,7 +179,10 @@ def context(company_id, resource=None):
 @bp.get("/companies/<uuid:company_id>/master")
 @login_required
 def dashboard(company_id):
-    return render_template("master/dashboard.html", **context(company_id))
+    ctx = context(company_id)
+    return render_template(
+        "master/dashboard.html", counts=key_figures.master_records(company_id), **ctx
+    )
 
 
 @login_required
