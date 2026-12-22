@@ -2,48 +2,18 @@
 {% from 'factory/_clients.html' import client_mark with context %}
 {% block extra_head %}<script src="{{ url_for('static', filename='board.js') }}" defer></script>{% endblock %}
 {% block title %}Planning board · {{ company.name }}{% endblock %}
-{% block content %}
-{% set n = late|length %}
-<div class="page-head">
-  <div>
-    <h1>{% if n %}{{ n }} order{{ 's' if n != 1 }} will be late{% elif orders %}Every order is on time{% else %}No open orders yet{% endif %}</h1>
-    <p>{% if can_plan and orders %}Drag {{ 'a late order' if n else 'an order' }} forward or give it another line. You see the new dates before anything is saved.{% elif not orders %}Add a production order to see it planned here.{% endif %}</p>
-  </div>
-  {% if can_manage %}<div class="page-actions">
-    <details class="place-more" data-dismiss-outside><summary>More</summary>
-      <ul>
-        <li><form class="m-0" method="post" action="{{ url_for('planning.replan', company_id=company_id) }}">{{ action_form.hidden_tag() }}<button type="submit">{{ icon('swap') }}Replan all</button></form></li>
-        <li><a href="{{ url_for('planner.optimizer_page', company_id=company_id) }}">{{ icon('sliders') }}Let the app suggest a plan</a></li>
-        <li><a href="{{ url_for('planner.attendance_grid', company_id=company_id) }}">{{ icon('calendar') }}Freeze weeks</a></li>
-        <li><a href="{{ url_for('planning.board', company_id=company_id, levels=none if all_levels else 5) }}">{{ icon('layers') }}{{ 'Show three lanes' if all_levels else 'Show all five priorities' }}</a></li>
-      </ul>
-    </details>
-    <a class="btn btn-primary" href="{{ url_for('planning.order_new', company_id=company_id) }}">{{ icon('plus') }}New order</a>
-  </div>{% endif %}
-</div>
-{% if unplanned %}<div class="alert alert-warning" role="status">{{ unplanned }} order{{ 's' if unplanned != 1 }} could not be fully planned; open {{ 'them' if unplanned != 1 else 'it' }} to see why.</div>{% endif %}
-
-<div class="plan-filters" data-plan-filters>
-  <label class="plan-search">{{ icon('search') }}<span class="visually-hidden">Find an order</span><input type="search" placeholder="Find an order, style or colour" data-plan-search autocomplete="off"></label>
-  {% if shown_clients %}<label class="plan-client-pick"><span class="visually-hidden">Show one client</span><select class="form-select" data-plan-client>
-    <option value="">All clients</option>
-    {% for badge in shown_clients %}<option value="{{ badge.partner_id }}">{{ badge.name }}</option>{% endfor %}
-  </select></label>{% endif %}
-  <label class="plan-toggle"><input type="checkbox" class="form-check-input" data-plan-late> Late only</label>
-</div>
-
-<section class="section" aria-label="Orders by priority">
-  <div class="plan-lanes{{ ' can-plan' if can_plan }}{{ ' has-five' if all_levels }}" data-plan-lanes data-preview-base="{{ url_for('planning.board', company_id=company_id) }}/orders/" data-csrf="{{ csrf_token() }}">
-    {% for drop, name, priorities, cards in lanes %}
-    <section class="plan-lane drop-zone" data-lane="{{ drop }}" data-holds="{{ priorities|join(' ') }}" tabindex="{{ 0 if can_plan else -1 }}" aria-label="{{ name }}: {{ cards|length }} orders">
-      <header class="lane-head"><strong>{{ name }}</strong><span class="count-pill">{{ cards|length }}</span></header>
-      <div class="lane-cards">
-        {% for order, style in cards %}{% set badge = badges.get(order.id) %}{% set spare = (order.ex_factory_on - order.planned_finish_on).days if order.planned_finish_on else none %}
-        {% set movable = can_plan and order.status in ('draft', 'planned') %}
-        <article class="plan-card{{ ' is-late' if spare is not none and spare < 0 }}{{ ' is-fixed' if not movable }}" data-order="{{ order.id }}" data-version="{{ order.version }}" data-priority="{{ order.priority }}" data-lines="{{ order.sewing_lines }}" data-client="{{ badge.partner_id if badge else '' }}" data-late="{{ 1 if spare is not none and spare < 0 else 0 }}" data-text="{{ (order.reference ~ ' ' ~ (style.code if style else '') ~ ' ' ~ (style.name if style else '') ~ ' ' ~ order.colour ~ ' ' ~ (badge.name if badge else ''))|lower }}"{% if movable %} tabindex="0" aria-label="{{ order.reference }}{{ ', ' ~ badge.name if badge }}, {{ name }}. Enter to pick up."{% endif %}>
+{% block topbar_search %}<div class="topbar-search" role="search">
+      {{ icon('search') }}
+      <label class="visually-hidden" for="global-search">Find an order on this page</label>
+      <input id="global-search" type="search" placeholder="Find an order, style or colour" data-plan-search autocomplete="off"><kbd aria-hidden="true">/</kbd>
+    </div>{% endblock %}
+{% macro plan_card(order, style, lane_name) %}
+{% set badge = badges.get(order.id) %}{% set spare = (order.ex_factory_on - order.planned_finish_on).days if order.planned_finish_on else none %}
+{% set movable = can_plan and order.status in ('draft', 'planned') %}
+<article class="plan-card{{ ' is-late' if spare is not none and spare < 0 }}{{ ' is-fixed' if not movable }}" data-order="{{ order.id }}" data-version="{{ order.version }}" data-priority="{{ order.priority }}" data-lines="{{ order.sewing_lines }}" data-client="{{ badge.partner_id if badge else '' }}" data-late="{{ 1 if spare is not none and spare < 0 else 0 }}" data-text="{{ (order.reference ~ ' ' ~ (style.code if style else '') ~ ' ' ~ (style.name if style else '') ~ ' ' ~ order.colour ~ ' ' ~ (badge.name if badge else ''))|lower }}"{% if movable %} tabindex="0" aria-label="{{ order.reference }}{{ ', ' ~ badge.name if badge }}, {{ lane_name }}. Enter to pick up."{% endif %}>
           <div class="plan-card-top">
             {{ client_mark(badge, company_id, 28) if badge else '' }}
-            <div class="plan-card-title"><a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a><span title="{{ (style.code ~ ' ' ~ style.name) if style else '' }}, {{ order.colour }}">{{ '{:,}'.format(order.quantity) }} pcs, ships {{ order.ex_factory_on.day }} {{ order.ex_factory_on.strftime('%b') }}</span></div>
+            <div class="plan-card-title"><a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a><span title="{{ (style.code ~ ' ' ~ style.name) if style else '' }}, {{ order.colour }}">{{ '{:,}'.format(order.quantity) }} pcs, ships&nbsp;{{ order.ex_factory_on.day }}&nbsp;{{ order.ex_factory_on.strftime('%b') }}</span></div>
             {% if movable %}<span class="plan-grip" aria-hidden="true">{{ icon('grip-vertical') }}</span>{% endif %}
           </div>
           <div class="plan-card-foot">
@@ -52,21 +22,60 @@
             {% else %}<span class="plan-spare">{{ 'On the floor' if order.status == 'released' else order.sewing_lines ~ ' lines' }}</span>{% endif %}
           </div>
         </article>
-        {% else %}<p class="lane-empty">No orders</p>{% endfor %}
+{% endmacro %}
+{% block content %}
+{% set n = late|length %}
+<div class="page-head">
+  <div>
+    <h1>{% if n %}{{ n }} order{{ 's' if n != 1 }} will be late{% elif orders %}Every order is on time{% else %}No open orders yet{% endif %}</h1>
+    <p>{% if can_plan and orders %}Drag an order to a lane, or change its lines. You see the new dates before anything is saved.{% elif not orders %}Add a production order to see it planned here.{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    {% if shown_clients|length > 1 %}<label class="plan-client-pick"><span class="visually-hidden">Show one client</span><select class="form-select" data-plan-client>
+      <option value="">All clients</option>
+      {% for badge in shown_clients %}<option value="{{ badge.partner_id }}">{{ badge.name }}</option>{% endfor %}
+    </select></label>{% endif %}
+    {% if can_manage %}<a class="btn {{ 'btn-outline-secondary' if n and can_plan else 'btn-primary' }}" href="{{ url_for('planning.order_new', company_id=company_id) }}">{{ icon('plus') }}New order</a>{% endif %}
+    {% if n and can_plan %}<button class="btn btn-primary btn-lg" type="button" data-plan-fix="{{ url_for('planning.board_fix', company_id=company_id) }}">Fix late orders</button>{% endif %}
+  </div>
+</div>
+{% if unplanned %}<div class="alert alert-warning" role="status">{{ unplanned }} order{{ 's' if unplanned != 1 }} could not be fully planned; open {{ 'them' if unplanned != 1 else 'it' }} to see why.</div>{% endif %}
+
+<div class="plan-result" data-plan-drawer hidden role="region" aria-labelledby="plan-drawer-title" tabindex="-1">
+  <h2 id="plan-drawer-title" data-drawer-title>Preview</h2>
+  <div data-drawer-body></div>
+  <div class="plan-drawer-actions"><button class="btn btn-primary" type="button" data-drawer-apply>Save the plan</button><button class="btn btn-outline-secondary" type="button" data-drawer-cancel>Cancel</button></div>
+</div>
+
+<section class="section" aria-label="Orders by priority">
+  <div class="plan-lanes{{ ' can-plan' if can_plan }}{{ ' has-five' if all_levels }}{{ ' has-late' if late_cards }}" data-plan-lanes data-preview-base="{{ url_for('planning.board', company_id=company_id) }}/orders/" data-csrf="{{ csrf_token() }}">
+    {% if late_cards %}<section class="plan-lane late-lane" aria-label="Will be late: {{ late_cards|length }} orders">
+      <header class="lane-head"><strong>Will be late</strong><span class="count-pill">{{ late_cards|length }}</span></header>
+      <div class="lane-cards">{% for order, style, lane_name in late_cards %}{{ plan_card(order, style, lane_name) }}{% endfor %}</div>
+    </section>{% endif %}
+    {% for drop, name, priorities, cards in lanes %}
+    <section class="plan-lane drop-zone" data-lane="{{ drop }}" data-holds="{{ priorities|join(' ') }}" tabindex="{{ 0 if can_plan else -1 }}" aria-label="{{ name }}: {{ cards|length }} orders">
+      <header class="lane-head"><strong>{{ name }}</strong><span class="count-pill">{{ cards|length }}</span></header>
+      <div class="lane-cards">
+        {% for order, style in cards %}{{ plan_card(order, style, name) }}{% else %}<p class="lane-empty">No orders</p>{% endfor %}
       </div>
     </section>
     {% endfor %}
   </div>
-  <div class="plan-drawer" data-plan-drawer hidden role="dialog" aria-modal="false" aria-labelledby="plan-drawer-title">
-    <h3 id="plan-drawer-title" data-drawer-title>Preview</h3>
-    <div data-drawer-body></div>
-    <div class="plan-drawer-actions"><button class="btn btn-primary" type="button" data-drawer-apply>Save the plan</button><button class="btn btn-outline-secondary" type="button" data-drawer-cancel>Cancel</button></div>
-  </div>
   <p class="floor-toast" data-plan-toast role="status" aria-live="polite"></p>
 </section>
 
+{% if on_floor %}<details class="quiet-details">
+<summary>{{ on_floor|length }} order{{ 's' if on_floor|length != 1 }} already on the floor</summary>
+<div class="on-floor-cards">{% for order, style in on_floor %}{{ plan_card(order, style, 'On the floor') }}{% endfor %}</div>
+</details>{% endif %}
+
 <details class="quiet-details"{% if offset %} open{% endif %}>
 <summary>See the calendar and how full each department is</summary>
+{% if can_manage %}<div class="plan-tools">
+  <form class="m-0" method="post" action="{{ url_for('planning.replan', company_id=company_id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-sm btn-outline-secondary" type="submit">{{ icon('swap') }}Replan all</button></form>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('planning.board', company_id=company_id, levels=none if all_levels else 5) }}">{{ icon('layers') }}{{ 'Show three lanes' if all_levels else 'Show all five priorities' }}</a>
+</div>{% endif %}
 <nav class="pager mb-2" aria-label="Weeks">
   {% if offset > 0 %}<a href="{{ url_for('planning.board', company_id=company_id, week=offset - 1, levels=5 if all_levels else none) }}">← Earlier week</a>{% endif %}
   <span>{{ span[0].strftime('%d %b') }} – {{ span[-1].strftime('%d %b %Y') }}</span>

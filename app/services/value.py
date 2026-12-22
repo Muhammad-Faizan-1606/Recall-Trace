@@ -45,10 +45,10 @@ RATES = [
      "Unpicking, sewing again and checking again."),
 ]  # fmt: skip
 CAUSES = [
-    ("slow", "Lines running below plan", "Line balancing shows the station holding the line back."),
+    ("slow", "Slow lines", "Line balancing shows the station holding the line back."),
     ("stops", "Stopped lines", "Every stop has a reason, so the biggest one gets fixed first."),
     ("rejects", "Rejected garments", "Hourly checks catch a bad operation before it fills a bundle."),
-    ("rework", "Garments sewn twice", "Defects are counted by operation, so the cause is known."),
+    ("rework", "Repairs", "Defects are counted by operation, so the cause is known."),
 ]  # fmt: skip
 
 
@@ -122,6 +122,8 @@ class Period:
     slow: Decimal = ZERO  # operator-minutes short of plan while running
     reasons: dict = field(default_factory=dict)  # reason id -> operator-minutes
     lines: dict = field(default_factory=dict)  # line id -> slow operator-minutes
+    rejected: dict = field(default_factory=dict)  # line id -> rejected pieces
+    repaired: dict = field(default_factory=dict)  # line id -> pieces found with defects
     rates: Rates | None = None
 
     @property
@@ -206,6 +208,9 @@ def periods(company_id, windows, priced):
             continue
         period.good += row.good_pieces
         period.rejects += row.rejects
+        if row.rejects:
+            sofar = period.rejected.get(row.work_center_id, 0)
+            period.rejected[row.work_center_id] = sofar + row.rejects
         period.clock += row.operators * row.minutes
         period.earned += row.good_pieces * row.sam
         key = (period.start, row.work_center_id)
@@ -233,8 +238,11 @@ def periods(company_id, windows, priced):
     for row in _rows(
         company_id, LineQualityCheck, ("defective_pieces",), start, end,
     ):  # fmt: skip
-        if row.day in where:
-            where[row.day].defective += row.defective_pieces
+        period = where.get(row.day)
+        if period is not None and row.defective_pieces:
+            period.defective += row.defective_pieces
+            sofar = period.repaired.get(row.work_center_id, 0)
+            period.repaired[row.work_center_id] = sofar + row.defective_pieces
 
     lines = balancing.sewing_lines(company_id)
     planned = {k: v[3] for k, v in shopfloor.line_targets(company_id, lines).items()}
@@ -337,52 +345,76 @@ def brief(company_id, today=None):
 
 
 def _actions(company_id, found):
-    """The first three things to look at, each with its reason and one place to act."""
+    """What to do first: late orders, then the two causes that cost the most."""
     planning, period = jobroles.sees(company_id, "planning"), found.period
-    hour = found.rates.labour / 60
     rows = []
-    for order, days in found.late[:2]:
+    if found.late:
+        order, days = found.late[0]
+        n = len(found.late)
+        worst = (
+            f"{order.reference} will finish {days} day{'s' if days != 1 else ''} late, "
+            f"due {order.ex_factory_on.day} {order.ex_factory_on:%b}."
+        )
         rows.append(
             Action(
                 "bad",
-                f"{order.reference} will finish {days} day{'s' if days != 1 else ''} late",
-                f"{order.quantity:,} pieces, due {order.ex_factory_on.day} "
-                f"{order.ex_factory_on:%b}.",
+                f"{n} order{'s' if n != 1 else ''} will be late",
+                worst if n == 1 else f"The worst: {worst}",
                 "",
-                "planning.order" if planning else "insights.board",
-                {"order_id": order.id} if planning else {},
-                "Open the order" if planning else "See orders at risk",
+                "planning.board" if planning else "insights.board",
+                {"fix": 1} if planning else {},
+                f"Fix {'them' if n != 1 else 'it'}" if planning else "See orders at risk",
             )
         )
-    if period and period.lines:
-        line_id, minutes = max(period.lines.items(), key=lambda item: item[1])
-        line = db.session.get(WorkCenter, line_id)
-        rows.append(
-            Action(
-                "wait",
-                f"{line.name} is furthest below its plan",
-                "One slow station usually holds back the whole line.",
-                f"About {rupees(minutes * hour)} in 7 days",
-                "balancing.visual" if planning else "insights.costs",
-                {"line_id": line_id} if planning else {},
-                "Find the slow station" if planning else "See the cost",
-            )
-        )
-    if period and period.reasons:
+    if period:
+        for key, _name, _how, money, _share in period.shares[:2]:
+            action = money and _cause_action(company_id, period, key, money, planning)
+            if action:
+                rows.append(action)
+    return rows
+
+
+def _cause_action(company_id, period, key, money, planning):
+    """Where to start on one cause of loss: the line or reason behind most of it."""
+    if key == "stops":
         reason_id, minutes = max(period.reasons.items(), key=lambda item: item[1])
         reason = db.session.get(DowntimeReason, reason_id)
-        rows.append(
-            Action(
-                "wait",
-                f"Lines stopped most for: {reason.name.lower()}",
-                f"{minutes / period.stopped * 100:.0f}% of all stopped time.",
-                f"About {rupees(minutes * hour)} in 7 days",
-                "insights.costs",
-                {},
-                "See every reason",
-            )
+        return Action(
+            "wait",
+            f"Lines stopped most for: {reason.name.lower()}",
+            f"{minutes / period.stopped * 100:.0f}% of all stopped time.",
+            f"Stops cost about {rupees(money)} in 7 days",
+            "insights.costs",
+            {},
+            "See every reason",
         )
-    return rows[:3]
+    by_line = {"slow": period.lines, "rejects": period.rejected, "rework": period.repaired}[key]
+    if not by_line:
+        return None
+    line_id, amount = max(by_line.items(), key=lambda item: item[1])
+    line = db.session.get(WorkCenter, line_id)
+    cost = f"about {rupees(period.costs[key] * amount / sum(by_line.values()))} in 7 days"
+    if key == "slow":
+        return Action(
+            "wait",
+            f"{line.name} is furthest below its plan",
+            "One slow station usually holds back the whole line.",
+            f"This line lost {cost}",
+            "balancing.visual" if planning else "insights.costs",
+            {"line_id": line_id} if planning else {},
+            "Find the slow station" if planning else "See the cost",
+        )
+    floor = jobroles.sees(company_id, "floor")
+    what = "rejects the most garments" if key == "rejects" else "repairs the most garments"
+    return Action(
+        "wait",
+        f"{line.name} {what}",
+        f"{amount:,} of the {sum(by_line.values()):,} pieces.",
+        f"On this line, {cost}",
+        "shopfloor.line_day" if floor else "insights.costs",
+        {"line_id": line_id, "day": period.end.isoformat()} if floor else {},
+        "Open the line" if floor else "See the cost",
+    )
 
 
 # ---------- Detail for the cost page ----------

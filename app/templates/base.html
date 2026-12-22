@@ -56,11 +56,11 @@
       <li><a href="{{ landing_for(company_id) }}">{{ company.name }}</a></li>
       <li><span aria-current="location">{{ section_name }}</span></li>
     </ol>
-    <form class="topbar-search" role="search" method="get" action="{{ url_for('overview.search', company_id=company_id) }}">
+    {% block topbar_search %}<form class="topbar-search" role="search" method="get" action="{{ url_for('overview.search', company_id=company_id) }}">
       {{ icon('search') }}
       <label class="visually-hidden" for="global-search">Search lots, investigations, items and partners</label>
       <input id="global-search" name="q" type="search" placeholder="Search lots, investigations, items" value="{{ query if query is defined else '' }}" autocomplete="off"><kbd aria-hidden="true">/</kbd>
-    </form>
+    </form>{% endblock %}
     <button class="icon-button palette-open" type="button" data-palette-open hidden aria-label="Jump to a page (Ctrl K)" title="Jump to a page (Ctrl K)">{{ icon('compass') }}<kbd aria-hidden="true">Ctrl K</kbd></button>
     {% else %}
     {{ brand_logo() }}

@@ -406,3 +406,12 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Money is always labelled an estimate.** Minutes and pieces come from recorded entries; rates are changeable assumptions. Late orders are never priced, because they have not cost anything yet. Floor, maintenance and quality jobs do not see money.
 - **Map pins come only from open alerts,** so the picture never claims more than the alert list.
 - **One audit exception, for CVE-2026-137940 only.** The flaw is in Pillow's `ImageMath`, which the application never uses, and Pillow 13.0.0 is the newest release, so there is no fixed version to move to. Burhan approved skipping this one advisory in CI (the dependency audit and the image scan, through `.trivyignore`) on 23 December 2026. Every other advisory still fails the build. Remove the exception when a fixed Pillow is released.
+
+## 23 December 2026 — Calmer screens, second pass on round 1
+
+- **Late orders have their own column, first.** It is a view, not a priority: an order leaves it by being moved to a lane or given lines. Orders already on the floor keep a fixed plan, so they are listed under the lanes instead of filling them.
+- **"Fix late orders" suggests, it never saves.** `suggest_fix` plans a short list of moves in memory, least disruptive first, and stops at the first that puts the order on time without making another late.
+- **The result of a move opens above the lanes, not over them,** with the finish date travelling from the old day to the new one. On a phone it is a sheet at the bottom.
+- **The search box in the top bar searches orders on the Orders page.** Two search boxes on one screen asked people to choose. Ctrl K still reaches every page.
+- **Labels on the 3D map stand on posts behind the roofs, and every number has a unit.** Pins sit on open ground, so no building is covered.
+- **The demo factory has a full week of output on all 38 lines.** Five more orders are already running, planned some days earlier, so knitting, sewing and the plan have work today. All of it is fictional.

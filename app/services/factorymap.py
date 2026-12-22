@@ -63,6 +63,7 @@ class Station:
     down: int = 0
     load: float | None = None  # booked ÷ capacity today, percent
     figure: str = ""  # the headline number
+    unit: str = ""  # one or two words after the number on the 3D label
     note: str = ""  # what the number means
     state: str = "ok"  # ok, busy, alert, quiet
     href: str | None = None
@@ -167,7 +168,8 @@ def build(company_id, today=None):
             DyeBatch.organization_id == company_id, DyeBatch.status == "dyeing"
         )
     ).scalar()
-    stations["dyeing"].figure, stations["dyeing"].note = str(dyeing), "batches in the vessels now"
+    stations["dyeing"].figure = str(dyeing)
+    stations["dyeing"].note = f"{'batch' if dyeing == 1 else 'batches'} in the vessels now"
     stations["finishing"].figure = f"{stations['finishing'].running}"
     stations["finishing"].note = "machines running"
     cut_waiting = _sum(
@@ -227,6 +229,19 @@ def build(company_id, today=None):
         )
     )
     stations["shipped"].figure, stations["shipped"].note = _f(shipped), "pieces shipped this week"
+
+    when = "today" if latest == today else f"on {latest:%a}" if latest else ""
+    for key, unit in {
+        "yarn": "in stock",
+        "knitting": "knitted",
+        "dyeing": "batch" if dyeing == 1 else "batches",
+        "finishing": "machine on" if stations["finishing"].running == 1 else "machines on",
+        "cutting": "pieces cut",
+        "sewing": f"pieces {when}".strip(),
+        "packing": "pieces to pack",
+        "shipped": "pieces shipped",
+    }.items():
+        stations[key].unit = unit
 
     # Station state: an alert, a busy department, or quiet.
     alert_departments = set(
@@ -364,7 +379,8 @@ def as_json(stations, flows):
             {
                 k: v
                 for k, v in asdict(s).items()
-                if k in ("key", "running", "idle", "down", "load", "figure", "note", "state")
+                if k
+                in ("key", "running", "idle", "down", "load", "figure", "unit", "note", "state")
             }
             for s in stations
         ],

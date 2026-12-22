@@ -7,18 +7,19 @@
     <h1>{{ b.headline }}</h1>
     <p>{{ today_text() }}</p>
   </div>
-  {% if b.late and planning %}<div class="page-actions"><a class="btn btn-primary btn-lg" href="{{ url_for('planning.board', company_id=company_id) }}">Fix the plan</a></div>{% endif %}
+  {% if b.late and planning %}<div class="page-actions"><a class="btn btn-primary btn-lg" href="{{ url_for('planning.board', company_id=company_id, fix=1) }}">Fix late orders</a></div>{% endif %}
 </div>
 
 <ul class="big-three" aria-label="The factory in three numbers">
   <li><a href="{{ url_for('planning.board' if planning else 'insights.board', company_id=company_id) }}"><strong>{{ b.on_time }}<small> of {{ b.orders }}</small></strong><span>orders on time</span></a></li>
-  <li><a href="{{ url_for('insights.costs', company_id=company_id) }}"><strong>{{ rupees(b.period.total) if b.period else '—' }}</strong><span>lost in 7 days <em>estimate</em></span></a></li>
+  <li><a href="{{ url_for('insights.costs', company_id=company_id) }}"><strong>{{ rupees(b.period.total) if b.period else '—' }}</strong><em>estimate</em><span>lost in 7 days{% if b.period and b.period.total %}, mostly {{ b.period.shares[0][1]|lower }}{% endif %}</span></a></li>
   <li><a href="{{ url_for('insights.board', company_id=company_id) }}"><strong>{% if b.period and b.period.efficiency is not none %}{{ b.period.efficiency|round|int }}%{% else %}—{% endif %}</strong><span>sewing efficiency</span></a></li>
 </ul>
 
 <div class="today-stage">{% include 'factory/_iso_stage.html' %}</div>
-<p class="stage-hint">Click a building to go in. <span class="live-dot" aria-hidden="true"></span> <span data-map-updated>Live</span></p>
+<p class="stage-hint"><span><span class="for-mouse">Click</span><span class="for-touch">Tap</span> a building to go in.</span> <span class="live-dot" aria-hidden="true"></span> <span data-map-updated>Live</span></p>
 
+<div class="today-two">
 {% if b.actions %}
 <section aria-labelledby="first-heading">
   <h2 id="first-heading">What to do first</h2>
@@ -29,6 +30,18 @@
   </ol>
 </section>
 {% endif %}
+{% if b.period and b.period.total %}
+<section class="money-went" aria-labelledby="money-heading">
+  <h2 id="money-heading">Where the {{ rupees(b.period.total) }} went</h2>
+  <ul class="cost-causes">
+    {% for key, name, how, money, share in b.period.shares %}
+    <li{% if loop.first %} class="is-most"{% endif %}><div class="cost-line"><span>{{ name }}</span><b>{{ rupees(money) }}</b></div><span class="load-track"><span class="load-bar lb-{{ share|level }}"></span></span></li>
+    {% endfor %}
+  </ul>
+  <p class="fine-print">An estimate from what was recorded on the floor in the last 7 days. <a href="{{ url_for('insights.costs', company_id=company_id) }}">See how it is worked out</a></p>
+</section>
+{% endif %}
+</div>
 {% if can_preview %}{% include '_role_preview.html' %}{% endif %}
 <script src="{{ url_for('static', filename='iso.js') }}" defer></script>
 {% endblock %}

@@ -70,6 +70,7 @@ def test_today_leads_with_late_orders_and_the_live_factory(factory, client):  # 
     db.session.commit()
     page = client.get(f"/companies/{company_id}/home").text
     assert "1 order needs you today" in page and "will finish 2 days late" in page
+    assert f"/companies/{company_id}/factory/planning?fix=1" in page
 
 
 def test_loss_estimate_adds_up_and_matches_the_dashboard(floor, client):  # noqa: F811
@@ -177,3 +178,65 @@ def test_preview_lists_every_other_date_that_moves(factory, client):  # noqa: F8
     was = db.session.get(ProductionOrder, first.id).planned_finish_on
     assert [m["reference"] for m in moved] == ["PO-1"]
     assert moved[0]["was"] == was.strftime("%d %b") != moved[0]["now"]
+
+
+def test_late_orders_lead_the_board_and_floor_orders_stay_out_of_the_lanes(factory, client):  # noqa: F811
+    company_id = factory.company_id
+    late = planning.save_order(
+        company_id, order_values(factory, "PO-LATE", days=60, priority=4), today=local_today()
+    )
+    running = planning.save_order(
+        company_id, order_values(factory, "PO-RUN", days=90, priority=1), today=local_today()
+    )
+    late = db.session.get(ProductionOrder, late.id)
+    late.ex_factory_on = late.planned_finish_on - timedelta(days=1)
+    db.session.get(ProductionOrder, running.id).status = "released"
+    db.session.commit()
+    login(client)
+    page = client.get(f"/companies/{company_id}/factory/planning").text
+    column, lanes = page.split('class="plan-lane drop-zone"', 1)
+    assert "PO-LATE" in column.split("late-lane")[1] and "data-plan-fix" in column
+    lanes, floor_part = lanes.split("already on the floor")
+    assert "PO-LATE" not in lanes and "PO-RUN" not in lanes and "PO-RUN" in floor_part
+
+
+def test_fix_suggests_a_move_that_works_and_saves_nothing(factory, client):  # noqa: F811
+    company_id = factory.company_id
+    first = planning.save_order(
+        company_id, order_values(factory, "PO-1", days=400, quantity=20000), today=local_today()
+    )
+    second = planning.save_order(
+        company_id,
+        order_values(factory, "PO-2", days=401, quantity=20000, priority=4),
+        today=local_today(),
+    )
+    login(client)
+    url = f"/companies/{company_id}/factory/planning/fix.json"
+    assert client.get(url).status_code == 404  # nothing is late
+    alone = db.session.get(ProductionOrder, first.id).planned_finish_on
+    order = db.session.get(ProductionOrder, second.id)
+    was, version = order.planned_finish_on, order.version
+    assert was > alone
+    order.ex_factory_on = was - timedelta(days=1)
+    db.session.commit()
+    found = client.get(url).get_json()
+    assert found["reference"] == "PO-2" and found["was_slack"] == -1
+    assert found["slack"] >= 0 and found["newly_late"] == []
+    db.session.expire_all()
+    order = db.session.get(ProductionOrder, second.id)
+    assert (order.planned_finish_on, order.priority) == (was, 4)
+
+
+def test_today_shows_where_the_money_went(floor, client):  # noqa: F811
+    company_id = floor.company_id
+    shopfloor.record_output(company_id, floor.center.id, hour_values(floor.order), today=TODAY)
+    with client.application.test_request_context():
+        period = value.periods(
+            company_id, [(TODAY - timedelta(days=6), TODAY)], value.rates(company_id)
+        )[0]
+    assert sum(period.rejected.values()) == period.rejects
+    assert sum(period.repaired.values()) == period.defective
+    login(client)
+    page = client.get(f"/companies/{company_id}/home").text
+    if period.total:
+        assert "Where the Rs" in page and "mostly" in page
