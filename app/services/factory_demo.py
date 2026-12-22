@@ -999,7 +999,9 @@ DOWNTIME_REASONS = [
     ("OTH", "Other", "other", "operator"),
 ]
 # How each line performs against its plan in the fictional history (1.00 = on plan).
-LINE_FORM = {"QIE2-L03": 0.78, "PARK-L06": 0.86, "PARK-L05": 1.04, "SUN-L02": 0.93}
+LINE_FORM = {"QIE2-L03": 0.78, "PARK-L06": 0.86, "PARK-L05": 1.12, "SUN-L02": 0.93}
+# The other lines take turns: most keep to plan, some fall behind.
+USUAL_FORM = (1.09, 1.12, 0.96, 1.1, 1.07)
 
 
 def _pace(code, hour, day_index):
@@ -1073,7 +1075,7 @@ def seed_floor(organization, member, today=None):
     yesterday = days[-2]
     logs = stops = 0
     first_log = None
-    for line_id, balance in current.items():
+    for number, (line_id, balance) in enumerate(current.items()):
         line = lines.get(line_id)
         bulletin = bulletins.get(balance.bulletin_id)
         order = by_style.get(bulletin.style_id) if bulletin else None
@@ -1083,7 +1085,7 @@ def seed_floor(organization, member, today=None):
         minutes = balancing.productive_minutes(patterns[line.shift_pattern_id])
         hours = int(minutes // 60)
         per_hour = per_day / minutes * 60
-        form = Decimal(str(LINE_FORM.get(line.code, 0.97)))
+        form = Decimal(str(LINE_FORM.get(line.code, USUAL_FORM[number % len(USUAL_FORM)])))
         for day_index, day in enumerate(days):
             last_hour = hours if day != today else min(5, hours)
             for hour in range(1, last_hour + 1):
@@ -1207,8 +1209,9 @@ def seed_floor(organization, member, today=None):
             batch_rolls.append(roll)
             rolls += 1
         # Fresh greige rolls, still waiting for a dye vessel.
+        fresh = []
         for number in range(13, 29):
-            db.session.add(
+            fresh.append(
                 KnitRoll(
                     organization_id=company_id,
                     roll_number=f"R{prefix}-{number:03d}",
@@ -1220,10 +1223,11 @@ def seed_floor(organization, member, today=None):
                 )
             )
             rolls += 1
+        db.session.add_all(fresh)
         db.session.flush()
         if vessel is None:
             continue
-        status = "passed" if index < 2 else "dyeing"
+        early = order.reference not in RELEASED  # running for days: its fabric is already cut
         started = current_time() - timedelta(days=2, hours=index * 3)
         loaded = []
         for roll in batch_rolls[:10]:
@@ -1237,34 +1241,50 @@ def seed_floor(organization, member, today=None):
             production_order_id=order.id,
             colour=order.colour,
             recipe_reference=f"RCP-{prefix[-3:]}-{order.colour[:3].upper()}",
-            status=status,
+            status="passed",
             started_at=started,
-            finished_at=started + timedelta(hours=7) if status == "passed" else None,
+            finished_at=started + timedelta(hours=7),
         )
         db.session.add(batch)
         db.session.flush()
         for roll in loaded:
             roll.dye_batch_id = batch.id
         batches += 1
-        if status != "passed":
-            continue
+        if index in (3, 4):  # two orders have their next batch in the dye house now
+            second = DyeBatch(
+                organization_id=company_id,
+                batch_number=f"DB-{prefix}-2",
+                machine_id=vessels[(index + len(traced_first)) % len(vessels)].id,
+                production_order_id=order.id,
+                colour=order.colour,
+                recipe_reference=batch.recipe_reference,
+                status="dyeing",
+                started_at=current_time() - timedelta(hours=index),
+            )
+            db.session.add(second)
+            db.session.flush()
+            for roll in fresh[:6]:
+                roll.dye_batch_id = second.id
+            batches += 1
+        sewing = [
+            lines[line_id]
+            for line_id, balance in current.items()
+            if line_id in lines
+            and balance.bulletin_id in bulletins
+            and bulletins[balance.bulletin_id].style_id == order.style_id
+        ]
         count = 0
         for lay in (1, 2):
             for size, share in sizes:
-                pieces = int(360 * share)
+                pieces = int((600 if early else 360) * share)
                 for chunk in range(0, pieces, 30):
                     count += 1
-                    state = "sewn" if lay == 1 and count % 4 else ("issued" if lay == 1 else "cut")
-                    line = next(
-                        (
-                            lines[lid]
-                            for lid, b in current.items()
-                            if lid in lines
-                            and bulletins.get(b.bulletin_id)
-                            and bulletins[b.bulletin_id].style_id == order.style_id
-                        ),
-                        None,
+                    state = (
+                        "sewn"
+                        if lay == 1 and count % 4
+                        else ("issued" if lay == 1 or early else "cut")
                     )
+                    line = sewing[count % len(sewing)] if sewing else None
                     if line is None:
                         state = "cut"
                     issued_at = current_time() - timedelta(hours=20) if state != "cut" else None

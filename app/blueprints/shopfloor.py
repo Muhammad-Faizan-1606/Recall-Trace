@@ -89,6 +89,34 @@ def styles_by_order(company_id, orders):
     }
 
 
+def line_now(company_id, line, day):
+    """What the next entry on a line most likely is: its hour, order, people and plan."""
+    figures = shopfloor.line_day(company_id, line.id, day)
+    balance, style, per_hour, planned, slots = shopfloor.line_targets(company_id, [line])[line.id]
+    orders = shopfloor.running_orders(company_id)
+    logged = {row.hour for _, row, _ in figures.hours}
+    last = figures.hours[-1][1] if figures.hours else None
+    stations = None
+    if balance is not None:
+        stations = balancing.summaries(company_id, [balance]).get(balance.id, (None,))[0]
+    return {
+        "figures": figures,
+        "balance": balance,
+        "slots": slots,
+        "style": style,
+        "per_hour": per_hour,
+        "planned": planned,
+        "orders": orders,
+        "last": last,
+        "next_hour": next((h for h in range(1, 25) if h not in logged), None),
+        "default_order": last.production_order_id
+        if last
+        else next((o.id for o in orders if style is not None and o.style_id == style.id), None),
+        "default_operators": last.operators if last else (stations or 20),
+        "target_so_far": expected(figures, per_hour),
+    }
+
+
 def expected(day_figures, per_hour):
     """Pieces the plan expected for the minutes actually logged."""
     if per_hour is None:
@@ -146,6 +174,12 @@ def floor(company_id):
         total=total,
         reporting=reporting,
         lines=len(lines),
+        behind=sum(
+            1
+            for items in grouped.values()
+            for _, figures, target, *_ in items
+            if figures.efficiency is not None and figures.efficiency < target[3] - 5
+        ),
         fallback=fallback,
         dhu_limit=linequality.DHU_LIMIT,
         **ctx,
@@ -160,9 +194,9 @@ def line_day(company_id, line_id):
     if line.department != "sewing":
         abort(404)
     day = chosen_day()
-    figures = shopfloor.line_day(company_id, line.id, day)
-    balance, style, per_hour, planned, slots = shopfloor.line_targets(company_id, [line])[line.id]
-    orders = shopfloor.running_orders(company_id)
+    now = line_now(company_id, line, day)
+    figures, orders, next_hour = now["figures"], now["orders"], now["next_hour"]
+    default_order, balance, slots = now["default_order"], now["balance"], now["slots"]
     styles = styles_by_order(company_id, orders)
     reasons = db.session.scalars(
         select(DowntimeReason)
@@ -179,11 +213,6 @@ def line_day(company_id, line_id):
         .order_by(Machine.asset_tag)
     ).all()
     logged = {row.hour for _, row, _ in figures.hours}
-    next_hour = next((h for h in range(1, 25) if h not in logged), None)
-    last = figures.hours[-1][1] if figures.hours else None
-    stations = None
-    if balance is not None:
-        stations = balancing.summaries(company_id, [balance]).get(balance.id, (None,))[0]
     order_names = (
         {
             o.id: o
@@ -199,12 +228,6 @@ def line_day(company_id, line_id):
         if figures.hours
         else {}
     )
-    default_order = (
-        last.production_order_id
-        if last
-        else next((o.id for o in orders if style is not None and o.style_id == style.id), None)
-    )
-    target_so_far = expected(figures, per_hour)
     quality = linequality.line_day(company_id, line.id, day)
     operations = linequality.order_operations(company_id, default_order) if default_order else []
     return render_template(
@@ -215,9 +238,9 @@ def line_day(company_id, line_id):
         today=local_today(),
         figures=figures,
         balance=balance,
-        style=style,
-        per_hour=per_hour,
-        planned=planned,
+        style=now["style"],
+        per_hour=now["per_hour"],
+        planned=now["planned"],
         slots=range(
             1,
             (
@@ -232,7 +255,7 @@ def line_day(company_id, line_id):
         order_styles=styles,
         order_names=order_names,
         default_order=default_order,
-        default_operators=last.operators if last else (stations or 20),
+        default_operators=now["default_operators"],
         next_hour=next_hour,
         quality=quality,
         operations=operations,
@@ -243,13 +266,20 @@ def line_day(company_id, line_id):
         dhu_limit=linequality.DHU_LIMIT,
         reasons=reasons,
         machines=machines,
-        target_so_far=target_so_far,
+        target_so_far=now["target_so_far"],
         hundred=Decimal(100),
         **ctx,
     )
 
 
-def _back_to_line(company_id, line_id, day):
+def _back_to_line(company_id, line_id, day, saved=True):
+    # The phone screens (blueprints/record.py) post here too and return to themselves.
+    what = request.form.get("after")
+    if what in ("hour", "stop", "check"):
+        args = {"company_id": company_id, "line_id": line_id}
+        if saved:
+            return redirect(url_for("record.line", **args), 303)
+        return redirect(url_for("record.screen", what=what, **args), 303)
     return redirect(
         url_for("shopfloor.line_day", company_id=company_id, line_id=line_id, day=day), 303
     )
@@ -260,16 +290,18 @@ def _back_to_line(company_id, line_id, day):
 def output_new(company_id, line_id):
     _record_guard(company_id)
     values = request.form.to_dict()
+    saved = True
     try:
         row = shopfloor.record_output(company_id, line_id, values)
     except DomainError as exc:
+        saved = False
         flash(str(exc), "danger")
     else:
         alerts.scan_quietly(company_id)
         flash(
             f"Hour {row.hour} recorded: {row.good_pieces:,} good, {row.rejects} rejects.", "success"
         )
-    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat())
+    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat(), saved)
 
 
 @bp.post("/floor/<uuid:line_id>/downtime")
@@ -277,14 +309,16 @@ def output_new(company_id, line_id):
 def downtime_new(company_id, line_id):
     _record_guard(company_id)
     values = request.form.to_dict()
+    saved = True
     try:
         row = shopfloor.record_downtime(company_id, line_id, values)
     except DomainError as exc:
+        saved = False
         flash(str(exc), "danger")
     else:
         alerts.scan_quietly(company_id)
         flash(f"{row.minutes} minutes of downtime recorded.", "success")
-    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat())
+    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat(), saved)
 
 
 @bp.route("/floor/output/<uuid:log_id>", methods=["GET", "POST"])
@@ -748,9 +782,11 @@ def bundle_step(company_id, bundle_id, step):
 def check_new(company_id, line_id):
     _record_guard(company_id, linequality.CHECKERS)
     values = request.form.to_dict()
+    saved = True
     try:
         check = linequality.record_check(company_id, line_id, values)
     except DomainError as exc:
+        saved = False
         flash(str(exc), "danger")
     else:
         alerts.scan_quietly(company_id)
@@ -760,7 +796,7 @@ def check_new(company_id, line_id):
             f"defects in {check.pieces_checked} pieces (DHU {dhu:.1f}).",
             "success",
         )
-    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat())
+    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat(), saved)
 
 
 @bp.route("/floor/quality/<uuid:check_id>", methods=["GET", "POST"])

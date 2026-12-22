@@ -1,0 +1,4 @@
+{# English with Urdu beside it; a phrase without a translation shows in English alone. #}
+{% macro both(text, key=None) %}<span>{{ text }}</span>{% set u = (key or text)|ur %}{% if u %}<span class="ur" lang="ur" dir="rtl">{{ u }}</span>{% endif %}{% endmacro %}
+{% macro line_bar(line, company_id, back) %}<p class="record-line"><a href="{{ back }}" aria-label="Back">←</a><strong>{{ line.name }}</strong><span>{{ line.code }}</span><a class="record-other" href="{{ url_for('record.lines', company_id=company_id, choose=1) }}">Change line</a></p>{% endmacro %}
+{% macro hidden(action_form, today, what) %}{{ action_form.hidden_tag() }}<input type="hidden" name="day" value="{{ today.isoformat() }}"><input type="hidden" name="after" value="{{ what }}">{% endmacro %}

@@ -164,6 +164,9 @@ def menu(company_id):
             sees("floor") and page(
                 "Shop floor", "monitor-smartphone", "shopfloor.floor", factory + "floor"
             ),
+            sees("floor") and shows("factory.record", "quality.inspect") and page(
+                "Record", "clipboard-check", "record.lines", factory + "record"
+            ),
             sees("floor") and page(
                 "Batch cards", "tag", "shopfloor.bundles",
                 factory + "rolls", factory + "dye-batches", factory + "bundles",

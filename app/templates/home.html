@@ -12,7 +12,7 @@
 {% if tiles %}
 <ul class="tiles" aria-label="What would you like to do?">
   {% for title, about, glyph, href in tiles %}
-  <li><a class="tile" href="{{ href }}"><span class="tile-icon">{{ icon(glyph) }}</span><span class="tile-text"><strong>{{ title }}</strong><span>{{ about }}</span></span></a></li>
+  <li><a class="tile" href="{{ href }}"><span class="tile-icon">{{ icon(glyph) }}</span><span class="tile-text"><strong>{{ title }}</strong>{% if title|ur %}<span class="ur" lang="ur" dir="rtl">{{ title|ur }}</span>{% endif %}<span>{{ about }}</span></span></a></li>
   {% endfor %}
 </ul>
 {% else %}

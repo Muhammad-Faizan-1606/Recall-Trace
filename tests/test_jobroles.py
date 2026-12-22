@@ -82,7 +82,7 @@ def test_menu_and_home_follow_the_job(roles, client):
     landing = client.get(f"{base}/overview")
     assert landing.status_code == 303 and landing.headers["Location"].endswith("/home")
     home = client.get(f"{base}/home")
-    assert "Record hourly output" in home.text and "Scan a bundle" in home.text
+    assert "Record an hour" in home.text and "Scan a bundle" in home.text
     assert "Planning board" not in home.text and "Report a breakdown" not in home.text
     assert "Team and access" not in home.text and "See what each job sees" not in home.text
 

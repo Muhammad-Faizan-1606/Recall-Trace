@@ -15,6 +15,8 @@
 @font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url("vendor/fonts/poppins-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap; src: url("vendor/fonts/poppins-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url("vendor/fonts/poppins-latin-600-normal.woff2") format("woff2"); }
+/* Downloaded only by pages that show Urdu. */
+@font-face { font-family: "Noto Nastaliq Urdu"; font-style: normal; font-weight: 600; font-display: swap; src: url("vendor/fonts/noto-nastaliq-urdu-arabic-600-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
 
 /* ---------- Tokens ---------- */
 :root {
@@ -3015,7 +3017,7 @@ a.report-name:hover { color: var(--link); text-decoration: underline; }
 .iso-unit { font-family: var(--body, inherit); font-size: 11.5px; font-weight: 500; fill: var(--muted); }
 
 /* ---------- Orders: late column, and the before and after of a move ---------- */
-.plan-lanes.has-late:not(.has-five) { grid-template-columns: repeat(4, minmax(14rem, 1fr)); }
+.plan-lanes.has-late:not(.has-five) { grid-template-columns: repeat(4, minmax(15.25rem, 1fr)); }
 .plan-lanes.has-five { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(12.5rem, 1fr); }
 .late-lane { background: var(--bad-wash); }
 .late-lane .lane-head strong { color: var(--bad); }
@@ -3057,3 +3059,111 @@ a.report-name:hover { color: var(--link); text-decoration: underline; }
   .plan-drawer-actions .btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .plan-card.is-tentative, .plan-result:not([hidden]), .trip-after strong.is-landed { animation: none; } }
+@media (max-width: 960px) { .crumbs li:first-child { display: none; } }
+
+/* ---------- Recording at the line: one question a screen, sized for a thumb ---------- */
+.ur { font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif; font-weight: 600; line-height: 2.1; }
+.tile .ur { font-size: .9375rem; color: var(--ink); }
+.record-page { width: 100%; max-width: 30rem; margin: 0 auto; }
+.record-page.is-wide { max-width: 56rem; }
+.record-line { display: flex; align-items: center; gap: .625rem; margin: 0 0 1rem; max-width: none; }
+.record-line > a:first-child { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 1.25rem; text-decoration: none; }
+.record-line strong { font-family: var(--display); font-size: 1.125rem; }
+.record-line span { color: var(--muted); font-size: .8125rem; }
+.record-other { margin-left: auto; padding: .625rem 0; font-size: .875rem; font-weight: 600; }
+.record-ask, .record-ask label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; width: 100%; margin: 0 0 .5rem; font-family: var(--display); font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+.record-ask label { margin: 0; }
+.record-ask .ur { font-size: 1.1875rem; font-weight: 600; line-height: 2; margin-left: auto; }
+.record-ask.is-small { font-size: 1.125rem; } .record-ask.is-small .ur { font-size: 1rem; }
+.record-page fieldset > legend.record-ask { padding: 0; background: none; color: var(--ink); letter-spacing: normal; text-transform: none; font-size: 1.25rem; font-weight: 700; margin: 0 0 .625rem; }
+.record-page fieldset > legend.record-ask.is-small { font-size: 1.0625rem; }
+.record-page fieldset { margin: 0 0 1.25rem; padding: 0; border: 0; min-width: 0; }
+.record-sub { margin: 0 0 .75rem; color: var(--muted); }
+.record-site { margin: 1rem 0 .5rem; font-size: 1rem; }
+.record-lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .625rem; margin: 0; padding: 0; list-style: none; }
+.record-lines a { display: grid; justify-items: center; padding: .75rem .25rem; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.record-lines a:hover { border-color: var(--coral); }
+.record-lines strong { font-family: var(--display); font-size: 1.75rem; line-height: 1.1; }
+.record-lines span, .record-lines small { color: var(--muted); font-size: .75rem; }
+.record-today { margin: 0 0 1.5rem; padding: 1rem 1.125rem; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.record-today p { margin: 0 0 .5rem; } .record-today p strong { font-family: var(--display); font-size: 1.75rem; } .record-today p span { display: block; color: var(--muted); font-size: .875rem; }
+.record-hours { display: flex; flex-wrap: wrap; gap: .375rem; margin: .875rem 0 0; padding: 0; list-style: none; }
+.record-hours li { display: grid; justify-items: center; min-width: 2.75rem; padding: .25rem .375rem; border-radius: 10px; background: var(--good-wash); font-weight: 600; }
+.record-hours li.is-low { background: var(--hold-wash); }
+.record-hours small { color: var(--muted); font-size: .6875rem; font-weight: 500; }
+.record-choices { display: grid; gap: .75rem; margin: 0 0 1.25rem; }
+.record-choice { display: flex; align-items: center; gap: .875rem; min-height: 84px; padding: .5rem 1.25rem; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); font-size: 1.125rem; font-weight: 600; text-decoration: none; }
+.record-choice .icon { width: 28px; height: 28px; flex: none; }
+.record-choice .ur { margin-left: auto; font-size: 1.0625rem; }
+.record-choice.is-main { background: var(--navy); border-color: var(--navy); color: var(--on-navy); }
+.record-choice:active, .record-tile:active, .record-pad button:active, .record-chips span:active { transform: scale(.97); }
+.record-number { display: block; width: 100%; height: 5rem; margin: 0 0 .75rem; border: 2px solid var(--line-strong); border-radius: 20px; background: var(--surface); color: var(--ink); font-family: var(--display); font-size: 3rem; font-weight: 700; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.record-number::-webkit-inner-spin-button, .record-step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.record-number:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus); }
+.record-same { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 52px; margin: 0 0 .75rem; padding: 0 1rem; border: 1px dashed var(--line-strong); border-radius: 16px; background: none; color: var(--ink); font-size: .9375rem; }
+.record-same[hidden] { display: none; }
+.record-same b { margin-left: auto; font-family: var(--display); font-size: 1.25rem; }
+.record-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0 0 1rem; }
+.record-pad[hidden] { display: none; }
+.record-pad button { min-height: 56px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font-family: var(--display); font-size: 1.5rem; font-weight: 600; touch-action: manipulation; }
+.record-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; }
+.record-row label { display: grid; font-weight: 600; } .record-row .ur { font-size: .9375rem; }
+.record-step { display: flex; align-items: center; gap: .5rem; }
+.record-step button { width: 52px; height: 52px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); color: var(--ink); font-size: 1.5rem; touch-action: manipulation; }
+.record-step button[hidden] { display: none; }
+.record-step input { width: 4.5rem; height: 52px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font-family: var(--display); font-size: 1.375rem; font-weight: 700; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.record-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .5rem; }
+.record-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
+.record-tiles label { display: block; margin: 0; }
+.record-tiles input, .record-chips input { position: absolute; opacity: 0; pointer-events: none; }
+.record-tile { position: relative; display: grid; align-content: center; justify-items: center; width: 100%; height: 100%; min-height: 84px; padding: .375rem .625rem; border: 2px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); font-size: .9375rem; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer; touch-action: manipulation; }
+.record-tile .ur, .record-chips .ur { font-size: .9375rem; }
+.record-tile:disabled { opacity: .45; }
+.record-tiles input:checked + .record-tile, .record-chips input:checked + span { border-color: var(--navy); background: var(--navy); color: var(--on-navy); }
+.record-tiles input:focus-visible + .record-tile, .record-chips input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.record-count { position: relative; }
+.record-count.is-on .record-tile { border-color: var(--bad); background: var(--bad-wash); }
+.record-count b { position: absolute; top: -8px; right: -6px; display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 .375rem; border-radius: 999px; background: var(--bad); color: var(--surface); font-family: var(--display); font-size: 1rem; animation: trip-land .3s var(--spring) both; }
+.record-count b[hidden] { display: none; }
+.record-less { position: absolute; left: -4px; bottom: -4px; width: 44px; height: 44px; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 1.25rem; }
+.record-less[hidden] { display: none; }
+.record-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr)); gap: .5rem; }
+.record-chips.is-two { grid-template-columns: repeat(2, 1fr); }
+.record-chips label { margin: 0; }
+.record-chips label > span { display: grid; place-items: center; align-content: center; min-height: 56px; border: 2px solid var(--line); border-radius: 16px; background: var(--surface); font-family: var(--display); font-size: 1.125rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.record-chips.is-two label > span { font-size: .9375rem; padding: .25rem; }
+.record-save { position: sticky; bottom: 0; z-index: 5; margin: 1rem 0 0; padding: .75rem 0; background: linear-gradient(to top, var(--bg) 75%, transparent); }
+.record-save .btn { display: flex; align-items: center; justify-content: center; gap: .875rem; width: 100%; min-height: 64px; border-radius: 20px; font-size: 1.25rem; }
+.record-save .ur { font-size: 1.125rem; line-height: 1.8; }
+@media (prefers-reduced-motion: reduce) { .record-count b { animation: none; } }
+
+/* ---------- Sewing floor: which line needs work, and where a bundle belongs ---------- */
+.floor-line { grid-template-columns: 210px minmax(0, 1fr) 92px; transition: box-shadow .15s var(--ease), transform .15s var(--ease), opacity .2s, border-color .2s; }
+a.line-head { color: inherit; text-decoration: none; } a.line-head:hover strong { text-decoration: underline; }
+.line-head strong { display: flex; align-items: center; gap: .5rem; font-size: 1rem; }
+.line-head em { padding: .0625rem .5rem; border-radius: 999px; background: var(--hold-wash); color: var(--hold); font-family: var(--font); font-size: .75rem; font-style: normal; font-weight: 600; }
+.line-head .load-track { margin: .25rem 0 .125rem; }
+.is-behind .line-head .load-bar { background: var(--hold); }
+.line-down { color: var(--bad); font-size: .75rem; font-weight: 600; }
+.line-wip { text-align: right; line-height: 1.3; } .line-wip strong { display: block; color: var(--ink); font-family: var(--display); font-size: 1.125rem; }
+.line-wip.is-low strong { color: var(--bad); }
+.is-holding .floor-line:not(.is-match) { opacity: .5; }
+.is-holding .floor-line.is-match { border-color: var(--good); box-shadow: 0 0 0 2px var(--good), var(--card-shadow); }
+.is-holding .floor-line.is-match .line-belt::after { content: "Same style"; position: absolute; right: .625rem; top: -.625rem; padding: .125rem .625rem; border-radius: 999px; background: var(--good); color: var(--surface); font-size: .75rem; font-weight: 600; }
+.floor-line.is-target, .is-holding .floor-line.is-target { opacity: 1; box-shadow: 0 0 0 3px var(--coral); }
+.bundle-box.is-landing { animation: bundle-land .6s var(--spring) both; }
+@keyframes bundle-land { from { opacity: 0; transform: translateY(-42px) rotate(-10deg) scale(1.15); } }
+.floor-dock.is-bump { animation: dock-bump .5s var(--spring); }
+@keyframes dock-bump { 40% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .bundle-box.is-landing, .floor-dock.is-bump { animation: none; } }
+@media (max-width: 640px) {
+  .record-line { margin-bottom: .5rem; }
+  .record-ask, .record-ask label { font-size: 1.25rem; gap: 0 .5rem; }
+  .record-ask .ur { font-size: 1.0625rem; }
+  .record-ask.is-small .ur { font-size: .9375rem; }
+  .record-sub { margin-bottom: .5rem; }
+  .record-number { height: 3.75rem; margin-bottom: .5rem; font-size: 2.25rem; }
+  .record-same { min-height: 46px; margin-bottom: .5rem; }
+  .record-pad { gap: .375rem; margin-bottom: .75rem; } .record-pad button { min-height: 48px; }
+  .record-save { margin-top: .5rem; padding: .5rem 0; } .record-save .btn { min-height: 56px; }
+}

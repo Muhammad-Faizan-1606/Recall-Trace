@@ -309,6 +309,15 @@ def floor_data(company_id):
         abort(404)
     data = factorymap.floor(company_id, site_id)
     data["can_move"] = allowed(company_id, "factory.record")
+    # Where a tap on a line leads: the recording screen for people who record, else its day.
+    records = allowed(company_id, "factory.record")
+    if jobroles.sees(company_id, "floor"):
+        for line in data["lines"]:
+            line["href"] = url_for(
+                "record.line" if records else "shopfloor.line_day",
+                company_id=company_id,
+                line_id=line["id"],
+            )
     response = jsonify(data)
     response.headers["Cache-Control"] = "no-store"
     return response

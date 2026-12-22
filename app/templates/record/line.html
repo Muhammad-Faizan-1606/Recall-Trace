@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from 'record/_both.html' import both, line_bar %}
+{% block title %}{{ line.name }} · Record{% endblock %}
+{% block place_tabs %}{% endblock %}
+{% block content %}
+{% set day = now.figures %}
+<div class="record-page">
+  {{ line_bar(line, company_id, landing_for(company_id)) }}
+  <section class="record-today" aria-label="Today on this line">
+    <p><strong>{{ '{:,}'.format(day.good) }}</strong> good pieces today{% if now.target_so_far %}<span>of {{ '{:,}'.format(now.target_so_far|round|int) }} planned so far</span>{% endif %}</p>
+    {% if now.target_so_far %}<span class="load-track"><span class="load-bar lb-{{ [day.good / now.target_so_far * 100, 100]|min|level }}"></span></span>{% endif %}
+    {% if hours %}<ol class="record-hours" aria-label="Good pieces each hour">{% for hour, good, low in hours %}<li{% if low %} class="is-low"{% endif %}><small>{{ hour }}</small>{{ good }}</li>{% endfor %}</ol>{% endif %}
+  </section>
+  <h1 class="record-ask">{{ both('What do you want to record?') }}</h1>
+  <div class="record-choices">
+    {% if can_record %}
+    <a class="record-choice is-main" href="{{ url_for('record.screen', company_id=company_id, line_id=line.id, what='hour') }}">{{ icon('clipboard-check') }}{{ both('Record an hour') }}</a>
+    <a class="record-choice" href="{{ url_for('record.screen', company_id=company_id, line_id=line.id, what='stop') }}">{{ icon('alert-triangle') }}{{ both('Line stopped') }}</a>
+    {% endif %}
+    {% if can_check %}<a class="record-choice" href="{{ url_for('record.screen', company_id=company_id, line_id=line.id, what='check') }}">{{ icon('shield-check') }}{{ both('Quality check') }}</a>{% endif %}
+  </div>
+  <p><a href="{{ url_for('shopfloor.line_day', company_id=company_id, line_id=line.id) }}">See or correct today's entries</a></p>
+</div>
+{% endblock %}

@@ -415,3 +415,13 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **The search box in the top bar searches orders on the Orders page.** Two search boxes on one screen asked people to choose. Ctrl K still reaches every page.
 - **Labels on the 3D map stand on posts behind the roofs, and every number has a unit.** Pins sit on open ground, so no building is covered.
 - **The demo factory has a full week of output on all 38 lines.** Five more orders are already running, planned some days earlier, so knitting, sewing and the plan have work today. All of it is fictional.
+
+## 23 December 2026 — Calmer screens, round 2: the Floor and phone recording
+
+- **Recording has one screen per question, in English with Urdu beside it.** The screens under `/factory/record` post to the same routes as the line page, so the rules, permissions and correction history are shared. The full forms stay on the line page for corrections and unusual cases.
+- **The good-piece count is never filled in.** "Same as last hour" is a button a person has to press, because a suggested number that is saved by habit is a false record.
+- **The line used last is remembered in the signed-in session,** so a supervisor who stays at one line goes straight to the question. "Change line" is always in reach.
+- **Urdu lives in `app/urdu.py`** as one list of phrases. A phrase without a translation shows in English alone. The wording still needs a check by someone who reads Urdu on a factory floor.
+- **The Floor leads with what needs a hand.** The headline counts lines behind plan by the same rule as the line page (more than five points under planned efficiency), and each line shows how long its waiting work will last. Lines running out of work come first; the order is kept while the page is open.
+- **Dragging says where a bundle belongs, and does not forbid the rest.** Lines sewing the same style light up. The server still decides what is allowed.
+- **The numbers table is folded, not removed.** "See every line in numbers, or another day" holds it.

@@ -532,6 +532,7 @@ def floor(company_id, site_id, today=None):
             "order": order.reference if order else "",
             "style": style_codes.get(order.style_id, "") if order else "",
             "colour": order.colour if order else "",
+            "style_id": str(order.style_id) if order else "",
             "size": bundle.size,
             "pieces": bundle.pieces,
             "version": bundle.version,
@@ -545,7 +546,9 @@ def floor(company_id, site_id, today=None):
     for line in lines:
         counts = status.get(line.id, {})
         day = figures.get(line.id)
-        style = targets.get(line.id, (None, None))[1]
+        _, style, per_hour, planned, _ = targets.get(line.id, (None, None, None, None, None))
+        minutes = sum(row.minutes for _, row, _ in day.hours) if day else 0
+        waiting = sum(b.pieces for b in on_line.get(line.id, []))
         result.append(
             {
                 "id": str(line.id),
@@ -555,11 +558,16 @@ def floor(company_id, site_id, today=None):
                 "idle": counts.get("idle", 0),
                 "down": counts.get("maintenance", 0),
                 "style": style.code if style else "",
+                "style_id": str(style.id) if style else "",
                 "good": day.good if day else 0,
+                # Pieces the plan expected for the hours recorded so far.
+                "plan": round(per_hour * minutes / 60) if per_hour and minutes else None,
+                "behind": bool(day and day.efficiency is not None and day.efficiency < planned - 5),
+                "hours_left": round(float(waiting / per_hour), 1) if per_hour else None,
                 "efficiency": round(float(day.efficiency), 1)
                 if day and day.efficiency is not None
                 else None,
-                "pieces_on_line": sum(b.pieces for b in on_line.get(line.id, [])),
+                "pieces_on_line": waiting,
                 "bundles": [box(b) for b in on_line.get(line.id, [])[:MAX_BOXES]],
             }
         )

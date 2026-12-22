@@ -73,7 +73,7 @@
     {% if company is defined and previewing(company_id) %}<form class="preview-strip" method="post" action="{{ url_for('home.preview', company_id=company_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><span>{{ icon('monitor-smartphone') }} Previewing as <strong>{{ previewing(company_id) }}</strong>: the menu and home page show only what this job sees.</span><button class="btn btn-sm btn-outline-secondary" type="submit" name="role" value="">Back to my own view</button></form>{% endif %}
     {% if config.get('SCANNER_MODE') == 'unconfigured' %}<p class="notice-strip" role="note">University demonstration deployment: malware scanning is not configured, so every uploaded evidence file stays quarantined and cannot be downloaded or accepted.</p>{% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="alert alert-{{ category }}" role="status">{{ message }}</div>{% endfor %}{% endwith %}
-    {% if company is defined %}{% for place in places if place.current and place.pages|length > 1 %}
+    {% block place_tabs %}{% if company is defined %}{% for place in places if place.current and place.pages|length > 1 %}
     <nav class="place-tabs" aria-label="{{ place.label }}">
       {% for page in place.tabs %}<a href="{{ page.href }}"{% if page.current %} aria-current="page"{% endif %}>{{ page.label }}</a>{% endfor %}
       {% if place.rest %}{% set here = place.rest|selectattr('current')|first %}
@@ -81,7 +81,7 @@
         <ul>{% for page in place.rest %}<li><a href="{{ page.href }}"{% if page.current %} aria-current="page"{% endif %}>{{ icon(page.icon) }}{{ page.label }}</a></li>{% endfor %}</ul>
       </details>{% endif %}
     </nav>
-    {% endfor %}{% endif %}
+    {% endfor %}{% endif %}{% endblock %}
     {% block content %}{% endblock %}
     <footer class="page-footer">{% block workspace_footer %}{{ 'Development' if config.APP_ENV != 'production' else 'Business' }} workspace. Quantities and trace scope show recorded evidence, not confirmed defects.{% endblock %}</footer>
   </main>

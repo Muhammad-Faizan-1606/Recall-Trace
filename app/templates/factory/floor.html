@@ -5,15 +5,17 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Shop floor</h1>
-    <p>Hour-by-hour output from every sewing line against its plan. Tap a line to record its hours and stops.</p>
+    <h1>{% if behind %}{{ behind }} of {{ reporting }} lines {{ "is" if behind == 1 else "are" }} behind{% elif reporting %}Every line is on plan{% else %}Nothing recorded yet{% endif %}</h1>
+    <p>{% if can_move %}Lines running out of work come first. Drag a bundle to one: lines sewing the same style light up.{% else %}Work waiting at cutting and on each line.{% endif %}</p>
   </div>
+  {% if can_record or can_check %}<div class="page-actions"><a class="btn btn-primary btn-lg" href="{{ url_for('record.lines', company_id=company_id, choose=1) }}">Record at a line</a></div>{% endif %}
 </div>
+{% if fallback %}<div class="alert alert-info" role="status">Nothing is recorded for today yet, so this shows {{ day.strftime('%A %d %b') }}, the latest day with entries.</div>{% endif %}
 {{ sewing_floor(sites, can_move, company_id) }}
 
+<details class="quiet-details"{% if request.args.get('day') %} open{% endif %}>
+<summary>See every line in numbers, or another day</summary>
 {{ day_nav('shopfloor.floor', day, today, {'company_id': company_id}) }}
-{% if fallback %}<div class="alert alert-info" role="status">Nothing is recorded for today yet, so this shows {{ day.strftime('%A %d %b') }}, the latest day with entries.</div>{% endif %}
-
 <dl class="facts">
   <div><dt>Lines reporting</dt><dd>{{ reporting }}<small class="fine-print"> of {{ lines }}</small>{{ meter(reporting, lines) }}</dd></div>
   <div><dt>Good pieces</dt><dd>{{ '{:,}'.format(total.good) }}</dd></div>
@@ -44,5 +46,6 @@
 {% else %}
 <p class="empty">No sewing lines yet.</p>
 {% endfor %}
+</details>
 <script src="{{ url_for('static', filename='floor.js') }}" defer></script>
 {% endblock %}
