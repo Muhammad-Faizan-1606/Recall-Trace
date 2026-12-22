@@ -16,7 +16,6 @@
 {% set sprite = url_for('static', filename='brand/icons.svg') %}
 {% macro brand_logo(on_navy=False) %}<a class="brand" href="{{ url_for('catalog.companies') }}">{% if on_navy %}<img class="logo" src="{{ url_for('static', filename='brand/recalltrace-logo-dark.webp') }}" width="520" height="156" alt="RecallTrace">{% else %}<img class="logo logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-logo.webp') }}" width="520" height="156" alt="RecallTrace"><img class="logo logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-logo-dark.webp') }}" width="520" height="156" alt="RecallTrace">{% endif %}</a>{% endmacro %}
 {% macro icon(name) %}<svg class="icon" aria-hidden="true" focusable="false"><use href="{{ sprite }}#i-{{ name }}"></use></svg>{% endmacro %}
-{% macro nav_link(href, text, glyph, match=None) %}{% set prefixes = match if (match is sequence and match is not string) else [match or href] %}{% set ns = namespace(current=request.path == href) %}{% for prefix in prefixes %}{% if request.path.startswith(prefix ~ '/') %}{% set ns.current = true %}{% endif %}{% endfor %}{% set current = ns.current %}<a class="side-link{{ ' is-current' if current }}" href="{{ href }}" title="{{ text }}"{% if current %} aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ text }}</span></a>{% endmacro %}
 {% macro brand_mark(href) %}<a class="topbar-mark" href="{{ href }}" aria-label="RecallTrace home"><img class="logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-mark.webp') }}" width="192" height="170" alt=""><img class="logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-mark-dark.webp') }}" width="192" height="170" alt=""></a>{% endmacro %}
 <body class="{{ 'has-sidebar' if company is defined else 'no-sidebar' }}{{ ' is-signin' if request and request.endpoint == 'auth.login' }}">
 <a class="visually-hidden-focusable skip-link" href="#main">Skip to content</a>
@@ -29,81 +28,15 @@
     <button class="icon-button sidebar-close" type="button" data-sidebar-close aria-label="Close menu">{{ icon('x') }}</button>
   </div>
   <a class="company-chip" href="{{ url_for('catalog.companies') }}" title="{{ company.name }}: switch company"><span class="company-initial" aria-hidden="true">{{ company.name[:1] }}</span><span><strong>{{ company.name }}</strong><small>Switch company</small></span></a>
-  <nav aria-label="Workspace sections">
-    {% set fbase = '/companies/' ~ company_id ~ '/factory/' %}
-    <div class="side-group">
-      {{ nav_link(url_for('home.index', company_id=company_id), 'Home', 'layout-dashboard') }}
-      {% if shows(company_id, 'catalog.read') %}{{ nav_link(url_for('overview.overview', company_id=company_id), 'Recall overview', 'scan-search') }}{% endif %}
-    </div>
-    {% if sees(company_id, 'dashboard') %}
-    <div class="side-group">
-      <p class="side-heading">Factory</p>
-      {{ nav_link(url_for('insights.map', company_id=company_id), 'Factory map', 'map-pin', [fbase ~ 'map']) }}
-      {{ nav_link(url_for('insights.board', company_id=company_id), 'Dashboard', 'layout-dashboard', [fbase ~ 'dashboard']) }}
-      {% set alert_count = factory_alert_count(company_id) %}<a class="side-link{{ ' is-current' if request.path.startswith(fbase ~ 'alerts') }}" href="{{ url_for('insights.listing', company_id=company_id) }}" title="Alerts"{% if request.path.startswith(fbase ~ 'alerts') %} aria-current="page"{% endif %}>{{ icon('alert-triangle') }}<span>Alerts</span>{% if alert_count %}<span class="count-pill side-count">{{ alert_count }}<span class="visually-hidden"> unresolved</span></span>{% endif %}</a>
-      {{ nav_link(url_for('clients.listing', company_id=company_id), 'Clients', 'building-2', [fbase ~ 'clients']) }}
-      {{ nav_link(url_for('planner.trend_page', company_id=company_id), 'Trends', 'trending-up', [fbase ~ 'trends']) }}
-      {{ nav_link(url_for('planner.getting_started', company_id=company_id), 'Getting started', 'compass', [fbase ~ 'getting-started']) }}
-      {% if sees(company_id, 'planning') %}
-      {{ nav_link(url_for('planning.board', company_id=company_id), 'Planning board', 'calendar', [fbase ~ 'planning']) }}
-      {{ nav_link(url_for('planning.orders', company_id=company_id), 'Production orders', 'clipboard-check', [fbase ~ 'orders']) }}
-      {{ nav_link(url_for('balancing.lines', company_id=company_id), 'Line balancing', 'ruler', [fbase ~ 'lines', fbase ~ 'balances']) }}
-      {{ nav_link(url_for('factory.overview', company_id=company_id), 'Capacity', 'layers', fbase ~ '__none__') }}
-      {{ nav_link(url_for('planner.critical_path', company_id=company_id), 'Critical path', 'flag', [fbase ~ 'critical-path']) }}
-      {{ nav_link(url_for('planner.attendance_grid', company_id=company_id), 'Attendance & OT', 'user-clock', [fbase ~ 'attendance']) }}
-      {{ nav_link(url_for('planner.adherence_week', company_id=company_id), 'Plan vs actual', 'gauge', [fbase ~ 'adherence']) }}
-      {{ nav_link(url_for('planner.risk', company_id=company_id), 'Delay risk', 'hourglass', [fbase ~ 'risk']) }}
-      {{ nav_link(url_for('planner.changeovers', company_id=company_id), 'Changeovers', 'swap', [fbase ~ 'changeovers']) }}
-      {{ nav_link(url_for('planner.optimizer_page', company_id=company_id), 'Optimizer', 'sliders', [fbase ~ 'optimizer']) }}
-      {{ nav_link(url_for('buyer.index', company_id=company_id), 'Buyer schedules', 'truck', [fbase ~ 'buyer-schedule']) }}
-      {{ nav_link(url_for('planner.rules_page', company_id=company_id), 'Planning rules', 'wrench', [fbase ~ 'rules']) }}
-      {% endif %}
-      {% if sees(company_id, 'floor') %}
-      {{ nav_link(url_for('shopfloor.floor', company_id=company_id), 'Shop floor', 'monitor-smartphone', [fbase ~ 'floor']) }}
-      {{ nav_link(url_for('shopfloor.bundles', company_id=company_id), 'Batch cards', 'tag', [fbase ~ 'rolls', fbase ~ 'dye-batches', fbase ~ 'bundles']) }}
-      {% endif %}
-      {% if sees(company_id, 'maintenance') %}{{ nav_link(url_for('maintenance.overview', company_id=company_id), 'Maintenance', 'key-round', [fbase ~ 'maintenance']) }}{% endif %}
-      {% if sees(company_id, 'machines') %}
-      {{ nav_link(url_for('factory.listing', company_id=company_id, resource='machines'), 'Machines', 'boxes') }}
-      {{ nav_link(url_for('factory.listing', company_id=company_id, resource='work-centers'), 'Work centres', 'layers') }}
-      {% endif %}
-      {% if sees(company_id, 'engineering') %}{{ nav_link(url_for('factory.listing', company_id=company_id, resource='styles'), 'Styles & SAM', 'list-checks', [fbase ~ 'styles', fbase ~ 'fabric-specs', fbase ~ 'bulletins']) }}{% endif %}
-      {% if sees(company_id, 'setup') %}{{ nav_link(url_for('factory.setup', company_id=company_id), 'Factory setup', 'database', [fbase ~ 'setup', fbase ~ 'machine-classes', fbase ~ 'shift-patterns', fbase ~ 'calendar', fbase ~ 'transit', fbase ~ 'downtime-reasons', fbase ~ 'maintenance-plans']) }}{% endif %}
-    </div>
-    {% endif %}
-    {% if shows(company_id, 'case.prepare', 'trace.run', 'case.approve', 'case.close', 'notice.prepare', 'notice.approve', 'recovery.record') %}
-    <div class="side-group">
-      <p class="side-heading">Recall</p>
-      {% if shows(company_id, 'case.prepare', 'trace.run', 'case.approve', 'case.close', 'recovery.record') %}{{ nav_link(url_for('recall.dashboard', company_id=company_id), 'Investigations', 'scan-search') }}{% endif %}
-      {% if shows(company_id, 'notice.prepare', 'notice.approve') %}{{ nav_link(url_for('notices.listing', company_id=company_id), 'Notices', 'megaphone') }}{% endif %}
-    </div>
-    {% endif %}
-    {% if shows(company_id, 'inventory.receive', 'inventory.transfer', 'inventory.dispatch', 'quality.inspect', 'quality.hold', 'quality.release') %}
-    <div class="side-group">
-      <p class="side-heading">Stock and quality</p>
-      {% if shows(company_id, 'inventory.receive', 'inventory.transfer', 'inventory.dispatch') %}{{ nav_link(url_for('operations.dashboard', company_id=company_id), 'Operations', 'boxes') }}{% endif %}
-      {% if shows(company_id, 'quality.inspect', 'quality.hold', 'quality.release') %}{{ nav_link(url_for('quality.dashboard', company_id=company_id), 'Quality', 'shield-check') }}{% endif %}
-    </div>
-    {% endif %}
-    {% if shows(company_id, 'catalog.read', 'evidence.read', 'reports.export') %}
-    <div class="side-group">
-      <p class="side-heading">Records</p>
-      {% if shows(company_id, 'catalog.read') %}
-      {{ nav_link(url_for('catalog.listing', company_id=company_id, kind='items'), 'Catalog', 'tag', '/companies/' ~ company_id ~ '/catalog') }}
-      {{ nav_link(url_for('master.dashboard', company_id=company_id), 'Master data', 'database') }}
-      {% endif %}
-      {% if shows(company_id, 'evidence.read', 'reports.export') %}{{ nav_link(url_for('evidence.listing', company_id=company_id), 'Evidence & reports', 'folder-lock') }}{% endif %}
-    </div>
-    {% endif %}
-    <div class="side-group">
-      <p class="side-heading">Account</p>
-      {% if can_access_company(company_id) and admin_view(company_id) %}
-      {{ nav_link(url_for('home.team', company_id=company_id), 'Team and access', 'users', ['/companies/' ~ company_id ~ '/team', '/companies/' ~ company_id ~ '/access']) }}
-      {% endif %}
-      {% if shows(company_id, 'audit.read') %}{{ nav_link(url_for('security.audit', company_id=company_id), 'Audit history', 'list-checks') }}{% endif %}
-      {{ nav_link(url_for('security.index'), 'Your account', 'key-round') }}
-    </div>
+  {% set places = menu_for(company_id) %}
+  <nav class="places" aria-label="Main menu">
+    {% for place in places if place.listed %}
+    {% if place.key == 'setup' %}</nav><nav class="places places-setup" aria-label="Setup">{% endif %}
+    <a class="side-link{{ ' is-current' if place.current }}" href="{{ place.href }}" title="{{ place.label }}"{% if place.current %} aria-current="{{ 'page' if request.path == place.href else 'true' }}"{% endif %}>{{ icon(place.icon) }}<span>{{ place.label }}</span></a>
+    {% endfor %}
   </nav>
+  {# Every page, for the Ctrl K palette (static/app.js); not shown in the menu itself. #}
+  <ul hidden data-palette-pages>{% for place in places %}{% for page in place.pages %}<li data-group="{{ place.label }}"><a href="{{ page.href }}">{{ icon(page.icon) }}<span>{{ page.label }}</span></a></li>{% endfor %}{% endfor %}</ul>
   {% if current_user.is_authenticated %}
   <div class="profile-card">
     <span class="avatar" aria-hidden="true">{{ (current_user.display_name or 'U')[:1] }}</span>
@@ -118,9 +51,9 @@
   <header class="topbar">
     {% if company is defined %}
     <button class="icon-button menu-button" type="button" data-sidebar-open aria-controls="sidebar" aria-label="Open menu">{{ icon('menu') }}</button>
-    {{ brand_mark(url_for('overview.overview', company_id=company_id)) }}
+    {{ brand_mark(landing_for(company_id)) }}
     <ol class="crumbs" aria-label="You are here">
-      <li><a href="{{ url_for('overview.overview', company_id=company_id) }}">{{ company.name }}</a></li>
+      <li><a href="{{ landing_for(company_id) }}">{{ company.name }}</a></li>
       <li><span aria-current="location">{{ section_name }}</span></li>
     </ol>
     <form class="topbar-search" role="search" method="get" action="{{ url_for('overview.search', company_id=company_id) }}">
@@ -140,6 +73,15 @@
     {% if company is defined and previewing(company_id) %}<form class="preview-strip" method="post" action="{{ url_for('home.preview', company_id=company_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><span>{{ icon('monitor-smartphone') }} Previewing as <strong>{{ previewing(company_id) }}</strong>: the menu and home page show only what this job sees.</span><button class="btn btn-sm btn-outline-secondary" type="submit" name="role" value="">Back to my own view</button></form>{% endif %}
     {% if config.get('SCANNER_MODE') == 'unconfigured' %}<p class="notice-strip" role="note">University demonstration deployment: malware scanning is not configured, so every uploaded evidence file stays quarantined and cannot be downloaded or accepted.</p>{% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="alert alert-{{ category }}" role="status">{{ message }}</div>{% endfor %}{% endwith %}
+    {% if company is defined %}{% for place in places if place.current and place.pages|length > 1 %}
+    <nav class="place-tabs" aria-label="{{ place.label }}">
+      {% for page in place.tabs %}<a href="{{ page.href }}"{% if page.current %} aria-current="page"{% endif %}>{{ page.label }}</a>{% endfor %}
+      {% if place.rest %}{% set here = place.rest|selectattr('current')|first %}
+      <details class="place-more" data-dismiss-outside><summary{% if here %} class="is-current"{% endif %}>{{ here.label if here else place.more_label }}</summary>
+        <ul>{% for page in place.rest %}<li><a href="{{ page.href }}"{% if page.current %} aria-current="page"{% endif %}>{{ icon(page.icon) }}{{ page.label }}</a></li>{% endfor %}</ul>
+      </details>{% endif %}
+    </nav>
+    {% endfor %}{% endif %}
     {% block content %}{% endblock %}
     <footer class="page-footer">{% block workspace_footer %}{{ 'Development' if config.APP_ENV != 'production' else 'Business' }} workspace. Quantities and trace scope show recorded evidence, not confirmed defects.{% endblock %}</footer>
   </main>

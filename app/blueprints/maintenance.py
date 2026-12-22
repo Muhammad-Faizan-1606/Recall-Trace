@@ -1,13 +1,11 @@
 """Factory Suite step 7: maintenance tickets, the preventive schedule and reliability."""
 
-from datetime import date
-
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 from sqlalchemy import select
 
-from app.clock import local_today
 from app.blueprints.factory import context
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm
 from app.models import now

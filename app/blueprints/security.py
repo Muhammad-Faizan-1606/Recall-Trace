@@ -1,6 +1,5 @@
 """Account security screens and scoped read-only audit history."""
 
-
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_limiter.util import get_remote_address
 from flask_login import current_user, login_required

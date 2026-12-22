@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Today · {{ company.name }}{% endblock %}
+{% block content %}
+{% set planning = sees(company_id, 'planning') %}
+<div class="page-head today-head">
+  <div>
+    <h1>{{ b.headline }}</h1>
+    <p>{{ today_text() }}</p>
+  </div>
+  {% if b.late and planning %}<div class="page-actions"><a class="btn btn-primary btn-lg" href="{{ url_for('planning.board', company_id=company_id) }}">Fix the plan</a></div>{% endif %}
+</div>
+
+<ul class="big-three" aria-label="The factory in three numbers">
+  <li><a href="{{ url_for('planning.board' if planning else 'insights.board', company_id=company_id) }}"><strong>{{ b.on_time }}<small> of {{ b.orders }}</small></strong><span>orders on time</span></a></li>
+  <li><a href="{{ url_for('insights.costs', company_id=company_id) }}"><strong>{{ rupees(b.period.total) if b.period else '—' }}</strong><span>lost in 7 days <em>estimate</em></span></a></li>
+  <li><a href="{{ url_for('insights.board', company_id=company_id) }}"><strong>{% if b.period and b.period.efficiency is not none %}{{ b.period.efficiency|round|int }}%{% else %}—{% endif %}</strong><span>sewing efficiency</span></a></li>
+</ul>
+
+<div class="today-stage">{% include 'factory/_iso_stage.html' %}</div>
+<p class="stage-hint">Click a building to go in. <span class="live-dot" aria-hidden="true"></span> <span data-map-updated>Live</span></p>
+
+{% if b.actions %}
+<section aria-labelledby="first-heading">
+  <h2 id="first-heading">What to do first</h2>
+  <ol class="first-list">
+    {% for a in b.actions %}
+    <li class="is-{{ a.tone }}"><div><strong>{{ a.title }}</strong><span>{{ a.why }}{% if a.money %} {{ a.money }}.{% endif %}</span></div><a class="btn btn-outline-secondary" href="{{ url_for(a.endpoint, company_id=company_id, **a.args) }}">{{ a.button }}</a></li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% if can_preview %}{% include '_role_preview.html' %}{% endif %}
+<script src="{{ url_for('static', filename='iso.js') }}" defer></script>
+{% endblock %}

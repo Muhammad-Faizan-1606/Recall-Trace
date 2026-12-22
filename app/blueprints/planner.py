@@ -13,8 +13,8 @@ from flask import Blueprint, Response, abort, flash, redirect, render_template, 
 from flask_login import login_required
 from sqlalchemy import select
 
-from app.clock import local_today
 from app.blueprints.factory import context
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm
 from app.models.factory import MILESTONE_ANCHORS, ProductionOrder, Style

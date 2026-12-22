@@ -197,7 +197,9 @@ def create_app(config=None):
             if came_from.netloc == request.host and came_from.path.startswith("/companies/"):
                 session["verify_return"] = came_from.path
         response = make_response(
-            render_template("http_error.html", code=error.code, title=title, message=message, verify=verify),
+            render_template(
+                "http_error.html", code=error.code, title=title, message=message, verify=verify
+            ),
             error.code,
         )
         for name, value in error.get_headers():

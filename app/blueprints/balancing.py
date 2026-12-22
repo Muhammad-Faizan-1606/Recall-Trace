@@ -9,8 +9,8 @@ from wtforms import DecimalField, IntegerField, SelectField, StringField
 from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional
 
-from app.clock import local_today
 from app.blueprints.factory import context
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm, trimmed
 from app.models.factory import LineBalance, OperationBulletin, Style, WorkCenter
@@ -329,7 +329,6 @@ def balance_discard(company_id, balance_id):
 @login_required
 def visual(company_id, line_id):
     """The line drawn as its machines: status, work, load, and drag-to-move on a draft."""
-    from datetime import date as day_type
 
     from app.models.factory import OutputLog
     from app.services import shopfloor

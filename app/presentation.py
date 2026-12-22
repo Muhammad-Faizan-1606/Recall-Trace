@@ -155,11 +155,11 @@ SECTIONS = {
     "notices": "Notices",
     "operations": "Operations",
     "factory": "Factory",
-    "planning": "Planning",
+    "planning": "Orders",
     "balancing": "Line balancing",
     "shopfloor": "Shop floor",
     "insights": "Factory dashboard",
-    "home": "Home",
+    "home": "Today",
     "clients": "Clients",
     "maintenance": "Maintenance",
     "quality": "Quality",
@@ -172,6 +172,9 @@ SECTIONS = {
     "buyer": "Buyer schedules",
 }
 PAGES = {
+    "insights.map": "Factory map",
+    "insights.listing": "Alerts",
+    "insights.costs": "What problems cost",
     "overview.search": "Search",
     "security.audit": "Audit history",
     "home.team": "Team and access",

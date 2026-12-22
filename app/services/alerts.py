@@ -24,7 +24,7 @@ marked cleared when it goes away. People acknowledge, assign and resolve alerts.
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select

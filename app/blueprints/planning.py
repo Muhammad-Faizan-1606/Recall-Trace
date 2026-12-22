@@ -1,7 +1,7 @@
 """Factory Suite step 3: production orders, the planning board and what-if previews."""
 
 import math
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
@@ -12,8 +12,8 @@ from wtforms.fields import DateField
 from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional
 
-from app.clock import local_today
 from app.blueprints.factory import context
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm, trimmed
 from app.models.factory import ProductionOrder, SiteTransitTime, Style, WorkCenter
@@ -44,6 +44,13 @@ LANES = [
     (3, "Normal"),
     (4, "Low"),
     (5, "Fill-in"),
+]
+# The board groups the five priorities into three lanes. Dropping an order on a lane gives it
+# the lane's own priority; the five-level board and the order page still set any of them.
+LANE_GROUPS = [
+    (1, "Do first", (1, 2)),
+    (3, "Next", (3,)),
+    (4, "Later", (4, 5)),
 ]
 PRIORITIES = [
     SelectChoice("1", "1 — most urgent"),
@@ -218,21 +225,21 @@ def board(company_id):
             busiest = (department, used / cap * 100)
     late = [o for o in orders if slack(o) is not None and slack(o) < 0]
     badges = clients.order_badges(company_id, orders)
-    today = local_today()
-    lanes = {priority: [] for priority, _ in LANES}
-    for order in orders:
-        current = next(
-            (stage for stage, first, last, *_ in steps.get(order.id, []) if first <= today <= last),
-            None,
-        )
-        lanes[order.priority].append((order, styles.get(order.style_id), current))
+    all_levels = request.args.get("levels") == "5"
+    groups = [(p, name, (p,)) for p, name in LANES] if all_levels else LANE_GROUPS
+    lanes = []
+    for drop, name, priorities in groups:
+        inside = [o for o in orders if o.priority in priorities]
+        # Late orders first, then the ones with least time to spare.
+        inside.sort(key=lambda o: (slack(o) is None, slack(o) or 0, o.ex_factory_on))
+        lanes.append((drop, name, priorities, [(o, styles.get(o.style_id)) for o in inside]))
     shown_clients = sorted(
         {b.partner_id: b for b in badges.values() if b}.values(), key=lambda b: b.name
     )
     return render_template(
         "factory/board.html",
         lanes=lanes,
-        lane_names=dict(LANES),
+        all_levels=all_levels,
         badges=badges,
         shown_clients=shown_clients,
         can_plan="factory.plan" in permission_codes(company_id),
@@ -394,7 +401,7 @@ def preview_change(company_id, order, lines, priority):
         company_id, overrides={order.id: {"sewing_lines": lines, "priority": priority}}
     )
     plan = plans.get(order.id)
-    newly_late = []
+    newly_late, moved = [], []
     for other in candidates:
         if other.id == order.id:
             continue
@@ -402,12 +409,23 @@ def preview_change(company_id, order, lines, priority):
         before_late = other.planned_finish_on and other.planned_finish_on > other.ex_factory_on
         if finish and finish > other.ex_factory_on and not before_late:
             newly_late.append(other.reference)
+        if finish and other.planned_finish_on and finish != other.planned_finish_on:
+            moved.append(
+                {
+                    "reference": other.reference,
+                    "was": other.planned_finish_on.strftime("%d %b"),
+                    "now": finish.strftime("%d %b"),
+                    "slack": (other.ex_factory_on - finish).days,
+                }
+            )
+    moved.sort(key=lambda row: row["slack"])
     return {
         "lines": lines,
         "priority": priority,
         "finish": plan.finish if plan else None,
         "slack": (order.ex_factory_on - plan.finish).days if plan and plan.finish else None,
         "newly_late": newly_late,
+        "moved": moved,
     }
 
 
@@ -458,6 +476,7 @@ def board_preview(company_id, order_id):
         was_text=was.strftime("%a %d %b") if was else None,
         slack=result["slack"],
         newly_late=result["newly_late"],
+        moved=result["moved"],
         version=order.version,
     )
 

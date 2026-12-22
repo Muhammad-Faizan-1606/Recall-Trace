@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}What problems cost · {{ company.name }}{% endblock %}
+{% block content %}
+{% if b.period %}
+<div class="page-head">
+  <div>
+    <h1>About {{ rupees(b.period.total) }} lost in 7 days</h1>
+    <p>{{ b.period.start|day }} to {{ b.period.end|day }}. The minutes and pieces were recorded on the floor. The rupee rates are assumptions you can change below, so this is an estimate.</p>
+  </div>
+</div>
+<ol class="cost-causes">
+  {% for key, name, how, money, share in b.period.shares %}
+  <li><div class="cost-line"><strong>{{ name }}</strong><b>{{ rupees(money) }}</b></div><span class="load-track"><span class="load-bar lb-{{ share|level }}"></span></span><span class="fine-print">{{ how }}</span></li>
+  {% endfor %}
+</ol>
+{% if b.change is not none %}<p>For each good piece, the loss is <strong>{{ b.change|abs|round|int }}% {{ 'higher' if b.change > 0 else 'lower' }}</strong> than in the 7 days before.</p>{% endif %}
+<div class="cost-two">
+  <section aria-labelledby="stop-heading"><h2 id="stop-heading">Why lines stopped</h2>
+    <ul class="row-list">{% for name, minutes, money in reasons %}<li><span>{{ name }}</span><span>{{ '{:,}'.format((minutes / 60)|round|int) }} operator hours · {{ rupees(money) }}</span></li>{% else %}<li>No stops recorded.</li>{% endfor %}</ul>
+  </section>
+  <section aria-labelledby="slow-heading"><h2 id="slow-heading">Lines furthest below plan</h2>
+    <ul class="row-list">{% for line, minutes, money in lines %}<li><span>{% if sees(company_id, 'planning') %}<a href="{{ url_for('balancing.visual', company_id=company_id, line_id=line.id) }}">{{ line.name }}</a>{% else %}{{ line.name }}{% endif %}</span><span>{{ '{:,}'.format((minutes / 60)|round|int) }} operator hours · {{ rupees(money) }}</span></li>{% else %}<li>Every line reached its plan.</li>{% endfor %}</ul>
+  </section>
+</div>
+<details class="quiet-details mt-4">
+  <summary>How this is worked out</summary>
+  <dl class="cost-sums">
+    <div><dt>Slow lines</dt><dd>{{ '{:,}'.format((b.period.slow / 60)|round|int) }} operator hours short of plan × Rs {{ b.rates.labour|qty }}</dd></div>
+    <div><dt>Stopped lines</dt><dd>{{ '{:,}'.format((b.period.stopped / 60)|round|int) }} operator hours × Rs {{ b.rates.labour|qty }}</dd></div>
+    <div><dt>Rejects</dt><dd>{{ '{:,}'.format(b.period.rejects) }} pieces × Rs {{ b.rates.garment|qty }}</dd></div>
+    <div><dt>Repairs</dt><dd>{{ '{:,}'.format(b.period.defective) }} pieces × {{ b.rates.rework|qty }} minutes × Rs {{ b.rates.labour|qty }} an hour</dd></div>
+  </dl>
+  <p class="fine-print">Stopped time is taken out before slow time is counted, so no minute is counted twice.</p>
+</details>
+{% else %}
+<div class="page-head"><div><h1>No output recorded yet</h1><p>Losses appear here after the first hour of output is recorded.</p></div></div>
+{% endif %}
+<section class="panel mt-4" aria-labelledby="rates-heading">
+  <h2 id="rates-heading">Use your own rates</h2>
+  <p>{{ 'These are your figures. They last until you sign out.' if b.rates.own else 'These are starting assumptions. Put in your own; they last until you sign out.' }}</p>
+  <form method="post" action="{{ url_for('insights.save_costs', company_id=company_id) }}">
+    {{ action_form.hidden_tag() }}
+    <div class="rate-fields">{% for key, name, unit, _, low, high, why in rate_fields %}
+      <div><label class="form-label" for="rate-{{ key }}">{{ name }}</label><div class="input-group"><input class="form-control" id="rate-{{ key }}" name="{{ key }}" inputmode="decimal" value="{{ b.rates[key]|qty|replace(',', '') }}" aria-describedby="why-{{ key }}" required><span class="input-group-text">{{ unit }}</span></div><p class="fine-print" id="why-{{ key }}">{{ why }}</p></div>
+    {% endfor %}</div>
+    <button class="btn btn-primary mt-3" type="submit">Use these rates</button>
+    {% if b.rates.own %}<button class="btn btn-link mt-3" type="submit" name="reset" value="1" formnovalidate>Back to the starting rates</button>{% endif %}
+  </form>
+</section>
+{% endblock %}

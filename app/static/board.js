@@ -13,8 +13,17 @@
   var drawerBody = drawer.querySelector("[data-drawer-body]");
   var applyButton = drawer.querySelector("[data-drawer-apply]");
   var toast = document.querySelector("[data-plan-toast]");
+  // The page sections keep a transform from their entrance, which would trap a fixed panel.
+  document.body.appendChild(drawer);
   var pending = null, dragging = null, picked = null;
-  var LANES = { 1: "most urgent", 2: "high", 3: "normal", 4: "low", 5: "fill-in" };
+  function laneName(priority) {
+    var lane = laneOf(priority);
+    return lane ? lane.querySelector(".lane-head strong").textContent : "priority " + priority;
+  }
+  function laneOf(priority) {
+    return Array.prototype.find.call(lanes.querySelectorAll(".plan-lane"), function (lane) { return holds(lane, priority); });
+  }
+  function holds(lane, priority) { return lane.getAttribute("data-holds").split(" ").indexOf(String(priority)) !== -1; }
 
   function say(message, bad) {
     toast.textContent = message;
@@ -47,17 +56,8 @@
       lane.querySelector(".count-pill").textContent = visible;
     });
   }
-  document.querySelectorAll("[data-plan-client]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      client = b.getAttribute("data-plan-client");
-      document.querySelectorAll("[data-plan-client]").forEach(function (o) {
-        var on = o === b;
-        o.classList.toggle("is-on", on);
-        o.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-      filter();
-    });
-  });
+  var clientPick = document.querySelector("[data-plan-client]");
+  if (clientPick) clientPick.addEventListener("change", function () { client = clientPick.value; filter(); });
   if (search) search.addEventListener("input", filter);
   if (late) late.addEventListener("change", filter);
 
@@ -75,8 +75,9 @@
       .catch(function () { card.classList.remove("is-busy"); say("Could not reach the server; try again.", true); });
   }
   function showDrawer(card, p) {
+    applyButton.hidden = false;
     pending = { card: card, priority: p.priority, lines: p.lines, version: p.version };
-    drawerTitle.textContent = p.reference + ": " + LANES[p.priority] + ", " + p.lines + " line" + (p.lines !== 1 ? "s" : "");
+    drawerTitle.textContent = p.reference + ": " + laneName(p.priority) + ", " + p.lines + " line" + (p.lines !== 1 ? "s" : "");
     drawerBody.textContent = "";
     var finish = el("p");
     if (p.finish_text) {
@@ -92,6 +93,20 @@
     drawerBody.appendChild(el("p", p.newly_late.length ?
       "Other orders that would become late: " + p.newly_late.join(", ") + "." :
       "No other order becomes late.", p.newly_late.length ? "plan-warning" : "fine-print"));
+    if (p.moved && p.moved.length) {
+      var table = el("table", undefined, "table plan-moves"), head = el("tr"), body = el("tbody");
+      ["Also moves", "Was", "New finish"].forEach(function (name) { var th = el("th", name); th.scope = "col"; head.appendChild(th); });
+      p.moved.forEach(function (m) {
+        var row = el("tr");
+        row.appendChild(el("td", m.reference));
+        row.appendChild(el("td", m.was));
+        row.appendChild(el("td", m.now + (m.slack < 0 ? ", " + (-m.slack) + " d late" : ""), m.slack < 0 ? "is-late" : ""));
+        body.appendChild(row);
+      });
+      var top = el("thead"); top.appendChild(head); table.appendChild(top); table.appendChild(body);
+      var scroll = el("div", undefined, "plan-moves-wrap"); scroll.tabIndex = 0; scroll.appendChild(table);
+      drawerBody.appendChild(scroll);
+    }
     drawer.hidden = false;
     applyButton.focus();
   }
@@ -125,6 +140,12 @@
     }
   });
 
+  // On a phone only one lane fits: start at the first one with a late order.
+  var firstLate = lanes.querySelector(".plan-card.is-late");
+  if (firstLate && lanes.scrollWidth > lanes.clientWidth) {
+    lanes.scrollLeft = firstLate.closest(".plan-lane").offsetLeft - lanes.offsetLeft;
+  }
+
   if (!canPlan) return;
 
   // ---------- Sewing lines stepper ----------
@@ -140,9 +161,34 @@
   function dropOn(card, lane) {
     if (!lane) return;
     var priority = lane.getAttribute("data-lane");
-    if (priority === card.getAttribute("data-priority")) { say("That order is already in this lane."); return; }
+    if (holds(lane, card.getAttribute("data-priority"))) { say("That order is already in this lane."); return; }
     preview(card, priority, card.getAttribute("data-lines"));
   }
+  // Tap or click a card: choose the lane from buttons. The way to move an order on a phone,
+  // where the other lanes are off the screen.
+  function choose(card) {
+    pending = { card: card };
+    applyButton.hidden = true;
+    drawerTitle.textContent = "Move " + card.querySelector(".plan-card-title a").textContent + " to";
+    drawerBody.textContent = "";
+    var row = el("div", undefined, "plan-choices");
+    lanes.querySelectorAll(".plan-lane").forEach(function (lane) {
+      if (holds(lane, card.getAttribute("data-priority"))) return;
+      var button = el("button", lane.querySelector(".lane-head strong").textContent, "btn btn-outline-secondary");
+      button.type = "button";
+      button.addEventListener("click", function () { dropOn(card, lane); });
+      row.appendChild(button);
+    });
+    drawerBody.appendChild(row);
+    drawer.hidden = false;
+    row.querySelector("button").focus();
+  }
+  var dragged = false;
+  lanes.addEventListener("click", function (e) {
+    if (dragged) { dragged = false; return; }
+    var card = e.target.closest(".plan-card");
+    if (movable(card) && !e.target.closest("a, button, form")) choose(card);
+  });
   function movable(card) { return card && !card.classList.contains("is-fixed"); }
 
   // ---------- Drag with mouse, pen or touch ----------
@@ -151,13 +197,14 @@
     if (!movable(card) || e.button > 0 || e.target.closest("a, button, form")) return;
     // On touch screens drag by the grip, so the page still scrolls normally.
     if (e.pointerType === "touch" && !e.target.closest(".plan-grip")) return;
+    dragged = false;
     dragging = { card: card, x: e.clientX, y: e.clientY, moved: false, ghost: null, over: null };
   });
   document.addEventListener("pointermove", function (e) {
     if (!dragging) return;
     if (!dragging.moved) {
       if (Math.abs(e.clientX - dragging.x) + Math.abs(e.clientY - dragging.y) < 6) return;
-      dragging.moved = true;
+      dragging.moved = dragged = true;
       var box = dragging.card.getBoundingClientRect();
       dragging.ghost = dragging.card.cloneNode(true);
       dragging.ghost.className = "plan-card is-ghost";

@@ -1,6 +1,6 @@
 """Factory Suite step 1: factory model, machine register and live capacity."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for

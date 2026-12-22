@@ -9,7 +9,7 @@ strict Content Security Policy needs no inline styles.
 
 import hashlib
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select

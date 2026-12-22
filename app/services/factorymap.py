@@ -5,7 +5,7 @@ lots and shipments); nothing is simulated. The page refreshes these figures ever
 """
 
 from dataclasses import asdict, dataclass, field
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -39,6 +39,18 @@ STATIONS = (
     ("packing", "Packing", ("packing", "washing")),
     ("shipped", "Shipped", ()),
 )
+
+
+# What a pin on the map says, most pressing first: (one, several).
+PROBLEM_TEXT = {
+    "machine_down": ("1 machine down", "{n} machines down"),
+    "relaxation_breach": ("Fabric cut too early", "Fabric cut too early on {n} orders"),
+    "order_late": ("1 order will be late", "{n} orders will be late"),
+    "efficiency_low": ("{line} is slow", "{n} lines are slow"),
+    "line_starving": ("{line} needs bundles", "{n} lines need bundles"),
+    "quality_dhu": ("Many defects on {line}", "Many defects on {n} lines"),
+}
+LINE_PROBLEMS = {"efficiency_low", "line_starving", "quality_dhu"}
 
 
 @dataclass
@@ -299,6 +311,51 @@ def build(company_id, today=None):
         Flow("packing", "shipped", f"{_f(packed)} pcs", "packed, ready to ship", packed > 0),
     ]
     return [stations[key] for key, _, _ in STATIONS], flows, latest
+
+
+def problems(company_id):
+    """{station key: (short text, tone)}: the one thing wrong in a building, if anything is.
+
+    Taken from the open alerts (conditions that are still true), so the map never says more
+    than the alert list does.
+    """
+    rows = db.session.execute(
+        select(
+            FactoryAlert.kind,
+            FactoryAlert.severity,
+            WorkCenter.id,
+            WorkCenter.name,
+            WorkCenter.department,
+        )
+        .outerjoin(
+            WorkCenter,
+            (WorkCenter.id == FactoryAlert.work_center_id)
+            & (WorkCenter.organization_id == FactoryAlert.organization_id),
+        )
+        .where(
+            FactoryAlert.organization_id == company_id,
+            FactoryAlert.status != "resolved",
+            FactoryAlert.cleared_at.is_(None),
+        )
+    ).all()
+    department_of = {d: key for key, _, departments in STATIONS for d in departments}
+    places = {"order_late": "shipped", "relaxation_breach": "cutting"}
+    found = {}
+    for kind, severity, line_id, line, department in rows:
+        station = places.get(kind) or department_of.get(department)
+        if station is None or kind not in PROBLEM_TEXT:
+            continue
+        found.setdefault((station, kind), []).append((severity, line_id, line))
+    best = {}
+    for (station, kind), alerts in found.items():
+        one, many = PROBLEM_TEXT[kind]
+        count = len({a[1] for a in alerts}) if kind in LINE_PROBLEMS else len(alerts)
+        text = one.format(line=alerts[0][2]) if count == 1 else many.format(n=count)
+        critical = any(a[0] == "critical" for a in alerts)
+        rank = (not critical, list(PROBLEM_TEXT).index(kind))
+        if station not in best or rank < best[station][0]:
+            best[station] = (rank, text, "bad" if critical else "wait")
+    return {station: (text, tone) for station, (_, text, tone) in best.items()}
 
 
 def as_json(stations, flows):

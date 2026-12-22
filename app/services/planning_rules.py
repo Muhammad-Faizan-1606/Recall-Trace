@@ -18,7 +18,6 @@ defaults apply. Saving re-plans every open order, as attendance and frozen weeks
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
 
 from sqlalchemy import select
 

@@ -1,7 +1,5 @@
 """Buyer shipment schedules: per-client view, CSV, print, and revocable share links."""
 
-from datetime import date
-
 from flask import (
     Blueprint,
     abort,
@@ -14,9 +12,9 @@ from flask import (
 )
 from flask_login import login_required
 
-from app.clock import local_today
 from app.blueprints.factory import context
 from app.blueprints.planner import csv_response
+from app.clock import local_today
 from app.extensions import limiter
 from app.forms import ActionForm
 from app.models import now

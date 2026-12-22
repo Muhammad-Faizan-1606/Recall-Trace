@@ -113,14 +113,58 @@
     var name = el("text", { "class": "iso-name", x: -40, y: -22 }, label);
     name.textContent = TITLES[key];
     var figure = el("text", { "class": "iso-figure", x: -52, y: -3 }, label);
-    buildings[key] = { group: g, roof: roof, lights: lights, label: label, dot: dot, figure: figure, box: b };
+    buildings[key] = { group: g, roof: roof, lights: lights, label: label, name: name, dot: dot, figure: figure, box: b, top: top, front: key === "shipped" ? P(x - 1, y + d + 1.6, 0) : P(x + w / 2, y + d, h * 0.08), pin: null };
   });
+
+  // Labels keep a readable size on screen: they grow as the drawing gets smaller, up to the
+  // point where they would cover their neighbours, and shrink again when the camera moves in.
+  var home, view, openKey = null;
+  function sizeLabels() {
+    var scale = Math.min(svg.clientWidth / view[2], svg.clientHeight / view[3]);
+    var compact = stage.clientWidth < 620 && !openKey; // a phone: names only, so nothing overlaps
+    stage.classList.toggle("is-compact", compact);
+    var size = Math.max(0.55, Math.min(1.75, 0.98 / scale));
+    ORDER.forEach(function (key) {
+      var b = buildings[key], card = b.label.firstChild;
+      card.setAttribute("width", compact ? (b.name.getComputedTextLength() + 34).toFixed(0) : 128);
+      card.setAttribute("x", compact ? -60 : -64);
+      card.setAttribute("height", compact ? 28 : 46);
+      b.label.setAttribute("transform", "translate(" + b.top[0].toFixed(1) + " " + b.top[1].toFixed(1) + ") scale(" + size.toFixed(3) + ")");
+      if (!b.pin) return;
+      var least = home[0] + b.pinHalf * size + 6; // never off the left edge of the drawing
+      b.pin.setAttribute("transform", "translate(" + Math.max(least, b.front[0]).toFixed(1) + " " + b.front[1].toFixed(1) + ") scale(" + size.toFixed(3) + ")");
+    });
+  }
+  function look(next) { view = next; svg.setAttribute("viewBox", next.map(function (v) { return v.toFixed(1); }).join(" ")); sizeLabels(); }
 
   // Fit the drawing in the viewBox.
   (function fit() {
     var box = svg.getBBox();
-    svg.setAttribute("viewBox", [box.x - 20, box.y - 30, box.width + 40, box.height + 50].map(function (v) { return v.toFixed(0); }).join(" "));
+    home = [box.x - 24, box.y - 36, box.width + 48, box.height + 56];
+    look(home);
   })();
+  window.addEventListener("resize", sizeLabels);
+
+  // The camera moves in on a building when it is opened, and back out when it is closed.
+  var flight = 0;
+  function flyTo(target) {
+    window.cancelAnimationFrame(flight);
+    if (REDUCED) { look(target); return; }
+    var start = view, began = null;
+    (function step(now) {
+      if (began === null) began = now;
+      var t = Math.min(1, (now - began) / 650), ease = 1 - Math.pow(1 - t, 3);
+      look(start.map(function (v, i) { return v + (target[i] - v) * ease; }));
+      if (t < 1) flight = window.requestAnimationFrame(step);
+    })(window.performance.now());
+  }
+  function closeUp(key) {
+    var b = buildings[key].box, c = P(b.x + b.w / 2, b.y + b.d / 2, b.h / 2);
+    var w = home[2] * 0.42, h = home[3] * 0.42;
+    // Leave room for the details panel, which sits on the right of a wide stage.
+    var shift = stage.clientWidth > 760 ? 0.36 : 0.5;
+    return [c[0] - w * shift, c[1] - h * 0.55, w, h];
+  }
   Object.keys(conveyors).forEach(function (key) { conveyors[key].length = conveyors[key].path.getTotalLength(); });
 
   // Machine lights on the right-hand wall: up to 12, in proportion to running, idle and down.
@@ -140,8 +184,26 @@
     }
   }
 
+  // A pin on the building where something is wrong, linking to the screen that fixes it.
+  function drawPin(key, problem) {
+    var b = buildings[key]; if (!b) return;
+    var same = b.pin && problem && b.pin.getAttribute("data-text") === problem.text;
+    if (same) return;
+    if (b.pin) { b.pin.remove(); b.pin = null; }
+    if (!problem) return;
+    var a = el("a", { "class": "iso-pin is-" + problem.tone, href: problem.href, "data-text": problem.text }, layers.labels);
+    var g = el("g", { "class": "iso-pin-drop" }, a);
+    var back = el("rect", { y: -15, height: 30, rx: 15 }, g);
+    var words = el("text", { y: 4.5, "text-anchor": "middle" }, g);
+    words.textContent = problem.text;
+    b.pin = a;
+    var width = words.getComputedTextLength() + 30;
+    b.pinHalf = width / 2;
+    back.setAttribute("x", (-width / 2).toFixed(1)); back.setAttribute("width", width.toFixed(1));
+  }
+
   // ---------- Live data ----------
-  var stations = {};
+  var stations = {}, problems = {};
   function applyScene(data) {
     data.stations.forEach(function (s) {
       stations[s.key] = s;
@@ -164,6 +226,9 @@
       while (c.dots.length > want) { var gone = c.dots.pop(); gone.node.remove(); }
       c.dots.forEach(function (dot, index) { dot.t = index / Math.max(1, want); });
     });
+    ORDER.forEach(function (key) { drawPin(key, (data.problems || {})[key]); });
+    problems = data.problems || {};
+    sizeLabels();
     smoke(stations.dyeing && stations.dyeing.figure !== "0");
     updateCards(data);
     if (openKey) showPanel(openKey);
@@ -227,16 +292,22 @@
   // ---------- Details panel ----------
   var panel = document.querySelector("[data-iso-panel]");
   var panelBody = document.querySelector("[data-iso-panel-body]");
-  var openKey = null;
   var DRILL = { knitting: 1, dyeing: 1, finishing: 1, cutting: 1, sewing: 1, packing: 1 };
   function text(tag, value, cls) { var n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; }
   function showPanel(key) {
     var s = stations[key]; if (!s || !panel) return;
+    var moved = openKey !== key;
     openKey = key;
+    if (moved) flyTo(closeUp(key));
     panelBody.textContent = "";
     panelBody.appendChild(text("p", TITLES[key], "iso-panel-kicker"));
     panelBody.appendChild(text("p", s.figure, "iso-panel-figure"));
     panelBody.appendChild(text("p", s.note, "iso-panel-note"));
+    if (problems[key]) {
+      var trouble = document.createElement("a"); trouble.className = "iso-panel-problem is-" + problems[key].tone;
+      trouble.href = problems[key].href; trouble.textContent = problems[key].text;
+      panelBody.appendChild(trouble);
+    }
     if (s.running + s.idle + s.down) {
       var machines = document.createElement("p"); machines.className = "map-machines";
       [["m-run", s.running, " running"], ["m-idle", s.idle, " idle"], ["m-down", s.down, " down"]].forEach(function (m) {
@@ -250,7 +321,7 @@
     var links = document.createElement("p"); links.className = "iso-panel-links";
     if (DRILL[key]) {
       var a = document.createElement("a"); a.className = "btn btn-sm btn-primary";
-      a.href = stage.getAttribute("data-station-base") + "/" + key; a.textContent = "See every machine";
+      a.href = stage.getAttribute("data-station-base") + "/" + key; a.textContent = "Go inside";
       links.appendChild(a);
     }
     if (key === "sewing" && document.querySelector(".floor-section")) {
@@ -262,7 +333,10 @@
     Object.keys(buildings).forEach(function (k) { if (buildings[k].group) buildings[k].group.classList.toggle("is-selected", k === key); });
   }
   function hidePanel() {
-    openKey = null; if (panel) panel.hidden = true;
+    var away = openKey !== null;
+    openKey = null;
+    if (away) flyTo(home);
+    if (panel) panel.hidden = true;
     Object.keys(buildings).forEach(function (k) { if (buildings[k].group) buildings[k].group.classList.remove("is-selected"); });
   }
   layers.buildings.addEventListener("click", function (event) {
@@ -275,7 +349,7 @@
   });
   var close = document.querySelector("[data-iso-close]");
   if (close) close.addEventListener("click", hidePanel);
-  document.addEventListener("keydown", function (event) { if (event.key === "Escape") { hidePanel(); cancelPick(); } });
+  document.addEventListener("keydown", function (event) { if (event.key === "Escape") { hidePanel(); } });
 
   function fetchJSON(url) {
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
@@ -285,7 +359,7 @@
     if (document.hidden) return;
     fetchJSON(stage.getAttribute("data-map-source")).then(function (data) {
       applyScene(data);
-      if (stamp) stamp.textContent = "updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      if (stamp) stamp.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }).catch(function () { if (stamp) stamp.textContent = "Offline · will retry"; });
   }
 

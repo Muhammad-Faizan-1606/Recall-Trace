@@ -11,7 +11,7 @@ from app.extensions import db, limiter
 from app.models import Membership, MembershipRole, Organization, Role, User
 from app.models.factory import FactoryAlert
 from app.policies import allowed, membership_for, require
-from app.services import access, jobroles
+from app.services import access, jobroles, navigation, value
 from app.services.business import DomainError
 
 bp = Blueprint("home", __name__, url_prefix="/companies/<uuid:company_id>")
@@ -24,6 +24,8 @@ def job_helpers():
         "shows": jobroles.shows,
         "sees_costs": jobroles.sees_costs,
         "admin_view": jobroles.is_admin_view,
+        "menu_for": navigation.menu,
+        "landing_for": navigation.landing,
         "previewing": lambda company_id: (
             jobroles.ROLE_INFO[code][0] if (code := jobroles.preview_role(company_id)) else None
         ),
@@ -163,6 +165,20 @@ def index(company_id):
     if member is None:
         abort(404)
     codes = jobroles.display_codes(company_id)
+    preview = jobroles.preview_role(company_id)
+    shared = {
+        "company_id": company_id,
+        "company": db.session.get(Organization, company_id),
+        "job_roles": jobroles.JOB_ROLES,
+        "can_preview": allowed(company_id, "access.manage"),
+        "preview": preview,
+        "form": FlaskForm(),
+    }
+    # People who run or plan the factory get the live factory; floor jobs get their tiles.
+    if navigation.runs_factory(company_id) and jobroles.sees_costs(company_id):
+        return render_template(
+            "today.html", b=value.brief(company_id), rupees=value.rupees, **shared
+        )
     tiles = [
         (title, about, icon, url_for(endpoint, company_id=company_id, **args))
         for need, title, about, icon, endpoint, args in TILES
@@ -175,19 +191,13 @@ def index(company_id):
                 FactoryAlert.organization_id == company_id, FactoryAlert.status != "resolved"
             )
         )
-    preview = jobroles.preview_role(company_id)
     return render_template(
         "home.html",
-        company_id=company_id,
-        company=db.session.get(Organization, company_id),
         tiles=tiles,
         alerts=alerts,
         roles=[jobroles.ROLE_INFO[preview][0]] if preview else role_names(company_id, member.id),
-        job_roles=jobroles.JOB_ROLES,
-        can_preview=allowed(company_id, "access.manage"),
-        preview=preview,
-        form=FlaskForm(),
         first_name=(current_user.display_name or "").split(" ")[0],
+        **shared,
     )
 
 
@@ -201,7 +211,7 @@ def preview(company_id):
         jobroles.set_preview(company_id, request.form.get("role") or None)
     except DomainError as exc:
         flash(str(exc), "danger")
-    return redirect(url_for("home.index", company_id=company_id), 303)
+    return redirect(navigation.landing(company_id), 303)
 
 
 # ---------- Team: who does which job ----------

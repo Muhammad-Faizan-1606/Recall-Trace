@@ -398,3 +398,10 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Delete and cancel ask first.** Deleting an unused file and cancelling an import use the shared confirm dialog, naming the file and the consequence.
 - **Notification preferences became one switch per event.** The old form (pick an event, tick a box, save) is replaced by a list of every event type with its state, Shown or Muted, and a Mute or Show button. Each button posts the same fields to the same route, so validation is unchanged; an event with no saved preference is shown, as `notify()` already assumes. Event types have readable names (`EVENT_LABELS`), and `EVENT_TYPES` is derived from them so the two cannot drift apart.
 - **Notifications link only to what their payload names.** A message with a `case_id` links to the investigation and one with a `notice_id` to the recall notice; factory alerts link to the alerts list. The target page still checks access, so a link never grants anything.
+
+## 23 December 2026 — Calmer screens, round 1
+
+- **The 3D factory, drag and drop and animations are the main way in.** The owner asked for them to be kept and improved, never removed. The crowding came from what surrounded them.
+- **Three lanes stand for five priorities.** Do first holds 1 and 2, Next holds 3, Later holds 4 and 5. Dropping a card on a lane sets 1, 3 or 4. The stored priorities are unchanged, and the five-lane board and order page still set any of them.
+- **Money is always labelled an estimate.** Minutes and pieces come from recorded entries; rates are changeable assumptions. Late orders are never priced, because they have not cost anything yet. Floor, maintenance and quality jobs do not see money.
+- **Map pins come only from open alerts,** so the picture never claims more than the alert list.

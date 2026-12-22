@@ -1,14 +1,13 @@
 """Factory Suite step 6: alerts and the management dashboard."""
 
 import uuid
-from datetime import date
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import login_required
 from sqlalchemy import func, select
 
-from app.clock import local_today
 from app.blueprints.factory import context
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm
 from app.models import Membership, User, now
@@ -21,7 +20,7 @@ from app.models.factory import (
     WorkCenter,
 )
 from app.policies import allowed, require
-from app.services import alerts, dashboard, factorymap
+from app.services import alerts, dashboard, factorymap, jobroles, value
 from app.services.business import DomainError
 from app.services.jobroles import ALERT_ACTORS, require_any
 
@@ -192,6 +191,44 @@ def board(company_id):
 # ---------- The live factory map ----------
 
 
+@bp.get("/costs")
+@login_required
+def costs(company_id):
+    """How the rupee figure on Today is worked out, and the rates behind it."""
+    jobroles.require_costs(company_id)
+    ctx = context(company_id, area="dashboard")
+    found = value.brief(company_id)
+    return render_template(
+        "factory/costs.html",
+        b=found,
+        reasons=value.top_reasons(company_id, found.period) if found.period else [],
+        lines=value.top_lines(company_id, found.period) if found.period else [],
+        rate_fields=value.RATES,
+        rupees=value.rupees,
+        action_form=ActionForm(version="0"),
+        **ctx,
+    )
+
+
+@bp.post("/costs")
+@login_required
+def save_costs(company_id):
+    jobroles.require_costs(company_id)
+    context(company_id, area="dashboard")
+    if not ActionForm().validate_on_submit():
+        abort(400)
+    if request.form.get("reset"):
+        value.reset_rates(company_id)
+        flash("Back to the starting rates.", "success")
+    else:
+        try:
+            value.save_rates(company_id, request.form)
+            flash("Your rates are used until you sign out.", "success")
+        except DomainError as exc:
+            flash(str(exc), "danger")
+    return redirect(url_for("insights.costs", company_id=company_id), 303)
+
+
 @bp.get("/map")
 @login_required
 def map(company_id):  # noqa: A001 - the page is the factory map
@@ -215,12 +252,26 @@ def map(company_id):  # noqa: A001 - the page is the factory map
     )
 
 
+def problem_href(company_id, station):
+    """Where a problem in this building is put right, among the screens this person has."""
+    if station == "shipped" and jobroles.sees(company_id, "planning"):
+        return url_for("planning.board", company_id=company_id)
+    if station == "sewing" and jobroles.sees(company_id, "floor"):
+        return url_for("shopfloor.floor", company_id=company_id)
+    return url_for("insights.listing", company_id=company_id)
+
+
 @bp.get("/map.json")
 @login_required
 def map_data(company_id):
     context(company_id, area="dashboard")
     stations, flows, _ = factorymap.build(company_id)
-    response = jsonify(factorymap.as_json(stations, flows))
+    data = factorymap.as_json(stations, flows)
+    data["problems"] = {
+        key: {"text": text, "tone": tone, "href": problem_href(company_id, key)}
+        for key, (text, tone) in factorymap.problems(company_id).items()
+    }
+    response = jsonify(data)
     response.headers["Cache-Control"] = "no-store"
     return response
 

@@ -10,7 +10,7 @@ screen that shows money says so.
     rejects    rejected pieces × cost of one rejected garment
     rework     pieces found with defects × minutes to repair ÷ 60 × labour cost per hour
 
-Late orders are shown beside the loss, never inside it: the money is at risk, not yet spent.
+Late orders are shown beside the loss, never inside it: they have not cost anything yet.
 """
 
 from dataclasses import dataclass, field
@@ -30,12 +30,10 @@ from app.models.factory import (
     ProductionOrder,
     WorkCenter,
 )
-from app.services import balancing, shopfloor
+from app.services import balancing, jobroles, shopfloor
 from app.services.business import DomainError
-from app.services.capacity import week_start
 
 ZERO = Decimal(0)
-WORKING_WEEKS = 50
 
 # key, label, unit shown, default, lowest, highest, where the default comes from
 RATES = [
@@ -45,8 +43,6 @@ RATES = [
      "Fabric, trims and the sewing already done."),
     ("rework", "Time to repair one defective piece", "minutes", 6, 0, 600,
      "Unpicking, sewing again and checking again."),
-    ("air", "Extra cost to fly one late garment", "Rs a piece", 350, 0, 1000000,
-     "Air freight above the sea freight you would have paid."),
 ]  # fmt: skip
 CAUSES = [
     ("slow", "Lines running below plan", "Line balancing shows the station holding the line back."),
@@ -64,7 +60,6 @@ class Rates:
     labour: Decimal
     garment: Decimal
     rework: Decimal
-    air: Decimal
     own: bool = False  # the person has put in their own figures
 
 
@@ -119,12 +114,21 @@ class Period:
     end: object
     good: int = 0
     rejects: int = 0
+    clock: Decimal = ZERO  # operator-minutes at work
+    earned: Decimal = ZERO  # standard minutes of the good pieces
+    approved: Decimal = ZERO  # stopped operator-minutes the efficiency rule leaves out
     defective: int = 0
     stopped: Decimal = ZERO  # operator-minutes
     slow: Decimal = ZERO  # operator-minutes short of plan while running
     reasons: dict = field(default_factory=dict)  # reason id -> operator-minutes
     lines: dict = field(default_factory=dict)  # line id -> slow operator-minutes
     rates: Rates | None = None
+
+    @property
+    def efficiency(self):
+        """The dashboard's rule: earned ÷ (clock − approved off-standard)."""
+        available = self.clock - self.approved
+        return self.earned / available * 100 if available > 0 else None
 
     @property
     def costs(self):
@@ -183,7 +187,16 @@ def periods(company_id, windows, priced):
             where[day] = period
             day += timedelta(days=1)
 
-    clock, earned, stopped = {}, {}, {}
+    clock, earned, stopped, approved = {}, {}, {}, {}
+    off_standard = set(
+        db.session.scalars(
+            select(DowntimeReason.id).where(
+                DowntimeReason.organization_id == company_id,
+                DowntimeReason.efficiency_rule == "off_standard",
+            )
+        )
+    )
+    day_clock = {}
     for row in _rows(
         company_id, OutputLog,
         ("good_pieces", "rejects", "operators", "minutes", "sam"), start, end,
@@ -193,8 +206,12 @@ def periods(company_id, windows, priced):
             continue
         period.good += row.good_pieces
         period.rejects += row.rejects
+        period.clock += row.operators * row.minutes
+        period.earned += row.good_pieces * row.sam
         key = (period.start, row.work_center_id)
         clock[key] = clock.get(key, ZERO) + row.operators * row.minutes
+        shift = (row.day, row.work_center_id)
+        day_clock[shift] = day_clock.get(shift, ZERO) + row.operators * row.minutes
         earned[key] = earned.get(key, ZERO) + row.good_pieces * row.sam
     for row in _rows(
         company_id, DowntimeEvent, ("reason_id", "minutes", "operators_affected"), start, end
@@ -207,6 +224,12 @@ def periods(company_id, windows, priced):
         period.reasons[row.reason_id] = period.reasons.get(row.reason_id, ZERO) + lost
         key = (period.start, row.work_center_id)
         stopped[key] = stopped.get(key, ZERO) + lost
+        if row.reason_id in off_standard:
+            shift = (row.day, row.work_center_id)
+            approved[shift] = approved.get(shift, ZERO) + lost
+    # As on the dashboard, a line cannot have more approved lost time in a day than it worked.
+    for (day, line_id), lost in approved.items():
+        where[day].approved += min(lost, day_clock.get((day, line_id), ZERO))
     for row in _rows(
         company_id, LineQualityCheck, ("defective_pieces",), start, end,
     ):  # fmt: skip
@@ -239,39 +262,49 @@ def late_orders(company_id):
     return sorted(rows, key=lambda row: (row[1], row[0].quantity), reverse=True)
 
 
-def open_orders(company_id):
-    return db.session.scalar(
-        select(func.count(ProductionOrder.id)).where(
+def order_counts(company_id):
+    """(open orders, those planned to finish by their ex-factory date)."""
+    return db.session.execute(
+        select(
+            func.count(ProductionOrder.id),
+            func.count(ProductionOrder.id).filter(
+                ProductionOrder.planned_finish_on <= ProductionOrder.ex_factory_on
+            ),
+        ).where(
             ProductionOrder.organization_id == company_id,
             ProductionOrder.status.in_(("planned", "released")),
         )
-    )
+    ).one()
 
 
 @dataclass
 class Brief:
-    """The owner's week on one screen."""
+    """The owner's screen: orders now, and the last seven days with output."""
 
-    period: Period
-    before: Period
+    period: Period | None
+    before: Period | None
     late: list
     orders: int
+    on_time: int
     rates: Rates
     actions: list = field(default_factory=list)
 
     @property
-    def at_risk(self):
-        return sum((order.quantity * self.rates.air for order, _ in self.late), ZERO)
-
-    @property
     def change(self):
         """Percent change of the loss per good piece against the seven days before."""
+        if self.period is None:
+            return None
         now_, then = self.period.per_piece, self.before.per_piece
         return (now_ - then) / then * 100 if now_ is not None and then else None
 
-    def saving(self, percent):
-        week = self.period.total * Decimal(percent) / 100
-        return week, week * WORKING_WEEKS
+    @property
+    def headline(self):
+        if self.late:
+            n = len(self.late)
+            return f"{n} order{'s' if n != 1 else ''} need{'s' if n == 1 else ''} you today"
+        if not self.orders:
+            return "No open orders yet"
+        return "Every order is on time"
 
 
 @dataclass
@@ -286,74 +319,73 @@ class Action:
 
 
 def brief(company_id, today=None):
-    """None until a first hour of output is recorded."""
     today = today or local_today()
     latest = latest_day(company_id, today)
-    if latest is None:
-        return None
     priced = rates(company_id)
-    start = latest - timedelta(days=6)
-    period, before = periods(
-        company_id,
-        [(start, latest), (start - timedelta(days=7), start - timedelta(days=1))],
-        priced,
-    )
-    found = Brief(period, before, late_orders(company_id), open_orders(company_id), priced)
+    period = before = None
+    if latest is not None:
+        start = latest - timedelta(days=6)
+        period, before = periods(
+            company_id,
+            [(start, latest), (start - timedelta(days=7), start - timedelta(days=1))],
+            priced,
+        )
+    orders, on_time = order_counts(company_id)
+    found = Brief(period, before, late_orders(company_id), orders, on_time, priced)
     found.actions = _actions(company_id, found)
     return found
 
 
 def _actions(company_id, found):
-    """The few things worth a manager's morning, each with its reason and its money."""
-    from app.services import jobroles
-
-    planning, period, hour = (
-        jobroles.sees(company_id, "planning"), found.period, found.rates.labour / 60
-    )  # fmt: skip
+    """The first three things to look at, each with its reason and one place to act."""
+    planning, period = jobroles.sees(company_id, "planning"), found.period
+    hour = found.rates.labour / 60
     rows = []
     for order, days in found.late[:2]:
-        rows.append(Action(
-            "bad", f"{order.reference} will finish {days} day{'s' if days != 1 else ''} late",
-            f"{order.quantity:,} pieces due {order.ex_factory_on.day} {order.ex_factory_on:%b}. "
-            "Move it up or give it another line while there is still time.",
-            f"{rupees(order.quantity * found.rates.air)} if it has to fly",
-            "planning.board" if planning else "insights.board", {},
-            "Fix the plan" if planning else "See orders at risk",
-        ))  # fmt: skip
-    if period.lines:
+        rows.append(
+            Action(
+                "bad",
+                f"{order.reference} will finish {days} day{'s' if days != 1 else ''} late",
+                f"{order.quantity:,} pieces, due {order.ex_factory_on.day} "
+                f"{order.ex_factory_on:%b}.",
+                "",
+                "planning.order" if planning else "insights.board",
+                {"order_id": order.id} if planning else {},
+                "Open the order" if planning else "See orders at risk",
+            )
+        )
+    if period and period.lines:
         line_id, minutes = max(period.lines.items(), key=lambda item: item[1])
         line = db.session.get(WorkCenter, line_id)
-        rows.append(Action(
-            "wait", f"{line.name} is furthest below its plan",
-            f"{int(minutes / 60):,} paid hours made no pieces this week. One slow station usually "
-            "holds the whole line.",
-            f"{rupees(minutes * hour)} this week",
-            "balancing.visual" if planning else "insights.board",
-            {"line_id": line_id} if planning else {},
-            "Find the slow station" if planning else "See the lines",
-        ))  # fmt: skip
-    if period.reasons:
+        rows.append(
+            Action(
+                "wait",
+                f"{line.name} is furthest below its plan",
+                "One slow station usually holds back the whole line.",
+                f"About {rupees(minutes * hour)} in 7 days",
+                "balancing.visual" if planning else "insights.costs",
+                {"line_id": line_id} if planning else {},
+                "Find the slow station" if planning else "See the cost",
+            )
+        )
+    if period and period.reasons:
         reason_id, minutes = max(period.reasons.items(), key=lambda item: item[1])
         reason = db.session.get(DowntimeReason, reason_id)
-        rows.append(Action(
-            "wait", f"Biggest reason lines stopped: {reason.name.lower()}",
-            f"{int(minutes / 60):,} operator hours stood still, "
-            f"{minutes / period.stopped * 100:.0f}% of all stopped time.",
-            f"{rupees(minutes * hour)} this week", "insights.board", {}, "See every reason",
-        ))  # fmt: skip
-    return rows[:4]
+        rows.append(
+            Action(
+                "wait",
+                f"Lines stopped most for: {reason.name.lower()}",
+                f"{minutes / period.stopped * 100:.0f}% of all stopped time.",
+                f"About {rupees(minutes * hour)} in 7 days",
+                "insights.costs",
+                {},
+                "See every reason",
+            )
+        )
+    return rows[:3]
 
 
-# ---------- Twelve weeks ----------
-
-
-def weekly(company_id, today=None, weeks=12):
-    today = today or local_today()
-    first = week_start(today) - timedelta(weeks=weeks - 1)
-    windows = [
-        (first + timedelta(weeks=n), first + timedelta(weeks=n, days=6)) for n in range(weeks)
-    ]
-    return periods(company_id, windows, rates(company_id))
+# ---------- Detail for the cost page ----------
 
 
 def top_reasons(company_id, period, limit=5):
