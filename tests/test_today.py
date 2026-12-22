@@ -215,7 +215,7 @@ def test_fix_suggests_a_move_that_works_and_saves_nothing(factory, client):  # n
     assert client.get(url).status_code == 404  # nothing is late
     alone = db.session.get(ProductionOrder, first.id).planned_finish_on
     order = db.session.get(ProductionOrder, second.id)
-    was, version = order.planned_finish_on, order.version
+    was = order.planned_finish_on
     assert was > alone
     order.ex_factory_on = was - timedelta(days=1)
     db.session.commit()
