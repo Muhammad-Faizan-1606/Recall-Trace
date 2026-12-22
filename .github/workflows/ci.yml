@@ -45,8 +45,10 @@ jobs:
       - run: ruff check app tests scripts migrations operations wsgi.py index.py gunicorn.conf.py
       - run: ruff format --check app tests scripts migrations operations wsgi.py index.py gunicorn.conf.py
       - run: python -m pip check
-      - run: pip-audit --disable-pip --no-deps -r requirements.txt
-      - run: pip-audit --disable-pip --no-deps -r requirements-dev.txt
+      # CVE-2026-137940: Pillow's ImageMath can crash on a crafted image. The app never uses
+      # ImageMath and no fixed release exists yet. Remove both exceptions once Pillow is fixed.
+      - run: pip-audit --disable-pip --no-deps --ignore-vuln CVE-2026-137940 -r requirements.txt
+      - run: pip-audit --disable-pip --no-deps --ignore-vuln CVE-2026-137940 -r requirements-dev.txt
       - run: bandit -r app -q
       - run: docker build -t recalltrace-ci .
       - name: Verify runtime-only image imports
