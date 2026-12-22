@@ -46,7 +46,8 @@ jobs:
       - run: ruff format --check app tests scripts migrations operations wsgi.py index.py gunicorn.conf.py
       - run: python -m pip check
       # CVE-2026-137940: Pillow's ImageMath can crash on a crafted image. The app never uses
-      # ImageMath and no fixed release exists yet. Remove both exceptions once Pillow is fixed.
+      # ImageMath and no fixed release exists yet. Remove the exceptions here and in .trivyignore once
+      # Pillow is fixed.
       - run: pip-audit --disable-pip --no-deps --ignore-vuln CVE-2026-137940 -r requirements.txt
       - run: pip-audit --disable-pip --no-deps --ignore-vuln CVE-2026-137940 -r requirements-dev.txt
       - run: bandit -r app -q
@@ -73,9 +74,10 @@ jobs:
             docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume recalltrace-trivy-cache:/root/.cache/trivy \
+              --volume "$PWD/.trivyignore:/trivyignore:ro" \
               "$TRIVY_IMAGE" image --image-src docker --scanners vuln \
               --db-repository ghcr.io/aquasecurity/trivy-db:2 \
               --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \
-              --ignorefile /dev/null --exit-code 1 "$image" || scan_status=1
+              --ignorefile /trivyignore --exit-code 1 "$image" || scan_status=1
           done
           exit "$scan_status"

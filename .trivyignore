@@ -1,0 +1,3 @@
+# Pillow's ImageMath can crash on a crafted image. The app never uses ImageMath and no
+# fixed release exists yet. Remove this once Pillow is fixed. See DECISIONS.md.
+CVE-2026-137940
