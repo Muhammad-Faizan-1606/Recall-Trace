@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from sqlalchemy import func, select
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import Membership, MembershipRole, Organization, Role
 from app.models.factory import (
@@ -182,7 +183,7 @@ def seed(organization, member, today=None):
     company_id = organization.id
     if db.session.scalar(select(WorkCenter.id).where(WorkCenter.organization_id == company_id)):
         return []
-    today = today or date.today()
+    today = today or local_today()
     add = db.session.add
 
     sites = {}
@@ -774,7 +775,7 @@ def seed_orders(organization, member, today=None):
         select(ProductionOrder.id).where(ProductionOrder.organization_id == company_id)
     ):
         return []
-    today = today or date.today()
+    today = today or local_today()
     styles = {
         row.code: row
         for row in db.session.scalars(select(Style).where(Style.organization_id == company_id))
@@ -1006,7 +1007,7 @@ def seed_floor(organization, member, today=None):
         select(DowntimeReason.id).where(DowntimeReason.organization_id == company_id)
     ):
         return []
-    today = today or date.today()
+    today = today or local_today()
     reasons = {}
     for code, name, category, rule in DOWNTIME_REASONS:
         reason = DowntimeReason(
@@ -1418,7 +1419,7 @@ def seed_maintenance(organization, member, today=None):
         select(MaintenancePlan.id).where(MaintenancePlan.organization_id == company_id)
     ):
         return []
-    today = today or date.today()
+    today = today or local_today()
     moment = current_time()
     zone = moment.tzinfo
     classes = {
@@ -1962,7 +1963,7 @@ def seed_planner(organization, member, today=None):
         select(MilestoneTemplate.id).where(MilestoneTemplate.organization_id == company_id)
     ):
         return []
-    today = today or date.today()
+    today = today or local_today()
     monday = week_start(today)
     report = []
     added = milestones.add_standard(company_id)

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head">
   <div><h1>Audit history</h1>
-  <p>Every recorded change in this company, newest first. Entries can never be edited or deleted, and they never hold passwords, tokens or evidence contents. Times are in UTC.</p></div>
+  <p>Every recorded change in this company, newest first. Entries can never be edited or deleted, and they never hold passwords, tokens or evidence contents. Times are local ({{ local_zone_name() }}).</p></div>
 </div>
 {% for day, events in days %}
 <section class="audit-day" aria-labelledby="day-{{ loop.index }}">

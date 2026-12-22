@@ -22,6 +22,7 @@ from datetime import date
 
 from sqlalchemy import select
 
+from app.clock import local_today
 from app.extensions import db
 from app.models.factory import LineClient, PlanningRules, Style, WorkCenter
 from app.policies import membership_for, require
@@ -111,7 +112,7 @@ def save(company_id, values, today=None):
     from app.services import clients as client_service
     from app.services import planning
 
-    today = today or date.today()
+    today = today or local_today()
     require(company_id, PERMISSION)
 
     def action():

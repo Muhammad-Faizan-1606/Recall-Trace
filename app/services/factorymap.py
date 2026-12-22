@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from sqlalchemy import func, select
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import ItemVariant
 from app.models.factory import (
@@ -74,7 +75,7 @@ def _sum(query):
 
 
 def build(company_id, today=None):
-    today = today or date.today()
+    today = today or local_today()
     stations = {key: Station(key, title) for key, title, _ in STATIONS}
     department_of = {d: key for key, _, departments in STATIONS for d in departments}
 
@@ -375,7 +376,7 @@ def floor(company_id, site_id, today=None):
     """Lines of one site with the bundles on them, and the cutting buffer waiting to be issued."""
     from app.models.factory import ProductionOrder
 
-    today = today or date.today()
+    today = today or local_today()
     lines = db.session.scalars(
         select(WorkCenter)
         .where(

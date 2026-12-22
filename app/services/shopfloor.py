@@ -22,6 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import now
 from app.models.factory import (
@@ -304,7 +305,7 @@ def _uuid(value, message):
 
 
 def _day(value, today=None):
-    today = today or date.today()
+    today = today or local_today()
     if not isinstance(value, date):
         try:
             value = date.fromisoformat(str(value))

@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from sqlalchemy import func, select
 
+from app.clock import local_today, to_local
 from app.extensions import db
 from app.models.factory import (
     CutBundle,
@@ -64,7 +65,7 @@ class Station:
 
 def order_pipeline(company_id, today=None):
     """Open orders placed at the stage their saved plan has them in today."""
-    today = today or date.today()
+    today = today or local_today()
     orders = planning.open_orders(company_id)
     steps = planning.stored_steps(company_id, [o.id for o in orders])
     badges = clients.order_badges(company_id, orders)
@@ -128,7 +129,7 @@ class Tank:
 
 
 def capacity_tanks(company_id, today=None, days=7):
-    today = today or date.today()
+    today = today or local_today()
     _, departments, _ = planning.load_board(company_id, today, days)
     return [
         Tank(
@@ -187,7 +188,7 @@ def machine_rooms(company_id, with_maintenance=False, today=None):
 
         for ticket in maintenance.unfinished_tickets(company_id):
             tickets.setdefault(ticket.machine_id, ticket)
-        today = today or date.today()
+        today = today or local_today()
         due = {d.machine.id for d in maintenance.schedule(company_id, today) if d.due_on <= today}
     by_center = {}
     for machine in machines:
@@ -365,7 +366,7 @@ def dye_vessels(company_id, recent_days=3):
         )
         .order_by(Machine.asset_tag)
     ).all()
-    since = date.today() - timedelta(days=recent_days)
+    since = local_today() - timedelta(days=recent_days)
     batches = {}
     for batch in db.session.scalars(
         select(DyeBatch)
@@ -377,7 +378,7 @@ def dye_vessels(company_id, recent_days=3):
         if batch.machine_id in batches:
             continue
         active = batch.status in ("loaded", "dyeing")
-        recent = batch.finished_at is not None and batch.finished_at.date() >= since
+        recent = batch.finished_at is not None and to_local(batch.finished_at).date() >= since
         if active or recent:
             batches[batch.machine_id] = batch
     orders = dict(

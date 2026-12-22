@@ -1,8 +1,7 @@
 """Account security screens and scoped read-only audit history."""
 
-from datetime import UTC
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_limiter.util import get_remote_address
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
@@ -10,6 +9,7 @@ from sqlalchemy import select
 from wtforms import PasswordField
 from wtforms.validators import DataRequired, Length
 
+from app.clock import to_local
 from app.extensions import db, limiter
 from app.models import Membership, Organization, User
 from app.models.security import AuditEvent
@@ -129,7 +129,9 @@ def challenge():
             flash(str(exc), "danger")
         else:
             flash("Authenticator verified for this session.", "success")
-            return redirect(url_for("catalog.companies"), code=303)
+            # Back to the page that asked for the code; only ever a path on this site.
+            back = session.pop("verify_return", None) or url_for("catalog.companies")
+            return redirect(back, code=303)
     return render_template(
         "form.html", title="Verify your authenticator", form=form, submit="Verify"
     ), (422 if request.method == "POST" else 200)
@@ -181,7 +183,7 @@ def audit(company_id):
     )
     days = []
     for event in page.items:
-        day = event.created_at.astimezone(UTC).date()
+        day = to_local(event.created_at).date()
         if not days or days[-1][0] != day:
             days.append((day, []))
         days[-1][1].append(event)

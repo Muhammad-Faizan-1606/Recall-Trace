@@ -12,7 +12,7 @@
   {% endif %}
 </div>
 <dl class="facts">
-  <div><dt>Reported</dt><dd>{{ t.reported_at.strftime('%d %b %H:%M') }}</dd></div>
+  <div><dt>Reported</dt><dd>{{ t.reported_at|when }}</dd></div>
   <div><dt>Response</dt><dd>{% if t.started_at %}{{ '%.0f'|format(hours(t.started_at - t.reported_at) * 60) }}<small class="fine-print"> min</small>{% else %}—{% endif %}</dd></div>
   <div><dt>{{ 'Down for' if t.kind == 'breakdown' else 'Took' }}</dt><dd>{% if t.finished_at %}{{ '%.1f'|format(hours(t.finished_at - (t.reported_at if t.kind == 'breakdown' else t.started_at))) }}{% elif t.status != 'open' or t.kind == 'breakdown' %}{{ '%.1f'|format(hours(moment - (t.reported_at if t.kind == 'breakdown' else t.started_at))) }}{% else %}—{% endif %}<small class="fine-print"> h{% if not t.finished_at and (t.status != 'open' or t.kind == 'breakdown') %} so far{% endif %}</small></dd></div>
   <div><dt>Machine now</dt><dd>{{ machine.status }}</dd></div>

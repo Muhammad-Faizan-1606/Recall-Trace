@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.clock import local_today, to_local
 from app.extensions import db
 from app.models.factory import (
     DowntimeEvent,
@@ -74,7 +75,7 @@ class WeekTrend:
 
 
 def weekly(company_id, today=None, weeks=WEEKS):
-    today = today or date.today()
+    today = today or local_today()
     first = week_start(today) - timedelta(weeks=weeks - 1)
     last = first + timedelta(weeks=weeks, days=-1)
     found = {
@@ -99,7 +100,7 @@ def weekly(company_id, today=None, weeks=WEEKS):
             if (
                 completed
                 and order.completed_at
-                and order.completed_at.date() <= order.ex_factory_on
+                and to_local(order.completed_at).date() <= order.ex_factory_on
             ):
                 week.on_time += 1
 

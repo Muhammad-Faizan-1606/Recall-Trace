@@ -1,0 +1,374 @@
+"""What problems cost, in rupees: recorded losses priced with the company's own rates.
+
+Pieces, people and minutes come only from recorded entries. The rates do not: they are
+assumptions a person can change on the page (kept for their signed-in session), and every
+screen that shows money says so.
+
+    stops      minutes stopped × operators affected ÷ 60 × labour cost per hour
+    slow       (planned efficiency × running operator-minutes − minutes earned) ÷ 60 × labour
+               per line, never below zero; stops are taken out first, so nothing counts twice
+    rejects    rejected pieces × cost of one rejected garment
+    rework     pieces found with defects × minutes to repair ÷ 60 × labour cost per hour
+
+Late orders are shown beside the loss, never inside it: the money is at risk, not yet spent.
+"""
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
+
+from flask import session
+from sqlalchemy import func, select
+
+from app.clock import local_today
+from app.extensions import db
+from app.models.factory import (
+    DowntimeEvent,
+    DowntimeReason,
+    LineQualityCheck,
+    OutputLog,
+    ProductionOrder,
+    WorkCenter,
+)
+from app.services import balancing, shopfloor
+from app.services.business import DomainError
+from app.services.capacity import week_start
+
+ZERO = Decimal(0)
+WORKING_WEEKS = 50
+
+# key, label, unit shown, default, lowest, highest, where the default comes from
+RATES = [
+    ("labour", "Labour cost for one operator", "Rs an hour", 250, 1, 100000,
+     "About Rs 192 an hour at a Rs 40,000 monthly wage, plus overtime and benefits."),
+    ("garment", "Cost of one rejected garment", "Rs a piece", 600, 0, 1000000,
+     "Fabric, trims and the sewing already done."),
+    ("rework", "Time to repair one defective piece", "minutes", 6, 0, 600,
+     "Unpicking, sewing again and checking again."),
+    ("air", "Extra cost to fly one late garment", "Rs a piece", 350, 0, 1000000,
+     "Air freight above the sea freight you would have paid."),
+]  # fmt: skip
+CAUSES = [
+    ("slow", "Lines running below plan", "Line balancing shows the station holding the line back."),
+    ("stops", "Stopped lines", "Every stop has a reason, so the biggest one gets fixed first."),
+    ("rejects", "Rejected garments", "Hourly checks catch a bad operation before it fills a bundle."),
+    ("rework", "Garments sewn twice", "Defects are counted by operation, so the cause is known."),
+]  # fmt: skip
+
+
+# ---------- Rates ----------
+
+
+@dataclass(frozen=True)
+class Rates:
+    labour: Decimal
+    garment: Decimal
+    rework: Decimal
+    air: Decimal
+    own: bool = False  # the person has put in their own figures
+
+
+def rates(company_id):
+    saved = (session.get("cost_rates") or {}).get(str(company_id)) or {}
+    return Rates(
+        **{key: Decimal(saved.get(key, str(default))) for key, _, _, default, *_ in RATES},
+        own=bool(saved),
+    )
+
+
+def save_rates(company_id, values):
+    clean = {}
+    for key, name, _unit, _default, low, high, _why in RATES:
+        try:
+            number = Decimal(str(values.get(key) or "").strip().replace(",", ""))
+        except InvalidOperation as exc:
+            raise DomainError(f"{name}: enter a number.") from exc
+        if not number.is_finite() or not low <= number <= high:
+            raise DomainError(f"{name}: enter a number from {low:,} to {high:,}.")
+        clean[key] = format(number.quantize(Decimal("0.01")), "f")
+    everyone = dict(session.get("cost_rates") or {})
+    everyone[str(company_id)] = clean
+    session["cost_rates"] = everyone
+
+
+def reset_rates(company_id):
+    everyone = dict(session.get("cost_rates") or {})
+    everyone.pop(str(company_id), None)
+    session["cost_rates"] = everyone
+
+
+def rupees(value):
+    """Rs 84,500 · Rs 12.4 lakh · Rs 2.25 crore: how money is said in a Pakistani factory."""
+    value = Decimal(value or 0)
+    sign, value = ("-" if value < 0 else ""), abs(value)
+    if value >= 9_995_000:
+        return f"{sign}Rs {value / 10_000_000:.2f} crore"
+    if value >= 99_950:
+        return f"{sign}Rs {value / 100_000:.1f} lakh"
+    if value >= 1000:
+        return f"{sign}Rs {int((value / 100).to_integral_value()) * 100:,}"
+    return f"{sign}Rs {int(value.to_integral_value()):,}"
+
+
+# ---------- Losses ----------
+
+
+@dataclass
+class Period:
+    start: object
+    end: object
+    good: int = 0
+    rejects: int = 0
+    defective: int = 0
+    stopped: Decimal = ZERO  # operator-minutes
+    slow: Decimal = ZERO  # operator-minutes short of plan while running
+    reasons: dict = field(default_factory=dict)  # reason id -> operator-minutes
+    lines: dict = field(default_factory=dict)  # line id -> slow operator-minutes
+    rates: Rates | None = None
+
+    @property
+    def costs(self):
+        hour = self.rates.labour / 60
+        return {
+            "slow": self.slow * hour,
+            "stops": self.stopped * hour,
+            "rejects": self.rejects * self.rates.garment,
+            "rework": self.defective * self.rates.rework * hour,
+        }
+
+    @property
+    def total(self):
+        return sum(self.costs.values(), ZERO)
+
+    @property
+    def per_piece(self):
+        """Loss carried by each good piece; comparable between short and full weeks."""
+        return self.total / self.good if self.good else None
+
+    @property
+    def shares(self):
+        """[(key, label, how it is reduced, rupees, percent of total)], largest first."""
+        costs, total = self.costs, self.total
+        rows = [
+            (key, name, how, costs[key], costs[key] / total * 100 if total else ZERO)
+            for key, name, how in CAUSES
+        ]
+        return sorted(rows, key=lambda row: row[3], reverse=True)
+
+
+def latest_day(company_id, today=None):
+    return db.session.scalar(
+        select(func.max(OutputLog.day)).where(
+            OutputLog.organization_id == company_id, OutputLog.day <= (today or local_today())
+        )
+    )
+
+
+def _rows(company_id, model, columns, start, end, *extra):
+    names = ("id", "corrects_id", "recorded_at", "work_center_id", "day", *columns)
+    query = select(*(getattr(model, name) for name in names)).where(
+        model.organization_id == company_id, model.day >= start, model.day <= end, *extra
+    )
+    return shopfloor.effective(db.session.execute(query).all()).values()
+
+
+def periods(company_id, windows, priced):
+    """One Period for each (first day, last day), read in one pass over the whole range."""
+    start, end = min(w[0] for w in windows), max(w[1] for w in windows)
+    found = [Period(a, b, rates=priced) for a, b in windows]
+    where = {}
+    for period in found:
+        day = period.start
+        while day <= period.end:
+            where[day] = period
+            day += timedelta(days=1)
+
+    clock, earned, stopped = {}, {}, {}
+    for row in _rows(
+        company_id, OutputLog,
+        ("good_pieces", "rejects", "operators", "minutes", "sam"), start, end,
+    ):  # fmt: skip
+        period = where.get(row.day)
+        if period is None:
+            continue
+        period.good += row.good_pieces
+        period.rejects += row.rejects
+        key = (period.start, row.work_center_id)
+        clock[key] = clock.get(key, ZERO) + row.operators * row.minutes
+        earned[key] = earned.get(key, ZERO) + row.good_pieces * row.sam
+    for row in _rows(
+        company_id, DowntimeEvent, ("reason_id", "minutes", "operators_affected"), start, end
+    ):
+        period = where.get(row.day)
+        if period is None or not row.minutes:
+            continue
+        lost = Decimal(row.minutes * row.operators_affected)
+        period.stopped += lost
+        period.reasons[row.reason_id] = period.reasons.get(row.reason_id, ZERO) + lost
+        key = (period.start, row.work_center_id)
+        stopped[key] = stopped.get(key, ZERO) + lost
+    for row in _rows(
+        company_id, LineQualityCheck, ("defective_pieces",), start, end,
+    ):  # fmt: skip
+        if row.day in where:
+            where[row.day].defective += row.defective_pieces
+
+    lines = balancing.sewing_lines(company_id)
+    planned = {k: v[3] for k, v in shopfloor.line_targets(company_id, lines).items()}
+    by_start = {period.start: period for period in found}
+    for key, minutes in clock.items():
+        period, line_id = by_start[key[0]], key[1]
+        running = minutes - min(stopped.get(key, ZERO), minutes)
+        gap = planned.get(line_id, ZERO) / 100 * running - earned[key]
+        if gap > 0:
+            period.slow += gap
+            period.lines[line_id] = gap
+    return found
+
+
+def late_orders(company_id):
+    """[(order, days late)] for open orders planned to finish after ex-factory, worst first."""
+    orders = db.session.scalars(
+        select(ProductionOrder).where(
+            ProductionOrder.organization_id == company_id,
+            ProductionOrder.status.in_(("planned", "released")),
+            ProductionOrder.planned_finish_on > ProductionOrder.ex_factory_on,
+        )
+    ).all()
+    rows = [(o, (o.planned_finish_on - o.ex_factory_on).days) for o in orders]
+    return sorted(rows, key=lambda row: (row[1], row[0].quantity), reverse=True)
+
+
+def open_orders(company_id):
+    return db.session.scalar(
+        select(func.count(ProductionOrder.id)).where(
+            ProductionOrder.organization_id == company_id,
+            ProductionOrder.status.in_(("planned", "released")),
+        )
+    )
+
+
+@dataclass
+class Brief:
+    """The owner's week on one screen."""
+
+    period: Period
+    before: Period
+    late: list
+    orders: int
+    rates: Rates
+    actions: list = field(default_factory=list)
+
+    @property
+    def at_risk(self):
+        return sum((order.quantity * self.rates.air for order, _ in self.late), ZERO)
+
+    @property
+    def change(self):
+        """Percent change of the loss per good piece against the seven days before."""
+        now_, then = self.period.per_piece, self.before.per_piece
+        return (now_ - then) / then * 100 if now_ is not None and then else None
+
+    def saving(self, percent):
+        week = self.period.total * Decimal(percent) / 100
+        return week, week * WORKING_WEEKS
+
+
+@dataclass
+class Action:
+    tone: str  # bad, wait or good
+    title: str
+    why: str
+    money: str
+    endpoint: str
+    args: dict
+    button: str
+
+
+def brief(company_id, today=None):
+    """None until a first hour of output is recorded."""
+    today = today or local_today()
+    latest = latest_day(company_id, today)
+    if latest is None:
+        return None
+    priced = rates(company_id)
+    start = latest - timedelta(days=6)
+    period, before = periods(
+        company_id,
+        [(start, latest), (start - timedelta(days=7), start - timedelta(days=1))],
+        priced,
+    )
+    found = Brief(period, before, late_orders(company_id), open_orders(company_id), priced)
+    found.actions = _actions(company_id, found)
+    return found
+
+
+def _actions(company_id, found):
+    """The few things worth a manager's morning, each with its reason and its money."""
+    from app.services import jobroles
+
+    planning, period, hour = (
+        jobroles.sees(company_id, "planning"), found.period, found.rates.labour / 60
+    )  # fmt: skip
+    rows = []
+    for order, days in found.late[:2]:
+        rows.append(Action(
+            "bad", f"{order.reference} will finish {days} day{'s' if days != 1 else ''} late",
+            f"{order.quantity:,} pieces due {order.ex_factory_on.day} {order.ex_factory_on:%b}. "
+            "Move it up or give it another line while there is still time.",
+            f"{rupees(order.quantity * found.rates.air)} if it has to fly",
+            "planning.board" if planning else "insights.board", {},
+            "Fix the plan" if planning else "See orders at risk",
+        ))  # fmt: skip
+    if period.lines:
+        line_id, minutes = max(period.lines.items(), key=lambda item: item[1])
+        line = db.session.get(WorkCenter, line_id)
+        rows.append(Action(
+            "wait", f"{line.name} is furthest below its plan",
+            f"{int(minutes / 60):,} paid hours made no pieces this week. One slow station usually "
+            "holds the whole line.",
+            f"{rupees(minutes * hour)} this week",
+            "balancing.visual" if planning else "insights.board",
+            {"line_id": line_id} if planning else {},
+            "Find the slow station" if planning else "See the lines",
+        ))  # fmt: skip
+    if period.reasons:
+        reason_id, minutes = max(period.reasons.items(), key=lambda item: item[1])
+        reason = db.session.get(DowntimeReason, reason_id)
+        rows.append(Action(
+            "wait", f"Biggest reason lines stopped: {reason.name.lower()}",
+            f"{int(minutes / 60):,} operator hours stood still, "
+            f"{minutes / period.stopped * 100:.0f}% of all stopped time.",
+            f"{rupees(minutes * hour)} this week", "insights.board", {}, "See every reason",
+        ))  # fmt: skip
+    return rows[:4]
+
+
+# ---------- Twelve weeks ----------
+
+
+def weekly(company_id, today=None, weeks=12):
+    today = today or local_today()
+    first = week_start(today) - timedelta(weeks=weeks - 1)
+    windows = [
+        (first + timedelta(weeks=n), first + timedelta(weeks=n, days=6)) for n in range(weeks)
+    ]
+    return periods(company_id, windows, rates(company_id))
+
+
+def top_reasons(company_id, period, limit=5):
+    names = dict(
+        db.session.execute(
+            select(DowntimeReason.id, DowntimeReason.name).where(
+                DowntimeReason.organization_id == company_id
+            )
+        ).all()
+    )
+    ranked = sorted(period.reasons.items(), key=lambda item: item[1], reverse=True)[:limit]
+    return [(names.get(k, "Other"), v, v / 60 * period.rates.labour) for k, v in ranked]
+
+
+def top_lines(company_id, period, limit=5):
+    ranked = sorted(period.lines.items(), key=lambda item: item[1], reverse=True)[:limit]
+    lines = {line.id: line for line in balancing.sewing_lines(company_id)}
+    return [(lines[k], v, v / 60 * period.rates.labour) for k, v in ranked if k in lines]

@@ -41,6 +41,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import now
 from app.models.factory import (
@@ -451,7 +452,7 @@ def simulate(company_id, today=None, overrides=None, extra_overtime=None):
 
     Returns (plans by order id, the orders as planned, the floor).
     """
-    today = today or date.today()
+    today = today or local_today()
     overrides = overrides or {}
     floor = Floor(company_id, today, extra_overtime)
     orders = open_orders(company_id)

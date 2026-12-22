@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import ItemVariant, UnitsOfMeasure, now
 from app.models.master import (
@@ -188,7 +189,7 @@ def _document_values(company_id, kind, values, member):
         supplier = partner(company_id, values.get("supplier_id"), "supplier")
         site = active(Site, company_id, values.get("delivery_site_id"))
         try:
-            ordered_on = date.fromisoformat(str(values.get("ordered_on") or date.today()))
+            ordered_on = date.fromisoformat(str(values.get("ordered_on") or local_today()))
         except ValueError as exc:
             raise DomainError("Choose a valid order date.") from exc
         fields.update(supplier_id=supplier.id, delivery_site_id=site.id, ordered_on=ordered_on)

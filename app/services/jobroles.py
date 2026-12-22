@@ -113,6 +113,26 @@ def shows(company_id, *codes):
     return bool(set(codes) & display_codes(company_id))
 
 
+def sees_costs(company_id, codes=None):
+    """Money figures are for people who run or plan the factory, not for floor jobs.
+
+    A manager's dashboard-only role holds just factory.read; floor, maintenance and quality
+    jobs hold a recording permission as well, and do not see what lost time costs.
+    """
+    codes = display_codes(company_id) if codes is None else codes
+    if "factory.read" not in codes:
+        return False
+    if codes & {READ_ALL, "factory.plan", "factory.manage", "access.manage"}:
+        return True
+    return not codes & {"factory.record", "factory.maintain", "quality.inspect"}
+
+
+def require_costs(company_id):
+    require(company_id, "factory.read")
+    if not sees_costs(company_id, permission_codes(company_id)):
+        abort(403)
+
+
 def require_area(company_id, area):
     """Server-side check for opening a screen, using the person's real permissions."""
     require(company_id, "factory.read")

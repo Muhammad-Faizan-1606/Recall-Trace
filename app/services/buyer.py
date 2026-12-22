@@ -29,6 +29,7 @@ from flask import abort
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import Organization, now
 from app.models.factory import BuyerShareLink, ProductionOrder, Style
@@ -73,7 +74,7 @@ def client_ids(company_id):
 
 def schedule(company_id, partner_id, today=None):
     """[Line] for one client, by ex-factory date. Cancelled orders are left out."""
-    today = today or date.today()
+    today = today or local_today()
     styles = {
         s.id: s
         for s in db.session.scalars(

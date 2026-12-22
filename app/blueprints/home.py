@@ -22,6 +22,7 @@ def job_helpers():
     return {
         "sees": jobroles.sees,
         "shows": jobroles.shows,
+        "sees_costs": jobroles.sees_costs,
         "admin_view": jobroles.is_admin_view,
         "previewing": lambda company_id: (
             jobroles.ROLE_INFO[code][0] if (code := jobroles.preview_role(company_id)) else None

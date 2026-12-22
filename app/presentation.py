@@ -1,9 +1,11 @@
 """Display helpers shared by templates: readable quantities and status tags."""
 
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from markupsafe import Markup
+
+from app.clock import local_now, to_local
 
 # Tag colours follow physical quality tags: green for done or released, amber for
 # waiting or held, red for failed or severe, grey for everything neutral.
@@ -84,36 +86,32 @@ def status_tag(value):
 
 
 def when_text(value):
-    """'4 Nov 2026, 22:06 UTC' instead of '2026-11-04 22:06:37.221724+00:00'."""
+    """'5 Nov 2026, 03:06 PKT' instead of '2026-11-04 22:06:37.221724+00:00'."""
     if not isinstance(value, datetime):
         return value
-    if value.tzinfo is not None:
-        value = value.astimezone(UTC)
-    return f"{value.day} {value:%b %Y, %H:%M} UTC"
+    value = to_local(value)
+    return f"{value.day} {value:%b %Y, %H:%M} {value.tzname() or 'UTC'}"
 
 
 def day_text(value):
     """'4 Nov 2026' for date-only columns (dates or datetimes)."""
     if isinstance(value, datetime):
-        if value.tzinfo is not None:
-            value = value.astimezone(UTC)
+        value = to_local(value)
     elif not isinstance(value, date):
         return value
     return f"{value.day} {value:%b %Y}"
 
 
 def clock_text(value):
-    """'22:06' (UTC) for times shown under a day heading."""
+    """'03:06' (local time) for times shown under a day heading."""
     if not isinstance(value, datetime):
         return value
-    if value.tzinfo is not None:
-        value = value.astimezone(UTC)
-    return f"{value:%H:%M}"
+    return f"{to_local(value):%H:%M}"
 
 
 def today_text():
-    """'Tuesday, 11 November 2026' for the top bar (UTC date)."""
-    today = datetime.now(UTC)
+    """'Tuesday, 11 November 2026' for the top bar (local date)."""
+    today = local_now()
     return f"{today:%A}, {today.day} {today:%B %Y}"
 
 
@@ -204,4 +202,5 @@ def register(app):
     app.add_template_global(today_text, "today_text")
     app.add_template_filter(level_step, "level")
     app.add_template_global(meter, "meter")
+    app.add_template_global(lambda: local_now().tzname(), "local_zone_name")
     app.add_template_global(section_name, "section_for")

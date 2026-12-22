@@ -19,6 +19,7 @@ from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional
 from wtforms.widgets import CheckboxInput, ListWidget
 
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm, trimmed
 from app.models import Organization
@@ -333,7 +334,7 @@ def display(company_id, resource, row):
 @login_required
 def overview(company_id):
     ctx = context(company_id, area="planning")
-    today = date.today()
+    today = local_today()
     sites = db.session.scalars(
         select(Site)
         .where(Site.organization_id == company_id, Site.archived_at.is_(None))
@@ -578,7 +579,7 @@ def center_extra(company_id, center):
     site = db.session.get(Site, center.site_id)
     machines = machines_by_center(company_id, [center.id]).get(center.id, [])
     result = capacity.center_capacity(center, machines)
-    today = date.today()
+    today = local_today()
     exceptions = exceptions_by_site(company_id, today, today + timedelta(days=HORIZON_DAYS)).get(
         center.site_id, {}
     )

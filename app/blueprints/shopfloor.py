@@ -9,6 +9,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import login_required
 from sqlalchemy import func, select
 
+from app.clock import local_today
 from app.blueprints.factory import context
 from app.extensions import db
 from app.forms import ActionForm
@@ -60,7 +61,7 @@ def floor_context(company_id):
 def chosen_day():
     raw = request.args.get("day")
     if not raw:
-        return date.today()
+        return local_today()
     try:
         return date.fromisoformat(raw)
     except ValueError:
@@ -140,7 +141,7 @@ def floor(company_id):
         sites=factorymap.sites_with_lines(company_id),
         can_move=ctx["can_record"],
         day=day,
-        today=date.today(),
+        today=local_today(),
         groups=[(sites.get(site_id), items) for site_id, items in grouped.items()],
         total=total,
         reporting=reporting,
@@ -211,7 +212,7 @@ def line_day(company_id, line_id):
         line=line,
         site=db.session.get(Site, line.site_id),
         day=day,
-        today=date.today(),
+        today=local_today(),
         figures=figures,
         balance=balance,
         style=style,
@@ -221,7 +222,7 @@ def line_day(company_id, line_id):
             1,
             (
                 max(next_hour or 1, max(logged, default=0))
-                if day == date.today()
+                if day == local_today()
                 else max(slots, max(logged, default=0))
             )
             + 1,
@@ -268,7 +269,7 @@ def output_new(company_id, line_id):
         flash(
             f"Hour {row.hour} recorded: {row.good_pieces:,} good, {row.rejects} rejects.", "success"
         )
-    return _back_to_line(company_id, line_id, values.get("day") or date.today().isoformat())
+    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat())
 
 
 @bp.post("/floor/<uuid:line_id>/downtime")
@@ -283,7 +284,7 @@ def downtime_new(company_id, line_id):
     else:
         alerts.scan_quietly(company_id)
         flash(f"{row.minutes} minutes of downtime recorded.", "success")
-    return _back_to_line(company_id, line_id, values.get("day") or date.today().isoformat())
+    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat())
 
 
 @bp.route("/floor/output/<uuid:log_id>", methods=["GET", "POST"])
@@ -437,7 +438,7 @@ def rolls(company_id):
         machine_names={m.id: m.asset_tag for m in machines},
         orders=open_orders(company_id),
         order_names={o.id: o.reference for o in open_orders(company_id)},
-        today=date.today(),
+        today=local_today(),
         waiting=len(shopfloor.loadable_rolls(company_id)),
         yarn=yarn,
         yarn_names={lot.id: lot.lot_code for lot in yarn},
@@ -759,7 +760,7 @@ def check_new(company_id, line_id):
             f"defects in {check.pieces_checked} pieces (DHU {dhu:.1f}).",
             "success",
         )
-    return _back_to_line(company_id, line_id, values.get("day") or date.today().isoformat())
+    return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat())
 
 
 @bp.route("/floor/quality/<uuid:check_id>", methods=["GET", "POST"])

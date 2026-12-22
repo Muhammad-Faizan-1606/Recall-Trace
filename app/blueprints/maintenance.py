@@ -6,6 +6,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import login_required
 from sqlalchemy import select
 
+from app.clock import local_today
 from app.blueprints.factory import context
 from app.extensions import db
 from app.forms import ActionForm
@@ -50,7 +51,7 @@ def _guard(company_id):
 @login_required
 def overview(company_id):
     ctx = page_context(company_id)
-    today = date.today()
+    today = local_today()
     moment = now()
     open_tickets = maintenance.unfinished_tickets(company_id)
     due = maintenance.schedule(company_id, today)
@@ -214,7 +215,7 @@ def machine(company_id, machine_id):
         stats=stats,
         plans=plans,
         due=due,
-        today=date.today(),
+        today=local_today(),
         hours=maintenance.hours,
         window=maintenance.WINDOW_DAYS,
         **ctx,

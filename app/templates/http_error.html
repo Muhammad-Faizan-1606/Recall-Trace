@@ -7,7 +7,10 @@
   <h1 id="lost-title">{{ title }}</h1>
   <p class="lost-text">{{ message }}</p>
   <div class="lost-actions">
-    {% if current_user.is_authenticated %}
+    {% if verify %}
+    <a class="btn btn-primary" href="{{ url_for(verify[0]) }}">{{ verify[1] }}</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('catalog.companies') }}">Your companies</a>
+    {% elif current_user.is_authenticated %}
     <a class="btn btn-primary" href="{{ url_for('catalog.companies') }}">Your companies</a>
     <a class="btn btn-outline-secondary" href="{{ url_for('security.index') }}">Your account</a>
     {% else %}

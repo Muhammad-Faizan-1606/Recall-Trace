@@ -13,6 +13,7 @@ from flask import Blueprint, Response, abort, flash, redirect, render_template, 
 from flask_login import login_required
 from sqlalchemy import select
 
+from app.clock import local_today
 from app.blueprints.factory import context
 from app.extensions import db
 from app.forms import ActionForm
@@ -196,7 +197,7 @@ def critical_path(company_id):
         anchor_keys=MILESTONE_ANCHORS,
         badges=clients.order_badges(company_id, orders),
         can_plan=can_plan(company_id),
-        today=date.today(),
+        today=local_today(),
         action_form=ActionForm(version="1"),
         **ctx,
     )
@@ -292,7 +293,7 @@ def _week_arg(today):
 @login_required
 def adherence_week(company_id):
     ctx = context(company_id, area="planning")
-    today = date.today()
+    today = local_today()
     monday = _week_arg(today)
     result = adherence.week(company_id, monday, today)
     history = adherence.weekly_adherence(
@@ -335,7 +336,7 @@ def adherence_lock(company_id):
 @login_required
 def adherence_csv(company_id):
     context(company_id, area="planning")
-    monday = _week_arg(date.today())
+    monday = _week_arg(local_today())
     result = adherence.week(company_id, monday)
     return csv_response(
         f"adherence-{monday.isoformat()}.csv",

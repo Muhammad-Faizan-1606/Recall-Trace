@@ -33,6 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models.factory import ProductionOrder, Style
 from app.policies import require
@@ -232,7 +233,7 @@ def run(company_id, text_value, update_existing=False, today=None):
             None,
             {"count": counts["created"], "quantity": counts["updated"]},
         )
-        planning.replan(company_id, today or date.today())
+        planning.replan(company_id, today or local_today())
         db.session.commit()
         return counts
     except (IntegrityError, StaleDataError) as exc:

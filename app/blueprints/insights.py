@@ -7,6 +7,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import login_required
 from sqlalchemy import func, select
 
+from app.clock import local_today
 from app.blueprints.factory import context
 from app.extensions import db
 from app.forms import ActionForm
@@ -164,7 +165,7 @@ def act(company_id, alert_id, action):
 @login_required
 def board(company_id):
     ctx = context(company_id, area="dashboard")
-    today = date.today()
+    today = local_today()
     latest = db.session.scalar(
         select(func.max(OutputLog.day)).where(
             OutputLog.organization_id == company_id, OutputLog.day <= today

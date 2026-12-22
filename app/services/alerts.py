@@ -32,6 +32,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 from werkzeug.exceptions import HTTPException
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import Membership, now
 from app.models.factory import (
@@ -417,7 +418,7 @@ def _transaction(action):
 def scan(company_id, day=None, moment=None):
     """Run every check and reconcile the results with the stored alerts."""
     require(company_id, "factory.read")
-    day = day or date.today()
+    day = day or local_today()
     moment = moment or now()
 
     def action():

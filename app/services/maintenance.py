@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import now
 from app.models.factory import (
@@ -351,7 +352,7 @@ class Due:
 
 def schedule(company_id, today=None, horizon_days=DUE_SOON_DAYS):
     """Preventive jobs overdue or due within the horizon, most overdue first."""
-    today = today or date.today()
+    today = today or local_today()
     plans = db.session.scalars(
         select(MaintenancePlan).where(
             MaintenancePlan.organization_id == company_id, MaintenancePlan.archived_at.is_(None)

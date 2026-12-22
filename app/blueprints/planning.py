@@ -12,6 +12,7 @@ from wtforms.fields import DateField
 from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional
 
+from app.clock import local_today
 from app.blueprints.factory import context
 from app.extensions import db
 from app.forms import ActionForm, trimmed
@@ -173,7 +174,7 @@ def board(company_id):
         offset = max(0, min(int(request.args.get("week", 0)), 26))
     except ValueError:
         offset = 0
-    start = date.today() + timedelta(weeks=offset)
+    start = local_today() + timedelta(weeks=offset)
     span, departments, _ = planning.load_board(company_id, start, BOARD_DAYS)
     rows = [
         (
@@ -217,7 +218,7 @@ def board(company_id):
             busiest = (department, used / cap * 100)
     late = [o for o in orders if slack(o) is not None and slack(o) < 0]
     badges = clients.order_badges(company_id, orders)
-    today = date.today()
+    today = local_today()
     lanes = {priority: [] for priority, _ in LANES}
     for order in orders:
         current = next(
@@ -239,7 +240,7 @@ def board(company_id):
         rows=rows,
         gantt=gantt,
         offset=offset,
-        today=date.today(),
+        today=local_today(),
         orders=orders,
         late=late,
         busiest=busiest,
@@ -261,7 +262,7 @@ def department(company_id, department):
         offset = max(0, min(int(request.args.get("week", 0)), 26))
     except ValueError:
         offset = 0
-    start = date.today() + timedelta(weeks=offset)
+    start = local_today() + timedelta(weeks=offset)
     span, departments, centers = planning.load_board(company_id, start, BOARD_DAYS)
     rows = [
         (center, [(cap, used, *heat(cap, used)) for cap, used in cells])
@@ -345,7 +346,7 @@ def order_editor(company_id, order_id=None):
             form.style_id.data = str(order.style_id)
             form.priority.data = str(order.priority)
         else:
-            form.ex_factory_on.data = date.today() + timedelta(days=30)
+            form.ex_factory_on.data = local_today() + timedelta(days=30)
     status = 200
     if form.validate_on_submit():
         try:
@@ -558,7 +559,7 @@ def order(company_id, order_id):
         risk=risk,
         frozen=row.id in attendance.frozen_order_ids(company_id),
         can_plan="factory.plan" in permission_codes(company_id),
-        today=date.today(),
+        today=local_today(),
         order=row,
         style=style,
         sam=sam,

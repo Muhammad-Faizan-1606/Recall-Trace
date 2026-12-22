@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head">
   <div><h1>Your sessions</h1>
-  <p>Every place your account is signed in. Sign out any you no longer use or do not recognise. Times are in UTC.</p></div>
+  <p>Every place your account is signed in. Sign out any you no longer use or do not recognise. Times are local ({{ local_zone_name() }}).</p></div>
   {% if live|length > 1 %}<div class="page-actions"><form method="post" action="{{ url_for('sessions.revoke_others') }}" class="m-0" data-record="{{ current_user.email }}">{{ form.hidden_tag() }}<button class="btn btn-outline-danger" type="submit" data-confirm="Every other browser and device signed in to your account will be signed out." data-confirm-title="Sign out everywhere else?" data-confirm-action="Sign out others">Sign out everywhere else</button></form></div>{% endif %}
 </div>
 {{ account_nav('sessions.listing') }}

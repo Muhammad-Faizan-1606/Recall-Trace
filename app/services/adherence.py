@@ -34,6 +34,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models.factory import (
     BaselineLine,
@@ -107,7 +108,7 @@ def planned_pieces(company_id, monday):
 
 def lock_week(company_id, monday, note=None, today=None):
     """Store the week's current sewing plan as its baseline (a newer one supersedes)."""
-    today = today or date.today()
+    today = today or local_today()
     require(company_id, PERMISSION)
     if isinstance(monday, str):
         try:
@@ -239,7 +240,7 @@ class Week:
 
 
 def week(company_id, monday, today=None):
-    today = today or date.today()
+    today = today or local_today()
     baseline = latest_baseline(company_id, monday)
     if baseline is None:
         return Week(monday, None, [])
@@ -340,7 +341,7 @@ def risks(company_id, orders, today=None):
     """{order id: Risk} for planned and released orders."""
     from app.services import planning_rules
 
-    today = today or date.today()
+    today = today or local_today()
     ids = [o.id for o in orders]
     if not ids:
         return {}

@@ -1,6 +1,7 @@
 import os
 import uuid
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from flask import Flask, abort, g, make_response, render_template, request, session
 from flask_login import current_user, logout_user
@@ -12,6 +13,7 @@ from werkzeug.exceptions import SecurityError
 
 from app.extensions import csrf, db, limiter, login_manager, sessions
 from app.performance import is_static_path
+from app.services.mfa import RecentMfaRequired
 
 HEARTBEAT_SECONDS = 60
 
@@ -26,6 +28,7 @@ def create_app(config=None):
         APP_ENV=os.getenv("APP_ENV", "development"),
         SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL"),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        DISPLAY_TIMEZONE=os.getenv("DISPLAY_TIMEZONE", "Asia/Karachi"),
         SESSION_TYPE="redis",
         SESSION_REDIS_URL=os.getenv("SESSION_REDIS_URL", "redis://127.0.0.1:6379/0"),
         SESSION_KEY_PREFIX="recalltrace:",
@@ -181,8 +184,20 @@ def create_app(config=None):
         if isinstance(error, SecurityError) or (accept.accept_json and not accept.accept_html):
             return error
         title, message = error_pages[error.code]
+        verify = None
+        if isinstance(error, RecentMfaRequired):
+            title = "Confirm it is you first"
+            if error.enrolled:
+                message = "This step needs a code from your authenticator app, entered in the last 10 minutes. Verify, then press the button again. Nothing was changed."
+                verify = ("security.challenge", "Verify now")
+            else:
+                message = "This step needs an authenticator app on your account. Set it up once, then press the button again. Nothing was changed."
+                verify = ("security.enroll", "Set up authenticator")
+            came_from = urlsplit(request.referrer or "")
+            if came_from.netloc == request.host and came_from.path.startswith("/companies/"):
+                session["verify_return"] = came_from.path
         response = make_response(
-            render_template("http_error.html", code=error.code, title=title, message=message),
+            render_template("http_error.html", code=error.code, title=title, message=message, verify=verify),
             error.code,
         )
         for name, value in error.get_headers():

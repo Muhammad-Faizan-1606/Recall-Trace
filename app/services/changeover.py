@@ -20,6 +20,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from app.clock import local_today
 from app.extensions import db
 from app.models.factory import (
     BulletinOperation,
@@ -118,7 +119,7 @@ class Change:
 
 def report(company_id, today=None, weeks=4):
     """Changeovers starting from today over the next `weeks`, with alternatives for majors."""
-    today = today or date.today()
+    today = today or local_today()
     end = today + timedelta(weeks=weeks)
     runs = _sewing_runs(company_id, start=today - timedelta(days=60))
     order_ids = {order_id for items in runs.values() for *_, order_id in items}
