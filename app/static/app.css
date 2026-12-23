@@ -2889,7 +2889,12 @@ a.report-name:hover { color: var(--link); text-decoration: underline; }
 /* ---------- The calmer shell: five places, tabs, one main button ---------- */
 .sidebar nav.places { gap: .25rem; margin-top: .5rem; }
 .sidebar nav.places-setup { margin-top: auto; }
-.places + .places-setup + .profile-card { margin-top: 0; }
+/* Setup sits right above the account at any height: only one of the two may take the spare room. */
+.sidebar:has(.places-setup) .profile-card { margin-top: 0; }
+/* Room for the whole stop beside each place, so the window's edge does not cut it. */
+.sidebar .places { padding-left: 4px; }
+@media (min-width: 992px) { [data-sidebar="collapsed"] .sidebar .places { padding-left: 0; } }
+.sidebar .places .side-link::before { left: -12px; }
 .places .side-link { min-height: 46px; padding: 0 .875rem; gap: .75rem; border-radius: 12px; font-size: 1rem; }
 .places .side-link .icon { width: 20px; height: 20px; }
 .places-setup .side-link { min-height: 40px; font-size: .9375rem; }
