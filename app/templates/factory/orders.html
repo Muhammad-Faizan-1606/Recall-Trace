@@ -5,13 +5,13 @@
 {% block content %}
 <p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
 <div class="page-head">
-  <div><h1>Production orders</h1><p>Every order is planned in priority order, then by ex-factory date. Released orders keep their plan.</p></div>
+  <div><h1>Production orders</h1><p>Every order is planned in priority order, then by ship date. Released orders keep their plan.</p></div>
   {% if can_manage %}<div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('planning.order_import', company_id=company_id) }}">Import orders</a><a class="btn btn-primary" href="{{ url_for('planning.order_new', company_id=company_id) }}">{{ icon('plus') }}New production order</a></div>{% endif %}
 </div>
 {{ order_pipeline(pipeline, company_id) }}
 
 <div class="table-responsive"><table class="table">
-  <thead><tr><th scope="col">Order</th><th scope="col">Client</th><th scope="col">Style</th><th scope="col" class="num">Pieces</th><th scope="col" class="num">Priority</th><th scope="col">Ex-factory</th><th scope="col">Planned finish</th><th scope="col">Status</th></tr></thead>
+  <thead><tr><th scope="col">Order</th><th scope="col">Client</th><th scope="col">Style</th><th scope="col" class="num">Pieces</th><th scope="col" class="num">Priority</th><th scope="col">Ship date</th><th scope="col">Planned finish</th><th scope="col">Status</th></tr></thead>
   <tbody>{% for order, style, spare in rows %}
     <tr>
       <td><a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a><div class="fine-print">{{ order.colour }}</div></td>

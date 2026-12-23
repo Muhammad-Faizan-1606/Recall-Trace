@@ -1,0 +1,21 @@
+{# The live 3D factory (static/iso.js), shared by Today and the factory map. #}
+<section class="iso-stage" aria-label="Factory in 3D"
+  data-map-source="{{ url_for('insights.map_data', company_id=company_id) }}"
+  data-station-base="{{ url_for('insights.map', company_id=company_id) }}">
+  <svg class="iso-scene" viewBox="0 0 1200 660" role="img" aria-labelledby="iso-title" data-iso-scene>
+    <title id="iso-title">Isometric factory: yarn store, knitting, dyeing, finishing, cutting, sewing, packing and dispatch, with work flowing between them</title>
+    <defs>
+      <radialGradient id="iso-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="currentColor" stop-opacity=".45"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g data-layer="ground"></g>
+    <g data-layer="conveyors"></g>
+    <g data-layer="particles"></g>
+    <g data-layer="buildings"></g>
+    <g data-layer="labels"></g>
+  </svg>
+  <aside class="iso-panel" data-iso-panel hidden aria-live="polite">
+    <button class="icon-button iso-close" type="button" data-iso-close aria-label="Close details">{{ icon('x') }}</button>
+    <div data-iso-panel-body></div>
+  </aside>
+  <noscript><p class="fine-print p-3">The 3D view needs JavaScript; the <a href="{{ url_for('insights.map', company_id=company_id) }}">factory map page</a> lists the same figures.</p></noscript>
+</section>

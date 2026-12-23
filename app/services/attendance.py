@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models.factory import CapacityBooking, FrozenWeek, LineAttendance, WorkCenter
 from app.policies import membership_for, require
@@ -143,7 +144,7 @@ def save_week(company_id, line_id, values, today=None, replan=True):
     """Set one line's attendance for one week (zeros remove the entry) and re-plan."""
     from app.services import planning
 
-    today = today or date.today()
+    today = today or local_today()
     require(company_id, PERMISSION)
 
     def action():
@@ -203,7 +204,7 @@ def save_week(company_id, line_id, values, today=None, replan=True):
 def freeze(company_id, week, today=None, note=None):
     from app.services import planning
 
-    today = today or date.today()
+    today = today or local_today()
     require(company_id, PERMISSION)
 
     def action():
@@ -234,7 +235,7 @@ def freeze(company_id, week, today=None, note=None):
 def unfreeze(company_id, week, today=None):
     from app.services import planning
 
-    today = today or date.today()
+    today = today or local_today()
     require(company_id, PERMISSION)
 
     def action():
@@ -269,7 +270,7 @@ def grid(company_id, today=None, weeks=8):
     """Rows for the attendance screen: each sewing line and its next `weeks` weeks."""
     from app.services import planning
 
-    today = today or date.today()
+    today = today or local_today()
     first = week_start(today)
     mondays = [first + timedelta(weeks=n) for n in range(weeks)]
     lines = db.session.scalars(

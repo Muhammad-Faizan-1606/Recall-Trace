@@ -30,10 +30,10 @@
     knitting: { x: 7.5, y: 0, w: 4.5, d: 4, h: 2.6 },
     dyeing: { x: 16.5, y: 0, w: 4, d: 4, h: 3.4 },
     finishing: { x: 25, y: 0.5, w: 4.5, d: 3, h: 2.4 },
-    cutting: { x: 25.5, y: 12, w: 4, d: 3, h: 2.2 },
-    sewing: { x: 14, y: 11.5, w: 6.5, d: 5, h: 2.6 },
-    packing: { x: 6.5, y: 12, w: 3.5, d: 3, h: 2.2 },
-    shipped: { x: 0, y: 12.3, w: 3, d: 2.4, h: 1.7 }
+    cutting: { x: 25.5, y: 13.5, w: 4, d: 3, h: 2.2 },
+    sewing: { x: 14, y: 13, w: 6.5, d: 5, h: 2.6 },
+    packing: { x: 6.5, y: 13.5, w: 3.5, d: 3, h: 2.2 },
+    shipped: { x: 0, y: 13.8, w: 3, d: 2.4, h: 1.7 }
   };
   var TITLES = { yarn: "Yarn store", knitting: "Knitting", dyeing: "Dyeing", finishing: "Finishing", cutting: "Cutting", sewing: "Sewing", packing: "Packing", shipped: "Dispatch" };
   var layers = {};
@@ -42,9 +42,9 @@
   // Ground plate under the campus.
   (function ground() {
     var g = layers.ground;
-    el("polygon", { "class": "iso-ground", points: pts([P(-3, -2), P(31.5, -2), P(31.5, 18.5), P(-3, 18.5)]) }, g);
-    for (var i = -3; i <= 31.5; i += 2) el("line", { "class": "iso-grid", x1: P(i, -2)[0], y1: P(i, -2)[1], x2: P(i, 18.5)[0], y2: P(i, 18.5)[1] }, g);
-    for (var j = -2; j <= 18.5; j += 2) el("line", { "class": "iso-grid", x1: P(-3, j)[0], y1: P(-3, j)[1], x2: P(31.5, j)[0], y2: P(31.5, j)[1] }, g);
+    el("polygon", { "class": "iso-ground", points: pts([P(-3, -2), P(31.5, -2), P(31.5, 20), P(-3, 20)]) }, g);
+    for (var i = -3; i <= 31.5; i += 2) el("line", { "class": "iso-grid", x1: P(i, -2)[0], y1: P(i, -2)[1], x2: P(i, 20)[0], y2: P(i, 20)[1] }, g);
+    for (var j = -2; j <= 20; j += 2) el("line", { "class": "iso-grid", x1: P(-3, j)[0], y1: P(-3, j)[1], x2: P(31.5, j)[0], y2: P(31.5, j)[1] }, g);
   })();
 
   // Conveyor routes between consecutive buildings, along the ground.
@@ -106,21 +106,75 @@
       void t;
     }
     var lights = el("g", { "class": "iso-lights" }, g);
-    var top = P(x + w / 2, y + d / 2, h + (key === "dyeing" ? 1.6 : 1.2));
+    // A signpost: the label stands on a short post behind the roof, so it never hides the building.
+    var top = P(x + w * 0.3, y + d * 0.3, h + (key === "sewing" ? 0.6 : 0));
     var label = el("g", { "class": "iso-label", transform: "translate(" + top[0].toFixed(1) + " " + top[1].toFixed(1) + ")" }, layers.labels);
-    el("rect", { "class": "iso-label-bg", x: -64, y: -40, width: 128, height: 46, rx: 12 }, label);
-    var dot = el("circle", { "class": "iso-state", cx: -50, cy: -26, r: 5 }, label);
-    var name = el("text", { "class": "iso-name", x: -40, y: -22 }, label);
+    var post = el("path", { "class": "iso-post", d: "M0 -14V0" }, label);
+    var card = el("rect", { "class": "iso-label-bg", x: -64, y: -58, width: 128, height: 46, rx: 12 }, label);
+    var dot = el("circle", { "class": "iso-state", cx: -50, cy: -44, r: 5 }, label);
+    var name = el("text", { "class": "iso-name", x: -40, y: -40 }, label);
     name.textContent = TITLES[key];
-    var figure = el("text", { "class": "iso-figure", x: -52, y: -3 }, label);
-    buildings[key] = { group: g, roof: roof, lights: lights, label: label, dot: dot, figure: figure, box: b };
+    var figure = el("text", { "class": "iso-figure", x: -52, y: -21 }, label);
+    var number = el("tspan", {}, figure), unit = el("tspan", { "class": "iso-unit", dx: 4 }, figure);
+    buildings[key] = { group: g, roof: roof, lights: lights, label: label, post: post, card: card, name: name, dot: dot, figure: figure, number: number, unit: unit, box: b, top: top, below: y > 6, front: key === "shipped" ? P(x + 0.4, y + d + 1.4, 0) : P(x + w, y + d, 0), pin: null };
   });
+
+  // Labels keep a readable size on screen: they grow as the drawing gets smaller, up to the
+  // point where they would cover their neighbours, and shrink again when the camera moves in.
+  var home, view, openKey = null;
+  function sizeLabels() {
+    var scale = Math.min(svg.clientWidth / view[2], svg.clientHeight / view[3]);
+    var compact = stage.clientWidth < 620 && !openKey; // a phone: names only, so nothing overlaps
+    stage.classList.toggle("is-compact", compact);
+    var size = Math.max(0.55, Math.min(1.75, 0.98 / scale));
+    ORDER.forEach(function (key) {
+      var b = buildings[key], words = b.name.getComputedTextLength() + 34;
+      if (!compact) words = Math.max(words, b.figure.getComputedTextLength() + 26);
+      var left = -words / 2, tall = compact ? 28 : 46;
+      b.card.setAttribute("x", left.toFixed(1)); b.card.setAttribute("width", words.toFixed(1));
+      b.card.setAttribute("y", -12 - tall); b.card.setAttribute("height", tall);
+      b.dot.setAttribute("cx", (left + 14).toFixed(1)); b.dot.setAttribute("cy", 2 - tall);
+      b.name.setAttribute("x", (left + 24).toFixed(1)); b.name.setAttribute("y", 6 - tall);
+      b.figure.setAttribute("x", (left + 12).toFixed(1));
+      b.label.setAttribute("transform", "translate(" + b.top[0].toFixed(1) + " " + b.top[1].toFixed(1) + ") scale(" + size.toFixed(3) + ")");
+      if (!b.pin) return;
+      // The pin belongs to its own building and never covers a neighbour's label: on the open
+      // ground in front of the front row, and against the foot of the wall in the back row.
+      var spot = [b.front[0], b.front[1] + (b.below ? 24 : -14) * size];
+      var least = home[0] + b.pinHalf * size + 6; // never off the left edge of the drawing
+      b.pin.setAttribute("transform", "translate(" + Math.max(least, spot[0]).toFixed(1) + " " + spot[1].toFixed(1) + ") scale(" + size.toFixed(3) + ")");
+    });
+  }
+  function look(next) { view = next; svg.setAttribute("viewBox", next.map(function (v) { return v.toFixed(1); }).join(" ")); sizeLabels(); }
 
   // Fit the drawing in the viewBox.
   (function fit() {
     var box = svg.getBBox();
-    svg.setAttribute("viewBox", [box.x - 20, box.y - 30, box.width + 40, box.height + 50].map(function (v) { return v.toFixed(0); }).join(" "));
+    home = [box.x - 24, box.y - 30, box.width + 48, box.height + 44];
+    look(home);
   })();
+  window.addEventListener("resize", sizeLabels);
+
+  // The camera moves in on a building when it is opened, and back out when it is closed.
+  var flight = 0;
+  function flyTo(target) {
+    window.cancelAnimationFrame(flight);
+    if (REDUCED) { look(target); return; }
+    var start = view, began = null;
+    (function step(now) {
+      if (began === null) began = now;
+      var t = Math.min(1, (now - began) / 650), ease = 1 - Math.pow(1 - t, 3);
+      look(start.map(function (v, i) { return v + (target[i] - v) * ease; }));
+      if (t < 1) flight = window.requestAnimationFrame(step);
+    })(window.performance.now());
+  }
+  function closeUp(key) {
+    var b = buildings[key].box, c = P(b.x + b.w / 2, b.y + b.d / 2, b.h / 2);
+    var w = home[2] * 0.42, h = home[3] * 0.42;
+    // Leave room for the details panel, which sits on the right of a wide stage.
+    var shift = stage.clientWidth > 760 ? 0.36 : 0.5;
+    return [c[0] - w * shift, c[1] - h * 0.55, w, h];
+  }
   Object.keys(conveyors).forEach(function (key) { conveyors[key].length = conveyors[key].path.getTotalLength(); });
 
   // Machine lights on the right-hand wall: up to 12, in proportion to running, idle and down.
@@ -140,16 +194,34 @@
     }
   }
 
+  // A pin on the building where something is wrong, linking to the screen that fixes it.
+  function drawPin(key, problem) {
+    var b = buildings[key]; if (!b) return;
+    var same = b.pin && problem && b.pin.getAttribute("data-text") === problem.text;
+    if (same) return;
+    if (b.pin) { b.pin.remove(); b.pin = null; }
+    if (!problem) return;
+    var a = el("a", { "class": "iso-pin is-" + problem.tone, href: problem.href, "data-text": problem.text }, layers.labels);
+    var g = el("g", { "class": "iso-pin-drop" }, a);
+    var back = el("rect", { y: -15, height: 30, rx: 15 }, g);
+    var words = el("text", { y: 4.5, "text-anchor": "middle" }, g);
+    words.textContent = problem.text;
+    b.pin = a;
+    var width = words.getComputedTextLength() + 30;
+    b.pinHalf = width / 2;
+    back.setAttribute("x", (-width / 2).toFixed(1)); back.setAttribute("width", width.toFixed(1));
+  }
+
   // ---------- Live data ----------
-  var stations = {};
+  var stations = {}, problems = {};
   function applyScene(data) {
     data.stations.forEach(function (s) {
       stations[s.key] = s;
       var b = buildings[s.key]; if (!b) return;
       b.roof.setAttribute("class", "face-top roof-" + s.state);
       b.dot.setAttribute("class", "iso-state state-" + s.state);
-      b.figure.textContent = s.figure;
-      b.group.setAttribute("aria-label", TITLES[s.key] + ": " + s.figure + " " + s.note + ". Open details.");
+      b.number.textContent = s.figure; b.unit.textContent = s.unit;
+      b.group.setAttribute("aria-label", TITLES[s.key] + ": " + s.figure + ", " + s.note + ". Open details.");
       drawLights(s.key, s);
     });
     data.flows.forEach(function (f) {
@@ -164,6 +236,9 @@
       while (c.dots.length > want) { var gone = c.dots.pop(); gone.node.remove(); }
       c.dots.forEach(function (dot, index) { dot.t = index / Math.max(1, want); });
     });
+    ORDER.forEach(function (key) { drawPin(key, (data.problems || {})[key]); });
+    problems = data.problems || {};
+    sizeLabels();
     smoke(stations.dyeing && stations.dyeing.figure !== "0");
     updateCards(data);
     if (openKey) showPanel(openKey);
@@ -227,16 +302,22 @@
   // ---------- Details panel ----------
   var panel = document.querySelector("[data-iso-panel]");
   var panelBody = document.querySelector("[data-iso-panel-body]");
-  var openKey = null;
   var DRILL = { knitting: 1, dyeing: 1, finishing: 1, cutting: 1, sewing: 1, packing: 1 };
   function text(tag, value, cls) { var n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; }
   function showPanel(key) {
     var s = stations[key]; if (!s || !panel) return;
+    var moved = openKey !== key;
     openKey = key;
+    if (moved) flyTo(closeUp(key));
     panelBody.textContent = "";
     panelBody.appendChild(text("p", TITLES[key], "iso-panel-kicker"));
     panelBody.appendChild(text("p", s.figure, "iso-panel-figure"));
     panelBody.appendChild(text("p", s.note, "iso-panel-note"));
+    if (problems[key]) {
+      var trouble = document.createElement("a"); trouble.className = "iso-panel-problem is-" + problems[key].tone;
+      trouble.href = problems[key].href; trouble.textContent = problems[key].text;
+      panelBody.appendChild(trouble);
+    }
     if (s.running + s.idle + s.down) {
       var machines = document.createElement("p"); machines.className = "map-machines";
       [["m-run", s.running, " running"], ["m-idle", s.idle, " idle"], ["m-down", s.down, " down"]].forEach(function (m) {
@@ -244,13 +325,13 @@
       });
       panelBody.appendChild(machines);
     }
-    if (s.load !== null) panelBody.appendChild(text("p", Math.round(s.load) + "% of today's capacity booked", "fine-print"));
+    if (s.load) panelBody.appendChild(text("p", Math.round(s.load) + "% of today's capacity booked", "fine-print"));
     var c = conveyors[key];
     if (c && c.amount) panelBody.appendChild(text("p", "Next: " + c.amount, "fine-print"));
     var links = document.createElement("p"); links.className = "iso-panel-links";
     if (DRILL[key]) {
       var a = document.createElement("a"); a.className = "btn btn-sm btn-primary";
-      a.href = stage.getAttribute("data-station-base") + "/" + key; a.textContent = "See every machine";
+      a.href = stage.getAttribute("data-station-base") + "/" + key; a.textContent = "Go inside";
       links.appendChild(a);
     }
     if (key === "sewing" && document.querySelector(".floor-section")) {
@@ -262,7 +343,10 @@
     Object.keys(buildings).forEach(function (k) { if (buildings[k].group) buildings[k].group.classList.toggle("is-selected", k === key); });
   }
   function hidePanel() {
-    openKey = null; if (panel) panel.hidden = true;
+    var away = openKey !== null;
+    openKey = null;
+    if (away) flyTo(home);
+    if (panel) panel.hidden = true;
     Object.keys(buildings).forEach(function (k) { if (buildings[k].group) buildings[k].group.classList.remove("is-selected"); });
   }
   layers.buildings.addEventListener("click", function (event) {
@@ -275,7 +359,7 @@
   });
   var close = document.querySelector("[data-iso-close]");
   if (close) close.addEventListener("click", hidePanel);
-  document.addEventListener("keydown", function (event) { if (event.key === "Escape") { hidePanel(); cancelPick(); } });
+  document.addEventListener("keydown", function (event) { if (event.key === "Escape") { hidePanel(); } });
 
   function fetchJSON(url) {
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
@@ -285,13 +369,18 @@
     if (document.hidden) return;
     fetchJSON(stage.getAttribute("data-map-source")).then(function (data) {
       applyScene(data);
-      if (stamp) stamp.textContent = "updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      if (stamp) stamp.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" });
     }).catch(function () { if (stamp) stamp.textContent = "Offline · will retry"; });
   }
 
   refreshScene();
   window.setInterval(refreshScene, REFRESH_MS);
   window.addEventListener("factory:changed", refreshScene);
+  // Something was just recorded there (static/today.js): the building lifts and rings once.
+  window.addEventListener("factory:fresh", function (event) {
+    var b = buildings[event.detail]; if (!b) return;
+    b.group.classList.remove("is-fresh"); void b.group.getBoundingClientRect(); b.group.classList.add("is-fresh");
+  });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshScene(); });
   window.requestAnimationFrame(frame);
 })();

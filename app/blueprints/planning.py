@@ -1,7 +1,7 @@
 """Factory Suite step 3: production orders, the planning board and what-if previews."""
 
 import math
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
@@ -13,6 +13,7 @@ from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional
 
 from app.blueprints.factory import context
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm, trimmed
 from app.models.factory import ProductionOrder, SiteTransitTime, Style, WorkCenter
@@ -43,6 +44,13 @@ LANES = [
     (3, "Normal"),
     (4, "Low"),
     (5, "Fill-in"),
+]
+# The board groups the five priorities into three lanes. Dropping an order on a lane gives it
+# the lane's own priority; the five-level board and the order page still set any of them.
+LANE_GROUPS = [
+    (1, "Do first", (1, 2)),
+    (3, "Next", (3,)),
+    (4, "Later", (4, 5)),
 ]
 PRIORITIES = [
     SelectChoice("1", "1 — most urgent"),
@@ -87,7 +95,7 @@ class OrderForm(ActionForm):
         filters=[lambda value: trimmed(str(value)) if value is not None else value],
     )
     ex_factory_on = DateField(
-        "Ex-factory date",
+        "Ship date",
         validators=[DataRequired()],
         description="The day the goods must leave the factory.",
     )
@@ -113,7 +121,7 @@ class OrderForm(ActionForm):
         "Reason for changing quantity or date",
         validators=[Optional(), Length(max=200)],
         filters=[lambda value: trimmed(str(value)) if value is not None else value],
-        description="Needed when a planned order's pieces or ex-factory date change; "
+        description="Needed when a planned order's pieces or ship date change; "
         "kept in the order's amendment history.",
     )
 
@@ -156,6 +164,10 @@ def heat(cap, used):
     return bucket, percent
 
 
+def lane_name(priority):
+    return next(name for _, name, held in LANE_GROUPS if priority in held)
+
+
 def slack(order):
     if order.planned_finish_on is None:
         return None
@@ -173,7 +185,7 @@ def board(company_id):
         offset = max(0, min(int(request.args.get("week", 0)), 26))
     except ValueError:
         offset = 0
-    start = date.today() + timedelta(weeks=offset)
+    start = local_today() + timedelta(weeks=offset)
     span, departments, _ = planning.load_board(company_id, start, BOARD_DAYS)
     rows = [
         (
@@ -217,21 +229,36 @@ def board(company_id):
             busiest = (department, used / cap * 100)
     late = [o for o in orders if slack(o) is not None and slack(o) < 0]
     badges = clients.order_badges(company_id, orders)
-    today = date.today()
-    lanes = {priority: [] for priority, _ in LANES}
-    for order in orders:
-        current = next(
-            (stage for stage, first, last, *_ in steps.get(order.id, []) if first <= today <= last),
-            None,
-        )
-        lanes[order.priority].append((order, styles.get(order.style_id), current))
+    all_levels = request.args.get("levels") == "5"
+    groups = [(p, name, (p,)) for p, name in LANES] if all_levels else LANE_GROUPS
+    # Least time to spare first. Late orders get their own column in front of the lanes, and
+    # orders already on the floor, whose plan is fixed, are listed below them.
+    ranked = sorted(orders, key=lambda o: (slack(o) is None, slack(o) or 0, o.ex_factory_on))
+    lanes = []
+    for drop, name, priorities in groups:
+        inside = [
+            (o, styles.get(o.style_id))
+            for o in ranked
+            if o.priority in priorities and o not in late and o.status != "released"
+        ]
+        lanes.append((drop, name, priorities, inside))
+    late_cards = [
+        (o, styles.get(o.style_id), next(name for _, name, held in groups if o.priority in held))
+        for o in ranked
+        if o in late
+    ]
+    on_floor = [
+        (o, styles.get(o.style_id)) for o in ranked if o.status == "released" and o not in late
+    ]
     shown_clients = sorted(
         {b.partner_id: b for b in badges.values() if b}.values(), key=lambda b: b.name
     )
     return render_template(
         "factory/board.html",
         lanes=lanes,
-        lane_names=dict(LANES),
+        late_cards=late_cards,
+        on_floor=on_floor,
+        all_levels=all_levels,
         badges=badges,
         shown_clients=shown_clients,
         can_plan="factory.plan" in permission_codes(company_id),
@@ -239,7 +266,7 @@ def board(company_id):
         rows=rows,
         gantt=gantt,
         offset=offset,
-        today=date.today(),
+        today=local_today(),
         orders=orders,
         late=late,
         busiest=busiest,
@@ -261,7 +288,7 @@ def department(company_id, department):
         offset = max(0, min(int(request.args.get("week", 0)), 26))
     except ValueError:
         offset = 0
-    start = date.today() + timedelta(weeks=offset)
+    start = local_today() + timedelta(weeks=offset)
     span, departments, centers = planning.load_board(company_id, start, BOARD_DAYS)
     rows = [
         (center, [(cap, used, *heat(cap, used)) for cap, used in cells])
@@ -345,7 +372,7 @@ def order_editor(company_id, order_id=None):
             form.style_id.data = str(order.style_id)
             form.priority.data = str(order.priority)
         else:
-            form.ex_factory_on.data = date.today() + timedelta(days=30)
+            form.ex_factory_on.data = local_today() + timedelta(days=30)
     status = 200
     if form.validate_on_submit():
         try:
@@ -385,6 +412,31 @@ def order_edit(company_id, order_id):
     return order_editor(company_id, order_id)
 
 
+def suggest_fix(company_id, order):
+    """The smallest change that brings a late order back on time, or the best one found.
+
+    Every option is planned in memory like a drag on the board. The first that puts this
+    order on time without making another late wins; options are tried from least disruptive.
+    """
+    more = order.sewing_lines
+    options = [(more, p) for p in (3, 1) if p < order.priority]
+    options += [(min(more + 1, 20), order.priority), (min(more + 2, 20), order.priority)]
+    options += [(min(more + 1, 20), 1), (min(more + 2, 20), 1)]
+    best = None
+    for lines, priority in dict.fromkeys(options):
+        if (lines, priority) == (order.sewing_lines, order.priority):
+            continue
+        found = preview_change(company_id, order, lines, priority)
+        if found["slack"] is None:
+            continue
+        rank = (found["slack"] < 0, len(found["newly_late"]), -min(found["slack"], 0))
+        if best is None or rank < best[0]:
+            best = (rank, found)
+        if rank[:2] == (False, 0):
+            break
+    return best and best[1]
+
+
 def preview_change(company_id, order, lines, priority):
     """Plan everything in memory with one order changed; nothing is saved."""
     lines = max(1, min(lines, 20))
@@ -393,7 +445,7 @@ def preview_change(company_id, order, lines, priority):
         company_id, overrides={order.id: {"sewing_lines": lines, "priority": priority}}
     )
     plan = plans.get(order.id)
-    newly_late = []
+    newly_late, moved = [], []
     for other in candidates:
         if other.id == order.id:
             continue
@@ -401,12 +453,23 @@ def preview_change(company_id, order, lines, priority):
         before_late = other.planned_finish_on and other.planned_finish_on > other.ex_factory_on
         if finish and finish > other.ex_factory_on and not before_late:
             newly_late.append(other.reference)
+        if finish and other.planned_finish_on and finish != other.planned_finish_on:
+            moved.append(
+                {
+                    "reference": other.reference,
+                    "was": other.planned_finish_on.strftime("%d %b"),
+                    "now": finish.strftime("%d %b"),
+                    "slack": (other.ex_factory_on - finish).days,
+                }
+            )
+    moved.sort(key=lambda row: row["slack"])
     return {
         "lines": lines,
         "priority": priority,
         "finish": plan.finish if plan else None,
         "slack": (order.ex_factory_on - plan.finish).days if plan and plan.finish else None,
         "newly_late": newly_late,
+        "moved": moved,
     }
 
 
@@ -446,19 +509,54 @@ def board_preview(company_id, order_id):
     change = _change_values(order)
     if change is None:
         return jsonify(error="Lines and priority must be whole numbers."), 400
-    result = preview_change(company_id, order, *change)
-    was = order.planned_finish_on
+    return jsonify(_before_after(order, preview_change(company_id, order, *change)))
+
+
+def _before_after(order, result):
+    """One order now and after a change, for the before and after picture on the board."""
+    was, finish = order.planned_finish_on, result["finish"]
+    return {
+        "order": str(order.id),
+        "reference": order.reference,
+        "lines": result["lines"],
+        "was_lines": order.sewing_lines,
+        "priority": result["priority"],
+        "was_priority": order.priority,
+        "finish": finish.isoformat() if finish else None,
+        "finish_text": finish.strftime("%a %d %b") if finish else None,
+        "was": was.isoformat() if was else None,
+        "was_text": was.strftime("%a %d %b") if was else None,
+        "was_slack": slack(order),
+        "ships": order.ex_factory_on.isoformat(),
+        "ships_text": order.ex_factory_on.strftime("%a %d %b"),
+        "slack": result["slack"],
+        "newly_late": result["newly_late"],
+        "moved": result["moved"],
+        "version": order.version,
+    }
+
+
+@bp.get("/planning/fix.json")
+@login_required
+def board_fix(company_id):
+    """The app's own suggestion for the most late order. Nothing is saved."""
+    context(company_id, area="planning")
+    require(company_id, "factory.plan")
+    late = [
+        o
+        for o in planning.open_orders(company_id)
+        if o.status == "planned" and slack(o) is not None and slack(o) < 0
+    ]
+    if not late:
+        return jsonify(error="No late order can be moved."), 404
+    late.sort(key=lambda o: (slack(o), o.ex_factory_on))
+    for order in late:
+        found = suggest_fix(company_id, order)
+        if found and found["slack"] > slack(order):
+            return jsonify(_before_after(order, found))
     return jsonify(
-        reference=order.reference,
-        lines=result["lines"],
-        priority=result["priority"],
-        finish=result["finish"].isoformat() if result["finish"] else None,
-        finish_text=result["finish"].strftime("%a %d %b") if result["finish"] else None,
-        was_text=was.strftime("%a %d %b") if was else None,
-        slack=result["slack"],
-        newly_late=result["newly_late"],
-        version=order.version,
-    )
+        error="No single move fixes the late orders. Try overtime, or agree a new date with the buyer."
+    ), 409
 
 
 @bp.post("/planning/orders/<uuid:order_id>/change")
@@ -482,7 +580,7 @@ def board_change(company_id, order_id):
     except DomainError as exc:
         return jsonify(error=str(exc)), 409
     alerts.scan_quietly(company_id)
-    message = f"{order.reference} moved to {dict(LANES)[priority].lower()} with {lines} line"
+    message = f"{order.reference} is now in {lane_name(priority)} with {lines} line"
     message += ("s" if lines != 1 else "") + "; every open order re-planned."
     flash(message, "success")
     return jsonify(ok=True, message=message)
@@ -558,7 +656,7 @@ def order(company_id, order_id):
         risk=risk,
         frozen=row.id in attendance.frozen_order_ids(company_id),
         can_plan="factory.plan" in permission_codes(company_id),
-        today=date.today(),
+        today=local_today(),
         order=row,
         style=style,
         sam=sam,

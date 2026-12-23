@@ -7,11 +7,13 @@ from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 from sqlalchemy import func, select
 
+from app import urdu
+from app.blueprints import record
 from app.extensions import db, limiter
 from app.models import Membership, MembershipRole, Organization, Role, User
 from app.models.factory import FactoryAlert
 from app.policies import allowed, membership_for, require
-from app.services import access, jobroles
+from app.services import access, alerts, jobroles, navigation, value
 from app.services.business import DomainError
 
 bp = Blueprint("home", __name__, url_prefix="/companies/<uuid:company_id>")
@@ -22,7 +24,10 @@ def job_helpers():
     return {
         "sees": jobroles.sees,
         "shows": jobroles.shows,
+        "sees_costs": jobroles.sees_costs,
         "admin_view": jobroles.is_admin_view,
+        "menu_for": navigation.menu,
+        "landing_for": navigation.landing,
         "previewing": lambda company_id: (
             jobroles.ROLE_INFO[code][0] if (code := jobroles.preview_role(company_id)) else None
         ),
@@ -42,19 +47,27 @@ def role_names(company_id, member_id):
 TILES = [
     (
         ("factory.record",),
-        "Record hourly output",
-        "Good pieces, rejects and stops for your line.",
-        "monitor-smartphone",
-        "shopfloor.floor",
-        {},
+        "Record an hour",
+        "Good pieces and rejects for your line.",
+        "clipboard-check",
+        "record.lines",
+        {"what": "hour"},
+    ),
+    (
+        ("factory.record",),
+        "Line stopped",
+        "Say why, and for how long.",
+        "alert-triangle",
+        "record.lines",
+        {"what": "stop"},
     ),
     (
         ("factory.record", "quality.inspect"),
         "Quality check",
         "Pieces checked and defects found.",
         "shield-check",
-        "shopfloor.floor",
-        {},
+        "record.lines",
+        {"what": "check"},
     ),
     (
         ("factory.record",),
@@ -162,31 +175,52 @@ def index(company_id):
     if member is None:
         abort(404)
     codes = jobroles.display_codes(company_id)
+    preview = jobroles.preview_role(company_id)
+    shared = {
+        "company_id": company_id,
+        "company": db.session.get(Organization, company_id),
+        "job_roles": jobroles.JOB_ROLES,
+        "can_preview": allowed(company_id, "access.manage"),
+        "preview": preview,
+        "form": FlaskForm(),
+    }
+    # People who run or plan the factory get the live factory; floor jobs get their tiles.
+    if navigation.runs_factory(company_id) and jobroles.sees_costs(company_id):
+        return render_template(
+            "today.html", b=value.brief(company_id), rupees=value.rupees, **shared
+        )
+    urdu.offer()
     tiles = [
         (title, about, icon, url_for(endpoint, company_id=company_id, **args))
         for need, title, about, icon, endpoint, args in TILES
         if set(need) & codes
     ]
-    alerts = 0
-    if "factory.read" in codes:
-        alerts = db.session.scalar(
-            select(func.count(FactoryAlert.id)).where(
-                FactoryAlert.organization_id == company_id, FactoryAlert.status != "resolved"
-            )
+    line = record.last_line(company_id) if "factory.record" in codes else None
+    count, about = 0, None
+    # Everyone sees the problems their own job can fix: their line, machines, or quality.
+    if "factory.read" in codes and (line or "factory.record" not in codes):
+        query = select(func.count(FactoryAlert.id)).where(
+            FactoryAlert.organization_id == company_id, FactoryAlert.status != "resolved"
         )
-    preview = jobroles.preview_role(company_id)
+        if line:
+            query = query.where(FactoryAlert.work_center_id == line.id)
+        elif "factory.maintain" in codes and "quality.inspect" not in codes:
+            about = "machines"
+        elif "quality.inspect" in codes and "factory.maintain" not in codes:
+            about = "quality"
+        if about:
+            query = query.where(FactoryAlert.kind.in_(alerts.ABOUT[about]))
+        count = db.session.scalar(query)
     return render_template(
         "home.html",
-        company_id=company_id,
-        company=db.session.get(Organization, company_id),
         tiles=tiles,
-        alerts=alerts,
+        alerts=count,
+        about=about,
+        line=line,
+        records="factory.record" in codes,
         roles=[jobroles.ROLE_INFO[preview][0]] if preview else role_names(company_id, member.id),
-        job_roles=jobroles.JOB_ROLES,
-        can_preview=allowed(company_id, "access.manage"),
-        preview=preview,
-        form=FlaskForm(),
         first_name=(current_user.display_name or "").split(" ")[0],
+        **shared,
     )
 
 
@@ -200,7 +234,7 @@ def preview(company_id):
         jobroles.set_preview(company_id, request.form.get("role") or None)
     except DomainError as exc:
         flash(str(exc), "danger")
-    return redirect(url_for("home.index", company_id=company_id), 303)
+    return redirect(navigation.landing(company_id), 303)
 
 
 # ---------- Team: who does which job ----------

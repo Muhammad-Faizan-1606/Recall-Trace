@@ -46,28 +46,33 @@
 {% endmacro %}
 
 {# ---------- Machines: each work centre as a room of machine lights ---------- #}
-{% macro machine_rooms(rooms, company_id, maintenance_links=False, title='Every machine, live') %}
-<section class="viz viz-rooms" aria-labelledby="viz-rooms-title">
-  <div class="viz-head"><h2 id="viz-rooms-title">{{ title }}</h2><span class="viz-legend"><span class="ml ml-run"></span>running <span class="ml ml-idle"></span>idle <span class="ml ml-down"></span>down{% if maintenance_links %} <span class="ml ml-due"></span>service due{% endif %}</span></div>
-  <ul class="room-grid">
-    {% for room in rooms %}{% set c = room.counts %}
+{# One room. On the maintenance page only machines that need someone are links; elsewhere all are. #}
+{% macro machine_room(room, company_id, maintenance_links) %}{% set c = room.counts %}
     <li class="room room-{{ room.center.department }}">
       <div class="room-head"><strong>{{ room.center.code }}</strong><span class="fine-print">{{ room.center.name }}</span><span class="room-counts"><span class="rc-run">{{ c.run }}</span>{% if c.idle %}<span class="rc-idle">{{ c.idle }}</span>{% endif %}{% if c.down %}<span class="rc-down">{{ c.down }}</span>{% endif %}</span></div>
       <div class="room-floor">
-        {% for light in room.lights %}{% set m = light.machine %}
-        <a class="mlight m-{{ light.state }}{{ ' has-ticket' if light.ticket }}{{ ' is-due' if light.due }}" href="{{ url_for('maintenance.machine', company_id=company_id, machine_id=m.id) if maintenance_links else url_for('factory.detail', company_id=company_id, resource='machines', record_id=m.id) }}" title="{{ m.asset_tag }} · {{ {'run': 'running', 'idle': 'idle', 'down': 'down for maintenance', 'off': 'decommissioned'}[light.state] }}{{ ' · ticket ' ~ light.ticket.number if light.ticket }}{{ ' · service due' if light.due }}"><span class="visually-hidden">{{ m.asset_tag }}, {{ light.state }}</span></a>
+        {% for light in room.lights %}{% set m = light.machine %}{% set look = 'mlight m-' ~ light.state ~ (' has-ticket' if light.ticket else '') ~ (' is-due' if light.due else '') %}
+        {% if maintenance_links and light.state != 'down' and not light.ticket %}<span class="{{ look }}" title="{{ m.asset_tag }} · {{ {'run': 'running', 'idle': 'idle', 'off': 'out of use'}[light.state] }}{{ ' · service due' if light.due }}"></span>
+        {% else %}<a class="{{ look }}" href="{{ url_for('maintenance.machine', company_id=company_id, machine_id=m.id) if maintenance_links else url_for('factory.detail', company_id=company_id, resource='machines', record_id=m.id) }}" title="{{ m.asset_tag }} · {{ {'run': 'running', 'idle': 'idle', 'down': 'stopped for repair', 'off': 'out of use'}[light.state] }}{{ ' · ticket ' ~ light.ticket.number if light.ticket }}{{ ' · service due' if light.due }}"><span class="visually-hidden">{{ m.asset_tag }}, {{ light.state }}</span></a>{% endif %}
         {% endfor %}
       </div>
     </li>
-    {% endfor %}
-  </ul>
+{% endmacro %}
+
+{% macro machine_rooms(rooms, company_id, maintenance_links=False, title='Every machine, live') %}
+<section class="viz viz-rooms" aria-labelledby="viz-rooms-title">
+  <div class="viz-head"><h2 id="viz-rooms-title">{{ title }}</h2><span class="viz-legend"><span class="ml ml-run"></span>running <span class="ml ml-idle"></span>idle <span class="ml ml-down"></span>down{% if maintenance_links %} <span class="ml ml-due"></span>service due{% endif %}</span></div>
+  {% set troubled = [] %}{% set calm = [] %}
+  {% for room in rooms %}{% if maintenance_links and not (room.lights|selectattr('state', 'equalto', 'down')|list) %}{% set _ = calm.append(room) %}{% else %}{% set _ = troubled.append(room) %}{% endif %}{% endfor %}
+  {% if troubled %}<ul class="room-grid">{% for room in troubled %}{{ machine_room(room, company_id, maintenance_links) }}{% endfor %}</ul>{% endif %}
+  {% if calm %}<details class="quiet-details"><summary>{{ 'Show the other ' ~ calm|length if troubled else 'Show all ' ~ calm|length }} rooms, where everything runs</summary><ul class="room-grid">{% for room in calm %}{{ machine_room(room, company_id, maintenance_links) }}{% endfor %}</ul></details>{% endif %}
 </section>
 {% endmacro %}
 
 {# ---------- Line balancing: each line's stations as a skyline against pitch time ---------- #}
 {% macro line_skylines(skylines, company_id) %}
 <section class="viz viz-skylines" aria-labelledby="viz-sky-title">
-  <div class="viz-head"><h2 id="viz-sky-title">Every line's balance at a glance</h2><span class="viz-legend"><span class="sk sk-ok"></span>balanced <span class="sk sk-under"></span>under-loaded <span class="sk sk-over"></span>over-loaded <span class="sk sk-bottleneck"></span>bottleneck <span class="sk sk-pitch"></span>pitch time</span></div>
+  <div class="viz-head"><h2 id="viz-sky-title">Every line's balance at a glance</h2><span class="viz-legend"><span class="sk sk-ok"></span>balanced <span class="sk sk-under"></span>under-loaded <span class="sk sk-over"></span>over-loaded <span class="sk sk-bottleneck"></span>slowest station <span class="sk sk-pitch"></span>pitch time</span></div>
   <ul class="sky-grid">
     {% for sky in skylines %}
     <li><a class="sky-card" href="{{ url_for('balancing.visual', company_id=company_id, line_id=sky.line.id) }}">

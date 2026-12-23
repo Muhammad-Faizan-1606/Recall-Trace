@@ -47,7 +47,7 @@
             <td class="load-col"><span class="load-track"><span class="load-bar lb-{{ row.bar }}"></span><span class="pitch-mark"></span></span><span class="load-text">{{ row.percent|cap }}%{% if row.state == 'bottleneck' %} · bottleneck{% elif row.state == 'over' %} · over{% elif row.state == 'under' %} · idle time{% endif %}</span></td>
           </tr>
         {% else %}<tr><td colspan="5" class="empty">No stations. Lay the line out again with a number of operators.</td></tr>{% endfor %}</tbody>
-        {% if m.rows %}<tfoot><tr><th scope="row" colspan="3">Garment SAM</th><td class="num"><strong>{{ m.total_sam|two }}</strong></td><td></td></tr></tfoot>{% endif %}
+        {% if m.rows %}<tfoot><tr><th scope="row" colspan="3">Sewing time per piece (SAM)</th><td class="num"><strong>{{ m.total_sam|two }}</strong></td><td></td></tr></tfoot>{% endif %}
       </table></div>
     </section>
 

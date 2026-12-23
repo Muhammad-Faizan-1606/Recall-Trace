@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -96,7 +97,8 @@ def test_no_open_redirect_and_headers(client):
         {"email": "catalog-editor@aurora.test", "password": PASSWORD},
     )
     assert response.status_code == 303
-    assert response.headers["Location"] == "/"
+    # Straight to the person's own company, whatever the address asked for.
+    assert re.fullmatch(r"/companies/[0-9a-f-]{36}/overview", response.headers["Location"])
     cookie = response.headers["Set-Cookie"]
     assert "HttpOnly" in cookie and "SameSite=Lax" in cookie
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]

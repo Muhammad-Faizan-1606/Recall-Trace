@@ -398,3 +398,54 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Delete and cancel ask first.** Deleting an unused file and cancelling an import use the shared confirm dialog, naming the file and the consequence.
 - **Notification preferences became one switch per event.** The old form (pick an event, tick a box, save) is replaced by a list of every event type with its state, Shown or Muted, and a Mute or Show button. Each button posts the same fields to the same route, so validation is unchanged; an event with no saved preference is shown, as `notify()` already assumes. Event types have readable names (`EVENT_LABELS`), and `EVENT_TYPES` is derived from them so the two cannot drift apart.
 - **Notifications link only to what their payload names.** A message with a `case_id` links to the investigation and one with a `notice_id` to the recall notice; factory alerts link to the alerts list. The target page still checks access, so a link never grants anything.
+
+## 23 December 2026 — Calmer screens, round 1
+
+- **The 3D factory, drag and drop and animations are the main way in.** The owner asked for them to be kept and improved, never removed. The crowding came from what surrounded them.
+- **Three lanes stand for five priorities.** Do first holds 1 and 2, Next holds 3, Later holds 4 and 5. Dropping a card on a lane sets 1, 3 or 4. The stored priorities are unchanged, and the five-lane board and order page still set any of them.
+- **Money is always labelled an estimate.** Minutes and pieces come from recorded entries; rates are changeable assumptions. Late orders are never priced, because they have not cost anything yet. Floor, maintenance and quality jobs do not see money.
+- **Map pins come only from open alerts,** so the picture never claims more than the alert list.
+- **One audit exception, for CVE-2026-137940 only.** The flaw is in Pillow's `ImageMath`, which the application never uses, and Pillow 13.0.0 is the newest release, so there is no fixed version to move to. Burhan approved skipping this one advisory in CI (the dependency audit and the image scan, through `.trivyignore`) on 23 December 2026. Every other advisory still fails the build. Remove the exception when a fixed Pillow is released.
+
+## 23 December 2026 — Calmer screens, second pass on round 1
+
+- **Late orders have their own column, first.** It is a view, not a priority: an order leaves it by being moved to a lane or given lines. Orders already on the floor keep a fixed plan, so they are listed under the lanes instead of filling them.
+- **"Fix late orders" suggests, it never saves.** `suggest_fix` plans a short list of moves in memory, least disruptive first, and stops at the first that puts the order on time without making another late.
+- **The result of a move opens above the lanes, not over them,** with the finish date travelling from the old day to the new one. On a phone it is a sheet at the bottom.
+- **The search box in the top bar searches orders on the Orders page.** Two search boxes on one screen asked people to choose. Ctrl K still reaches every page.
+- **Labels on the 3D map stand on posts behind the roofs, and every number has a unit.** Pins sit on open ground, so no building is covered.
+- **The demo factory has a full week of output on all 38 lines.** Five more orders are already running, planned some days earlier, so knitting, sewing and the plan have work today. All of it is fictional.
+
+## 23 December 2026 — Calmer screens, round 2: the Floor and phone recording
+
+- **Recording has one screen per question, in English with Urdu beside it.** The screens under `/factory/record` post to the same routes as the line page, so the rules, permissions and correction history are shared. The full forms stay on the line page for corrections and unusual cases.
+- **The good-piece count is never filled in.** "Same as last hour" is a button a person has to press, because a suggested number that is saved by habit is a false record.
+- **The line used last is remembered in the signed-in session,** so a supervisor who stays at one line goes straight to the question. "Change line" is always in reach.
+- **Urdu lives in `app/urdu.py`** as one list of phrases. A phrase without a translation shows in English alone. The wording still needs a check by someone who reads Urdu on a factory floor.
+- **The Floor leads with what needs a hand.** The headline counts lines behind plan by the same rule as the line page (more than five points under planned efficiency), and each line shows how long its waiting work will last. Lines running out of work come first; the order is kept while the page is open.
+- **Dragging says where a bundle belongs, and does not forbid the rest.** Lines sewing the same style light up. The server still decides what is allowed.
+- **The numbers table is folded, not removed.** "See every line in numbers, or another day" holds it.
+
+## 23 December 2026 — Calmer screens, round 3: Machines, Trace and plain words
+
+- **Today and Floor count lines behind plan with one rule.** `shopfloor.lines_behind` compares the whole day with the plan. The alert keeps looking at the last three hours, because it is an early warning, so the map no longer shows the alert's count.
+- **Machines opens on what is stopped, longest first, with one button each.** The machine halls stay as a picture, but only machines that need someone are links. Planned service and reliability are folded under the list.
+- **"Follow a lot" draws one yarn lot travelling to its cartons in 3D.** It reads rolls, dye batches, bundle tickets, garment lots and shipments, so it answers before an investigation is opened. It counts a packed lot whole if any part of it used the yarn, as the recall trace does. The list under the picture says the same in words. The recall trace remains the record that approvals depend on.
+- **Plain words on screen, trade terms in brackets where engineers need them.** "Defects per 100 pieces" replaces DHU, "ship date" replaces ex-factory, "sewing time per piece" replaces SAM. Order imports still accept the old column names.
+- **The demo factory's figures now fit together.** Cut, sewn, packed and shipped pieces are of the same order of size, four yarn lots feed eight running orders, and one lot reaches four of them. All of it is fictional.
+
+## 23 December 2026 — English or Urdu, one at a time
+
+- **A switch in the top bar picks one language.** This replaces the Urdu beside English of round 2, which made the line screens crowded. The choice is a cookie on the phone, not a setting on the account, because a line's phone is shared.
+- **No screen mixes the two.** Only the workers' home tiles and the recording screens are translated so far, menu included. Every other page stays wholly in English and does not offer the switch.
+- **Names a factory typed itself are shown as typed:** sites, orders and its own stop reasons. A reason takes its category's Urdu word only when no other reason would then read the same.
+- **Number pads read left to right in both languages,** like a phone's own keypad.
+- **The Urdu still needs a check** by someone who reads it on a factory floor.
+
+## 23 December 2026 — A demo the audience takes part in
+
+- **Today updates by itself.** While the owner's page is open it asks `pulse.json` every four seconds for what was last recorded. An hour recorded on a phone shows within seconds, with what it adds to the estimated loss. Asking keeps the page's figures honest: nothing is animated that was not recorded.
+- **Signing in goes straight to the person's own company** when they have only one. The address asked for in the link is still never trusted.
+- **Everyone's home shows the problems their own job can fix:** their line, machines, or quality. The full list stays one tap away.
+- **The demo factory has five people with their own sign-ins.** The addresses end in `.test`, which can never receive mail. The presenter picks one password on "Run the demo"; none is stored in the code. None of the five can manage access.
+- **Starting the demo over builds a new factory and swaps it in.** Records are append-only, so nothing is erased. The new factory is dated today and built in many short steps, because one request on the host may last 60 seconds. The old one is archived. All of this works only in the fictional company, for its administrators.

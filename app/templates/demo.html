@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Run the demo · {{ company.name }}{% endblock %}
+{% block extra_head %}<script src="{{ url_for('static', filename='demo.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Run the demo</h1><p>For the presenter. Everything in this factory is fictional.</p></div></div>
+<div class="demo-two">
+<section aria-labelledby="over-heading">
+  <h2 id="over-heading">Start over</h2>
+  <p>Puts every order, line and machine back to its start, dated today. It takes about a minute, and nothing changes on other screens until it is ready.</p>
+  <form method="post" action="{{ url_for('demo.start_over', company_id=company_id) }}" data-demo-build="{{ url_for('demo.build', company_id=company_id) }}" data-steps="{{ steps }}">
+    {{ form.hidden_tag() }}
+    <button class="btn btn-primary btn-lg" type="submit">Put the demo back to its start</button>
+    <div class="demo-progress" data-demo-progress hidden><progress max="{{ steps }}" value="0" aria-labelledby="demo-now"></progress><p id="demo-now" role="status" data-demo-now></p></div>
+    <noscript><p>This needs JavaScript.</p></noscript>
+  </form>
+  <p class="fine-print">Afterwards, open the start page again on the other devices and choose the factory. They stay signed in.</p>
+</section>
+<section aria-labelledby="people-heading">
+  <h2 id="people-heading">The people in the story</h2>
+  <ul class="demo-people">{% for email, name, _, about in people %}<li><span class="avatar" aria-hidden="true">{{ name[:1] }}</span><div><strong>{{ name }}</strong><span>{{ about }}</span><code>{{ email }}</code></div></li>{% endfor %}</ul>
+  <form method="post" action="{{ url_for('demo.people', company_id=company_id) }}" class="demo-password">
+    {{ form.hidden_tag() }}
+    <label class="form-label" for="demo-password">{{ 'Change their password' if accounts else 'Choose one password for all five' }}</label>
+    <input class="form-control" id="demo-password" name="password" type="password" minlength="15" maxlength="128" autocomplete="new-password" required aria-describedby="demo-password-help">
+    <p class="fine-print" id="demo-password-help">15 characters or more. Do not reuse one of your own.</p>
+    <button class="btn btn-outline-secondary" type="submit">{{ 'Change password' if accounts else 'Create the five accounts' }}</button>
+  </form>
+</section>
+</div>
+{% endblock %}

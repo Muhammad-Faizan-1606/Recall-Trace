@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.clock import local_today, to_local
 from app.extensions import db
 from app.models.factory import (
     DowntimeEvent,
@@ -74,7 +75,7 @@ class WeekTrend:
 
 
 def weekly(company_id, today=None, weeks=WEEKS):
-    today = today or date.today()
+    today = today or local_today()
     first = week_start(today) - timedelta(weeks=weeks - 1)
     last = first + timedelta(weeks=weeks, days=-1)
     found = {
@@ -99,7 +100,7 @@ def weekly(company_id, today=None, weeks=WEEKS):
             if (
                 completed
                 and order.completed_at
-                and order.completed_at.date() <= order.ex_factory_on
+                and to_local(order.completed_at).date() <= order.ex_factory_on
             ):
                 week.on_time += 1
 
@@ -174,7 +175,7 @@ class Chart:
         """A value as the page shows it: one decimal for percentages and DHU."""
         if value is None:
             return "—"
-        if self.unit == "%" or self.title == "End-line DHU":
+        if self.unit == "%" or self.title == "Defects per 100 pieces":
             return f"{Decimal(value):.1f}{self.unit}"
         return f"{value}{self.unit}"
 
@@ -259,10 +260,16 @@ def _chart(title, unit, weeks, getter, ceiling=None, target=None, higher_is_bett
 def charts(weeks):
     return [
         _chart("On-time delivery", "%", weeks, lambda w: w.otd, Decimal(100), Decimal(95)),
-        _chart("Schedule adherence", "%", weeks, lambda w: w.adherence, Decimal(100), Decimal(90)),
+        _chart("Plan kept", "%", weeks, lambda w: w.adherence, Decimal(100), Decimal(90)),
         _chart("Sewing efficiency", "%", weeks, lambda w: w.efficiency, Decimal(100)),
         _chart(
-            "End-line DHU", "", weeks, lambda w: w.dhu, None, Decimal("7.5"), higher_is_better=False
+            "Defects per 100 pieces",
+            "",
+            weeks,
+            lambda w: w.dhu,
+            None,
+            Decimal("7.5"),
+            higher_is_better=False,
         ),
         _chart(
             "Changeovers",

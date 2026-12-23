@@ -11,13 +11,15 @@ summary audit event. That is quicker over a remote database than one locked tran
 per row, and it is safe because the company is new and private to the seeding owner.
 """
 
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
+from app.clock import local_today
 from app.extensions import db
-from app.models import Membership, MembershipRole, Organization, Role
+from app.models import Membership, MembershipRole, Organization, Role, now
 from app.models.factory import (
     CalendarException,
     Machine,
@@ -165,16 +167,29 @@ def _owner_membership(organization, user):
     return member
 
 
-def ensure_company(user):
+def ensure_company(user, slug=None):
     """The demo company with `user` as its owner; returns (organization, membership, created)."""
-    organization = db.session.scalar(select(Organization).where(Organization.slug == SLUG))
+    slug = slug or SLUG
+    organization = db.session.scalar(select(Organization).where(Organization.slug == slug))
     created = organization is None
     if created:
-        organization = Organization(name=NAME, slug=SLUG)
+        organization = Organization(name=NAME, slug=slug)
         db.session.add(organization)
         db.session.flush()
     member = _owner_membership(organization, user)
     return organization, member, created
+
+
+# How long ago each machine that is down today stopped, and the ones no technician has reached.
+STOPPED_MINUTES = {
+    "DYE-JET-09": 1570,
+    "KNT-SJ-07": 505,
+    "KNT-IN-03": 230,
+    "RWD-L06-S20": 95,
+    "QIE2-L02-S14": 50,
+    "PARK-L04-S05": 20,
+}
+NOT_STARTED = ("QIE2-L02-S14", "PARK-L04-S05")
 
 
 def seed(organization, member, today=None):
@@ -182,7 +197,7 @@ def seed(organization, member, today=None):
     company_id = organization.id
     if db.session.scalar(select(WorkCenter.id).where(WorkCenter.organization_id == company_id)):
         return []
-    today = today or date.today()
+    today = today or local_today()
     add = db.session.add
 
     sites = {}
@@ -363,6 +378,7 @@ def seed(organization, member, today=None):
                 from_status=None,
                 to_status="active",
                 reason="Registered",
+                occurred_at=now() - timedelta(days=400),
                 actor_id=member.id,
             )
         )
@@ -370,6 +386,7 @@ def seed(organization, member, today=None):
             status, reason = down[row.asset_tag]
             add(
                 MachineStatusEvent(
+                    occurred_at=now() - timedelta(minutes=STOPPED_MINUTES.get(row.asset_tag, 90)),
                     organization_id=company_id,
                     machine_id=row.id,
                     from_status="active",
@@ -762,10 +779,19 @@ ORDERS = [
     ("PO-27014", "HP-JOG-310", 36000, "Heather grey", 31, 5, 4, 0),
 ]
 RELEASED = ("PO-27010", "PO-27012", "PO-27006")
+# Orders already in production, planned that many days ago, so the plan, the knitting hall and
+# every sewing line have work today: (days ago, order).
+RUNNING = [
+    (9, ("PO-26981", "NP-TEE-101", 48000, "Forest", 9, 1, 6, 1)),
+    (9, ("PO-26984", "HP-JOG-310", 24000, "Navy", 10, 1, 5, 0)),
+    (8, ("PO-26987", "NP-POLO-220", 30000, "Black", 12, 2, 5, 0)),
+    (6, ("PO-26990", "VL-LEG-410", 27000, "Charcoal", 13, 2, 4, 0)),
+    (4, ("PO-26993", "NP-LS-150", 33000, "White", 19, 2, 5, 0)),
+]
 
 
 def seed_orders(organization, member, today=None):
-    """Add fictional orders once, plan them, and release the most urgent three."""
+    """Add fictional orders once: some already running, the rest planned from today."""
     from app.models.factory import ProductionOrder, Style
     from app.services import engineering, planning
 
@@ -774,7 +800,7 @@ def seed_orders(organization, member, today=None):
         select(ProductionOrder.id).where(ProductionOrder.organization_id == company_id)
     ):
         return []
-    today = today or date.today()
+    today = today or local_today()
     styles = {
         row.code: row
         for row in db.session.scalars(select(Style).where(Style.organization_id == company_id))
@@ -799,11 +825,11 @@ def seed_orders(organization, member, today=None):
         )
     ):
         machine.rated_value = D(600)
-    added = 0
-    for reference, code, pieces, colour, days, priority, lines, prints in ORDERS:
+
+    def add(reference, code, pieces, colour, days, priority, lines, prints):
         style = styles.get(code)
         if style is None or style.id not in current:
-            continue
+            return 0
         db.session.add(
             ProductionOrder(
                 organization_id=company_id,
@@ -818,18 +844,30 @@ def seed_orders(organization, member, today=None):
                 prints_per_piece=prints,
             )
         )
-        added += 1
+        return 1
+
+    def release(references):
+        for order in db.session.scalars(
+            select(ProductionOrder).where(
+                ProductionOrder.organization_id == company_id,
+                ProductionOrder.reference.in_(references),
+                ProductionOrder.status == "planned",
+            )
+        ):
+            order.status = "released"
+        db.session.flush()
+
+    running = 0
+    for ago in sorted({days for days, _ in RUNNING}, reverse=True):
+        group = [row for days, row in RUNNING if days == ago]
+        running += sum(add(*row) for row in group)
+        db.session.flush()
+        planning.replan(company_id, today - timedelta(days=ago))
+        release([row[0] for row in group])
+    added = running + sum(add(*row) for row in ORDERS)
     db.session.flush()
     planning.replan(company_id, today)
-    for order in db.session.scalars(
-        select(ProductionOrder).where(
-            ProductionOrder.organization_id == company_id,
-            ProductionOrder.reference.in_(RELEASED),
-            ProductionOrder.status == "planned",
-        )
-    ):
-        order.status = "released"
-    db.session.flush()
+    release(RELEASED)
     plans = planning.replan(company_id, today)
     late = sum(
         1
@@ -839,7 +877,7 @@ def seed_orders(organization, member, today=None):
         if order.planned_finish_on and order.planned_finish_on > order.ex_factory_on
     )
     return [
-        f"{added} fictional production orders planned ({len(RELEASED)} released, "
+        f"{added} fictional production orders planned ({running + len(RELEASED)} released, "
         f"{len(plans)} re-planned); {late} finish after their ex-factory date."
     ]
 
@@ -977,7 +1015,9 @@ DOWNTIME_REASONS = [
     ("OTH", "Other", "other", "operator"),
 ]
 # How each line performs against its plan in the fictional history (1.00 = on plan).
-LINE_FORM = {"QIE2-L03": 0.78, "PARK-L06": 0.86, "PARK-L05": 1.04, "SUN-L02": 0.93}
+LINE_FORM = {"QIE2-L03": 0.78, "PARK-L06": 0.86, "PARK-L05": 1.12, "SUN-L02": 0.93}
+# The other lines take turns: most keep to plan, some fall behind.
+USUAL_FORM = (1.09, 1.12, 0.96, 1.1, 1.07)
 
 
 def _pace(code, hour, day_index):
@@ -987,14 +1027,20 @@ def _pace(code, hour, day_index):
     return shape + wobble
 
 
+def demo_batch_orders(released):
+    """The running orders in the fixed sequence the demo's fabric, yarn and cartons follow."""
+    return sorted(released, key=lambda o: (o.reference not in RELEASED, o.reference))
+
+
 def seed_floor(organization, member, today=None):
-    """Two days of hourly output, stops, rolls, dye batches and bundles, once."""
+    """A week of hourly output, stops, rolls, dye batches and bundles, once."""
     from app.models import now as current_time
     from app.models.factory import (
         CutBundle,
         DowntimeEvent,
         DowntimeReason,
         DyeBatch,
+        FabricSpec,
         KnitRoll,
         OutputLog,
         ProductionOrder,
@@ -1006,7 +1052,7 @@ def seed_floor(organization, member, today=None):
         select(DowntimeReason.id).where(DowntimeReason.organization_id == company_id)
     ):
         return []
-    today = today or date.today()
+    today = today or local_today()
     reasons = {}
     for code, name, category, rule in DOWNTIME_REASONS:
         reason = DowntimeReason(
@@ -1045,9 +1091,13 @@ def seed_floor(organization, member, today=None):
         )
     }
     lines = {line.id: line for line in balancing.sewing_lines(company_id)}
+    # The last seven days without Sundays, when the sewing units are closed.
+    days = [today - timedelta(days=back) for back in range(6, -1, -1)]
+    days = [day for day in days if day == today or day.weekday() != 6]
+    yesterday = days[-2]
     logs = stops = 0
     first_log = None
-    for line_id, balance in current.items():
+    for number, (line_id, balance) in enumerate(current.items()):
         line = lines.get(line_id)
         bulletin = bulletins.get(balance.bulletin_id)
         order = by_style.get(bulletin.style_id) if bulletin else None
@@ -1057,9 +1107,9 @@ def seed_floor(organization, member, today=None):
         minutes = balancing.productive_minutes(patterns[line.shift_pattern_id])
         hours = int(minutes // 60)
         per_hour = per_day / minutes * 60
-        form = Decimal(str(LINE_FORM.get(line.code, 0.97)))
-        for day_index, day in enumerate((today - timedelta(days=1), today)):
-            last_hour = hours if day_index == 0 else min(5, hours)
+        form = Decimal(str(LINE_FORM.get(line.code, USUAL_FORM[number % len(USUAL_FORM)])))
+        for day_index, day in enumerate(days):
+            last_hour = hours if day != today else min(5, hours)
             for hour in range(1, last_hour + 1):
                 pace = Decimal(str(_pace(line.code, hour, day_index)))
                 good = int(per_hour * form * pace)
@@ -1076,13 +1126,13 @@ def seed_floor(organization, member, today=None):
                     minutes=60,
                     sam=Decimal(sams[order.bulletin_id]),
                     recorded_by_id=member.id,
-                    recorded_at=current_time() - timedelta(days=1 - day_index, hours=12 - hour),
+                    recorded_at=current_time()
+                    - timedelta(days=(today - day).days, hours=12 - hour),
                 )
                 db.session.add(row)
                 logs += 1
-                if first_log is None and day_index == 0 and hour == 3:
+                if first_log is None and day == yesterday and hour == 3:
                     first_log = row
-        yesterday = today - timedelta(days=1)
         if line.code.startswith("PARK"):
             db.session.add(
                 DowntimeEvent(
@@ -1160,95 +1210,144 @@ def seed_floor(organization, member, today=None):
         )
         .order_by(Machine.rated_value.desc(), Machine.asset_tag)
     ).all()
+    consumption = dict(
+        db.session.execute(
+            select(FabricSpec.style_id, func.sum(FabricSpec.consumption_kg))
+            .where(FabricSpec.organization_id == company_id)
+            .group_by(FabricSpec.style_id)
+        ).all()
+    )
     rolls = batches = bundles = 0
-    sizes = (("S", 0.2), ("M", 0.3), ("L", 0.3), ("XL", 0.2))
-    for index, order in enumerate(sorted(released, key=lambda o: o.reference)):
+    large = [v for v in vessels if v.rated_value >= 1000]
+    moment = current_time()
+    for index, order in enumerate(demo_batch_orders(released)):
         prefix = order.reference.replace("PO-", "")
-        vessel = vessels[index % len(vessels)] if vessels else None
-        batch_rolls = []
-        for number in range(1, 13):
-            roll = KnitRoll(
+        per_piece = consumption[order.style_id]
+        speeds = {  # pieces an hour on each line sewing this style
+            line_id: figures[balance.id][2]
+            / balancing.productive_minutes(patterns[lines[line_id].shift_pattern_id])
+            * 60
+            for line_id, balance in current.items()
+            if line_id in lines
+            and balance.id in figures
+            and balance.bulletin_id in bulletins
+            and bulletins[balance.bulletin_id].style_id == order.style_id
+        }
+        # Every sixth line is close to running out, so the floor has something to act on.
+        hours_wanted = {
+            line_id: Decimal("0.4") if (index + place) % 6 == 5 else Decimal("2.6")
+            for place, line_id in enumerate(speeds)
+        }
+        on_lines = sum((speeds[key] * hours_wanted[key] for key in speeds), Decimal(0))
+        most = Decimal(1350) / per_piece  # what one large vessel holds
+        # (status of its bundles, pieces, days since dyeing): sewn, on the lines, just cut.
+        plan = [
+            ("sewn", min(order.quantity / Decimal(4), most), 5),
+            ("issued", min(max(on_lines, Decimal(200)), most), 3),
+            ("cut", Decimal(900), 2 if index == 0 else 3),
+        ]
+        number = count = 0
+        ahead = dict.fromkeys(speeds, Decimal(0))  # hours of work given to each line
+        for step, (status, wanted, days_ago) in enumerate(plan, 1):
+            vessel = large[(index * 3 + step) % len(large)]
+            started = moment - timedelta(days=days_ago, hours=index * 3 if step > 1 else 0)
+            batch = DyeBatch(
                 organization_id=company_id,
-                roll_number=f"R{prefix}-{number:03d}",
-                machine_id=knitters[(index * 12 + number) % len(knitters)].id,
+                batch_number=f"DB-{prefix}-{step}",
+                machine_id=vessel.id,
                 production_order_id=order.id,
-                knitted_on=today - timedelta(days=4 - (number % 3)),
-                kg=Decimal("22.5") + Decimal(number % 4),
-                grade="B" if number == 7 else "A",
+                colour=order.colour,
+                recipe_reference=f"RCP-{prefix[-3:]}-{order.colour[:3].upper()}",
+                status="passed",
+                started_at=started,
+                finished_at=started + timedelta(hours=7),
             )
-            db.session.add(roll)
-            batch_rolls.append(roll)
-            rolls += 1
-        db.session.flush()
-        if vessel is None:
-            continue
-        status = "passed" if index < 2 else "dyeing"
-        started = current_time() - timedelta(days=2, hours=index * 3)
-        loaded = []
-        for roll in batch_rolls[:10]:
-            if sum(r.kg for r in loaded) + roll.kg > vessel.rated_value:
-                break
-            loaded.append(roll)
-        batch = DyeBatch(
-            organization_id=company_id,
-            batch_number=f"DB-{prefix}-1",
-            machine_id=vessel.id,
-            production_order_id=order.id,
-            colour=order.colour,
-            recipe_reference=f"RCP-{prefix[-3:]}-{order.colour[:3].upper()}",
-            status=status,
-            started_at=started,
-            finished_at=started + timedelta(hours=7) if status == "passed" else None,
-        )
-        db.session.add(batch)
-        db.session.flush()
-        for roll in loaded:
-            roll.dye_batch_id = batch.id
-        batches += 1
-        if status != "passed":
-            continue
-        count = 0
-        for lay in (1, 2):
-            for size, share in sizes:
-                pieces = int(360 * share)
-                for chunk in range(0, pieces, 30):
-                    count += 1
-                    state = "sewn" if lay == 1 and count % 4 else ("issued" if lay == 1 else "cut")
-                    line = next(
-                        (
-                            lines[lid]
-                            for lid, b in current.items()
-                            if lid in lines
-                            and bulletins.get(b.bulletin_id)
-                            and bulletins[b.bulletin_id].style_id == order.style_id
-                        ),
-                        None,
+            db.session.add(batch)
+            db.session.flush()
+            batches += 1
+            pieces = int(wanted // 100 * 100)
+            needed, loaded = pieces * per_piece * Decimal("1.02"), Decimal(0)
+            while loaded < needed:
+                number += 1
+                kg = Decimal("22.5") + Decimal(number % 4)
+                loaded += kg
+                db.session.add(
+                    KnitRoll(
+                        organization_id=company_id,
+                        roll_number=f"R{prefix}-{number:03d}",
+                        machine_id=knitters[(index * 12 + number) % len(knitters)].id,
+                        production_order_id=order.id,
+                        knitted_on=today - timedelta(days=days_ago + 2 - number % 2),
+                        kg=kg,
+                        grade="B" if number % 12 == 7 else "A",
+                        dye_batch_id=batch.id,
                     )
-                    if line is None:
-                        state = "cut"
-                    issued_at = current_time() - timedelta(hours=20) if state != "cut" else None
-                    db.session.add(
-                        CutBundle(
-                            organization_id=company_id,
-                            bundle_number=f"{order.reference}-{count:04d}",
-                            production_order_id=order.id,
-                            dye_batch_id=batch.id,
-                            lay_number=f"L{prefix}-{lay:02d}",
-                            size=size,
-                            pieces=min(30, pieces - chunk),
-                            status=state,
-                            issued_line_id=line.id if state != "cut" else None,
-                            issued_at=issued_at,
-                            sewn_at=current_time() - timedelta(hours=6)
-                            if state == "sewn"
-                            else None,
+                )
+                rolls += 1
+            for lay in (1, 2):
+                for size, share in (("S", 20), ("M", 30), ("L", 30), ("XL", 20)):
+                    left = pieces // 2 * share // 100
+                    while left:
+                        held = min(50, left)
+                        left -= held
+                        count += 1
+                        line_id = None
+                        if status != "cut" and speeds:
+                            line_id = min(speeds, key=lambda key: ahead[key] / hours_wanted[key])
+                            ahead[line_id] += held / speeds[line_id]
+                        state = status if line_id else "cut"
+                        db.session.add(
+                            CutBundle(
+                                organization_id=company_id,
+                                bundle_number=f"{order.reference}-{count:04d}",
+                                production_order_id=order.id,
+                                dye_batch_id=batch.id,
+                                lay_number=f"L{prefix}-{(step - 1) * 2 + lay:02d}",
+                                size=size,
+                                pieces=held,
+                                status=state,
+                                issued_line_id=line_id,
+                                issued_at=moment - timedelta(hours=20) if line_id else None,
+                                sewn_at=moment - timedelta(hours=6) if state == "sewn" else None,
+                            )
                         )
-                    )
-                    bundles += 1
+                        bundles += 1
+            ahead = dict.fromkeys(speeds, Decimal(0))
+        # Fresh undyed rolls. Two orders have some of theirs in the dye house now.
+        dyeing = None
+        if index in (3, 4):
+            dyeing = DyeBatch(
+                organization_id=company_id,
+                batch_number=f"DB-{prefix}-4",
+                machine_id=large[(index * 3 + 4) % len(large)].id,
+                production_order_id=order.id,
+                colour=order.colour,
+                recipe_reference=f"RCP-{prefix[-3:]}-{order.colour[:3].upper()}",
+                status="dyeing",
+                started_at=moment - timedelta(hours=index),
+            )
+            db.session.add(dyeing)
+            db.session.flush()
+            batches += 1
+        for extra in range(16):
+            number += 1
+            db.session.add(
+                KnitRoll(
+                    organization_id=company_id,
+                    roll_number=f"R{prefix}-{number:03d}",
+                    machine_id=knitters[(index * 16 + extra) % len(knitters)].id,
+                    production_order_id=order.id,
+                    knitted_on=today if extra % 3 else yesterday,
+                    kg=Decimal("23.5") + Decimal(extra % 5) / 2,
+                    grade="A",
+                    dye_batch_id=dyeing.id if dyeing and extra < 10 else None,
+                )
+            )
+            rolls += 1
     db.session.flush()
     audit(company_id, "factory.demo_floor_seeded", "output_logs", None, {"count": logs})
     return [
-        f"Shop floor history: {logs} hourly entries over two days (one corrected), {stops} stops, "
+        f"Shop floor history: {logs} hourly entries over {len(days)} days (one corrected), {stops} stops, "
         f"{rolls} knit rolls, {batches} dye batches and {bundles} cut bundles."
     ]
 
@@ -1418,7 +1517,7 @@ def seed_maintenance(organization, member, today=None):
         select(MaintenancePlan.id).where(MaintenancePlan.organization_id == company_id)
     ):
         return []
-    today = today or date.today()
+    today = today or local_today()
     moment = current_time()
     zone = moment.tzinfo
     classes = {
@@ -1528,8 +1627,10 @@ def seed_maintenance(organization, member, today=None):
                 kind="breakdown",
                 description=reason or "Out of service",
                 reported_at=reported,
-                started_at=min(reported + timedelta(minutes=20), moment),
-                status="in_progress",
+                started_at=None
+                if machine.asset_tag in NOT_STARTED
+                else min(reported + timedelta(minutes=20), moment),
+                status="open" if machine.asset_tag in NOT_STARTED else "in_progress",
             )
         )
     tickets.sort(key=lambda t: t["reported_at"])
@@ -1618,6 +1719,7 @@ def seed_quality(organization, member, today=None):
         )
     }
     checks = defects_total = 0
+    found_defects = []
     for log in logs:
         code = codes.get(log.work_center_id, "")
         rate = QUALITY_FORM.get(code, 3 + (log.hour + len(code)) % 3)
@@ -1643,6 +1745,7 @@ def seed_quality(organization, member, today=None):
             if len({(c, o.id if o else None) for c, o, _ in rows}) != len(rows):
                 rows = rows[:1]
             check = LineQualityCheck(
+                id=uuid.uuid4(),  # known now, so every row goes in with one flush
                 organization_id=company_id,
                 work_center_id=log.work_center_id,
                 production_order_id=log.production_order_id,
@@ -1656,9 +1759,8 @@ def seed_quality(organization, member, today=None):
                 recorded_at=log.recorded_at,
             )
             db.session.add(check)
-            db.session.flush()
             for defect_code, op, count in rows:
-                db.session.add(
+                found_defects.append(
                     LineCheckDefect(
                         organization_id=company_id,
                         check_id=check.id,
@@ -1670,6 +1772,8 @@ def seed_quality(organization, member, today=None):
             checks += 1
             defects_total += check.defects
     db.session.flush()
+    db.session.add_all(found_defects)
+    db.session.flush()
     audit(company_id, "factory.demo_quality_seeded", "line_quality_checks", None, {"count": checks})
     return [f"Line quality: {checks} fictional checks with {defects_total} defects recorded."]
 
@@ -1677,17 +1781,48 @@ def seed_quality(organization, member, today=None):
 # ---------- Step 8b: fictional yarn-to-carton trace chain ----------
 
 SPINNER = ("SSM", "Sutlej Spinning Mills (demo)")
-YARN_LOTS = (("YRN-2611-A", "SSM-77A1", "1500"), ("YRN-2611-B", "SSM-77B4", "1500"))
+YARN_LOTS = (
+    ("YRN-2611-A", "SSM-77A1", "7000"),
+    ("YRN-2611-B", "SSM-77B4", "7000"),
+    ("YRN-2611-C", "SSM-77C2", "7000"),
+    ("YRN-2611-D", "SSM-77D8", "7000"),
+)
+# Which yarn went into each order's batches (sewn, on the lines, just cut). Lot A reaches
+# four of the eight orders, so following it shows what is touched and what is not.
+YARN_USED = ("BCD", "ACB", "CAD", "ADB", "DBC", "CBD", "ACA", "BDC")
+# Orders whose sewn garments are still waiting to be packed, and one packed but not shipped.
+NOT_PACKED, NOT_SHIPPED = (2, 7), (5,)
+
+
+def _running(company_id):
+    from app.models.factory import ProductionOrder
+
+    return demo_batch_orders(
+        db.session.scalars(
+            select(ProductionOrder).where(
+                ProductionOrder.organization_id == company_id, ProductionOrder.status == "released"
+            )
+        ).all()
+    )
 
 
 def seed_trace(organization, member):
-    """Receive yarn, record it on rolls, post fabric, lays and packing, ship one carton lot and
+    """Receive yarn, record it on rolls, post fabric, lays and packing, ship carton lots and
     open a draft investigation on a yarn lot, all through the ordinary posting services."""
-    from app.models.factory import DyeBatch, KnitRoll, ProductionOrder, Style
+    report = trace_yarn(organization)
+    if not report:
+        return []
+    for index in range(len(YARN_USED)):
+        report += trace_order(organization, index)
+    return report + trace_case(organization)
+
+
+def trace_yarn(organization):
+    """The yarn received, on the rolls it was knitted into, and the fabric posted from it."""
+    from app.models.factory import DyeBatch, KnitRoll
     from app.models.master import Lot, Partner, PartnerRoleAssignment
-    from app.services import factory_trace, recall
+    from app.services import factory_trace
     from app.services import operations as op
-    from app.services.business import DomainError
 
     company_id = organization.id
     if db.session.scalar(
@@ -1763,97 +1898,116 @@ def seed_trace(organization, member):
     op.post_document(company_id, "receipts", receipt.id, "demo-yarn-receipt")
     report.append(f"Yarn: {len(lots)} lots received from the fictional spinner into factory WIP.")
 
-    # Every demo roll was knitted from one of the two yarn lots.
-    rolls = db.session.scalars(
-        select(KnitRoll)
-        .where(KnitRoll.organization_id == company_id)
-        .order_by(KnitRoll.roll_number)
+    running = _running(company_id)
+    batches = db.session.scalars(
+        select(DyeBatch)
+        .where(DyeBatch.organization_id == company_id)
+        .order_by(DyeBatch.batch_number)
     ).all()
-    for index, roll in enumerate(rolls):
-        roll.yarn_lot_id = lots[0].id if index % 12 < 6 else lots[1].id
+    yarn_of = {}
+    for index, order in enumerate(running):
+        used = YARN_USED[index % len(YARN_USED)]
+        mine = [b for b in batches if b.production_order_id == order.id]
+        yarn_of.update(
+            {b.id: lots["ABCD".index(letter)].id for b, letter in zip(mine, used, strict=False)}
+        )
+    rolls = update(KnitRoll).where(KnitRoll.organization_id == company_id)
+    db.session.execute(rolls.values(yarn_lot_id=lots[3].id))
+    for batch_id, lot_id in yarn_of.items():
+        db.session.execute(
+            rolls.where(KnitRoll.dye_batch_id == batch_id).values(yarn_lot_id=lot_id)
+        )
     db.session.commit()
 
-    batches = db.session.scalars(
-        select(DyeBatch).where(DyeBatch.organization_id == company_id, DyeBatch.status == "passed")
-    ).all()
-    for batch in batches:
-        lot = factory_trace.post_batch(company_id, batch.id)
-        report.append(f"Fabric {lot.lot_code} posted from batch {batch.batch_number}.")
-    orders = {
-        o.id: o
-        for o in db.session.scalars(
-            select(ProductionOrder).where(ProductionOrder.organization_id == company_id)
-        )
-    }
-    traced = None
-    for batch in batches:
-        order = orders.get(batch.production_order_id)
-        if order is None:
-            continue
-        try:
-            factory_trace.post_lays(company_id, order.id)
-            factory_trace.post_packing(company_id, order.id)
-            traced = traced or order
-            report.append(f"{order.reference}: cut lays and packed garments posted.")
-        except DomainError as exc:
-            db.session.rollback()
-            report.append(f"{order.reference}: {exc}")
-    if traced is not None:
-        chain = factory_trace.chain(company_id, traced.id)
-        garment_lot, pieces = chain.garments[0]
-        style = db.session.get(Style, traced.style_id)
-        sale = op.create_document(
-            company_id,
-            "sales-orders",
-            {
-                "reference": f"SO-{traced.reference}",
-                "customer_id": style.buyer_id,
-                "destination": "Buyer distribution centre (fictional)",
-            },
-        )
-        sale_line = op.add_line(
-            company_id,
-            "sales-orders",
-            sale.id,
-            {"variant_id": garment_lot.variant_id, "quantity": str(pieces)},
-        )
-        op.post_document(company_id, "sales-orders", sale.id, f"demo-so-{traced.reference}")
-        shipment = op.create_document(
-            company_id,
-            "shipments",
-            {
-                "reference": f"SH-{traced.reference}-1",
-                "sales_order_id": sale.id,
-                "warehouse_id": master.warehouse.id,
-                "tracking_reference": f"CTN-{traced.reference}-001..{max(1, pieces // 40):03d}",
-            },
-        )
-        op.add_line(
-            company_id,
-            "shipments",
-            shipment.id,
-            {
-                "sales_order_line_id": sale_line.id,
-                "lot_id": garment_lot.id,
-                "source_location_id": master.location.id,
-                "quantity": str(pieces),
-            },
-        )
-        op.post_document(company_id, "shipments", shipment.id, f"demo-ship-{traced.reference}")
-        report.append(
-            f"Shipment SH-{traced.reference}-1 dispatched: {pieces} pieces of {garment_lot.lot_code}."
-        )
-        case = recall.save_case(
-            company_id,
-            "RC-YARN-2611-A",
-            "Yarn lot YRN-2611-A: spinner reports a failed restricted-substance test (fictional)",
-            "The fictional spinner flagged lot SSM-77A1. Trace which fabric, garments and "
-            "shipments contain it before deciding on any action.",
-            "high",
-        )
-        recall.source(company_id, case.id, lots[0].id, "Reported by the spinner")
-        report.append("Draft investigation RC-YARN-2611-A opened on yarn lot YRN-2611-A.")
+    posted = [factory_trace.post_batch(company_id, b.id) for b in batches if b.status == "passed"]
+    report.append(f"Fabric: {len(posted)} lots posted from passed dye batches.")
     return report
+
+
+def trace_order(organization, index):
+    """One running order from cut lays to its shipment, as far as the demo takes that order."""
+    from app.models.factory import Style
+    from app.services import factory_trace
+    from app.services import operations as op
+    from app.services.business import DomainError
+
+    company_id = organization.id
+    running = _running(company_id)
+    if index >= len(running):
+        return []
+    order, master = running[index], factory_trace.ensure_master(company_id)
+    try:
+        factory_trace.post_lays(company_id, order.id)
+        if index in NOT_PACKED:
+            return []
+        garment_lot = factory_trace.post_packing(company_id, order.id)
+    except DomainError as exc:
+        db.session.rollback()
+        return [f"{order.reference}: {exc}"]
+    if index in NOT_SHIPPED:
+        return []
+    pieces = int(factory_trace.on_hand(company_id, garment_lot.id, master.location.id))
+    style = db.session.get(Style, order.style_id)
+    sale = op.create_document(
+        company_id,
+        "sales-orders",
+        {
+            "reference": f"SO-{order.reference}",
+            "customer_id": style.buyer_id,
+            "destination": "Buyer distribution centre (fictional)",
+        },
+    )
+    sale_line = op.add_line(
+        company_id,
+        "sales-orders",
+        sale.id,
+        {"variant_id": garment_lot.variant_id, "quantity": str(pieces)},
+    )
+    op.post_document(company_id, "sales-orders", sale.id, f"demo-so-{order.reference}")
+    shipment = op.create_document(
+        company_id,
+        "shipments",
+        {
+            "reference": f"SH-{order.reference}-1",
+            "sales_order_id": sale.id,
+            "warehouse_id": master.warehouse.id,
+            "tracking_reference": f"CTN-{order.reference}-001..{max(1, pieces // 40):03d}",
+        },
+    )
+    op.add_line(
+        company_id,
+        "shipments",
+        shipment.id,
+        {
+            "sales_order_line_id": sale_line.id,
+            "lot_id": garment_lot.id,
+            "source_location_id": master.location.id,
+            "quantity": str(pieces),
+        },
+    )
+    op.post_document(company_id, "shipments", shipment.id, f"demo-ship-{order.reference}")
+    return [f"{order.reference}: {pieces:,} garments shipped."]
+
+
+def trace_case(organization):
+    """A draft investigation on the first yarn lot."""
+    from app.models.master import Lot
+    from app.services import recall
+
+    company_id = organization.id
+    lot_id = db.session.scalar(
+        select(Lot.id).where(Lot.organization_id == company_id, Lot.lot_code == YARN_LOTS[0][0])
+    )
+    case = recall.save_case(
+        company_id,
+        "RC-YARN-2611-A",
+        "Yarn lot YRN-2611-A: spinner reports a failed restricted-substance test (fictional)",
+        "The fictional spinner flagged lot SSM-77A1. Trace which fabric, garments and "
+        "shipments contain it before deciding on any action.",
+        "high",
+    )
+    recall.source(company_id, case.id, lot_id, "Reported by the spinner")
+    return ["Draft investigation RC-YARN-2611-A opened on yarn lot YRN-2611-A."]
 
 
 # ---------- Clients: badges and simple drawn logos for the fictional buyers ----------
@@ -1962,12 +2116,19 @@ def seed_planner(organization, member, today=None):
         select(MilestoneTemplate.id).where(MilestoneTemplate.organization_id == company_id)
     ):
         return []
-    today = today or date.today()
+    today = today or local_today()
     monday = week_start(today)
     report = []
     added = milestones.add_standard(company_id)
     # Mark most milestones that are already due as done (a few late), leave some overdue.
     orders = milestones.open_orders(company_id)
+    running = set(
+        db.session.scalars(
+            select(ProductionOrder.id).where(
+                ProductionOrder.organization_id == company_id, ProductionOrder.status == "released"
+            )
+        )
+    )
     done = overdue = 0
     for index, (order_id, rows) in enumerate(
         sorted(milestones.statuses(company_id, orders, today).items(), key=lambda i: str(i[0]))
@@ -1975,7 +2136,8 @@ def seed_planner(organization, member, today=None):
         for row in rows:
             if row.due is None or row.due >= today:
                 continue
-            if (index + row.template.sequence // 10) % 5 == 0:
+            # Orders already on the floor passed every step long ago.
+            if order_id not in running and (index + row.template.sequence // 10) % 5 == 0:
                 overdue += 1
                 continue
             late = (index + row.template.sequence) % 4 == 0

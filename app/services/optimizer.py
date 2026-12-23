@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models.factory import LineAttendance, ProductionOrder, WorkCenter
 from app.policies import require
@@ -169,7 +170,7 @@ def _line_count(company_id):
 
 def run(company_id, today=None):
     """Plan the current state and every combination of levers in memory; rank them."""
-    today = today or date.today()
+    today = today or local_today()
     require(company_id, "factory.read")
     plans, candidates, _ = planning.simulate(company_id, today)
     current = _outcome((), candidates, plans)
@@ -192,7 +193,7 @@ def run(company_id, today=None):
 
 def apply(company_id, levers, expected, today=None):
     """Make a scenario's changes for real and re-plan. Returns the late orders left."""
-    today = today or date.today()
+    today = today or local_today()
     levers = tuple(name for name in LEVERS if name in levers)
     if not levers:
         raise DomainError("Choose a scenario to apply.")

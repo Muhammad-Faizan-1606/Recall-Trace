@@ -7,5 +7,5 @@
   <div class="page-actions"><a class="btn btn-outline-secondary" href="{{ url_for('shared.schedule', t=token, format='csv') }}" rel="nofollow">Download CSV</a></div>
 </div>
 {% set internal = false %}{% include 'planner/_schedule_table.html' %}
-<p class="fine-print">Sewing dates and planned finish come from the supplier's current plan and can move. “At risk” means the plan leaves less than two days' margin before ex-factory.</p>
+<p class="fine-print">Sewing dates and planned finish come from the supplier's current plan and can move. “At risk” means the plan leaves less than two days' margin before ship date.</p>
 {% endblock %}

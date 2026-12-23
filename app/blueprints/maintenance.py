@@ -1,12 +1,11 @@
 """Factory Suite step 7: maintenance tickets, the preventive schedule and reliability."""
 
-from datetime import date
-
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 from sqlalchemy import select
 
 from app.blueprints.factory import context
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm
 from app.models import now
@@ -50,9 +49,12 @@ def _guard(company_id):
 @login_required
 def overview(company_id):
     ctx = page_context(company_id)
-    today = date.today()
+    today = local_today()
     moment = now()
-    open_tickets = maintenance.unfinished_tickets(company_id)
+    stopped = maintenance.stopped_machines(company_id)
+    listed = {row.ticket.id for row in stopped if row.ticket}
+    # Tickets whose machine still runs: planned work nobody has started.
+    waiting = [t for t in maintenance.unfinished_tickets(company_id) if t.id not in listed]
     due = maintenance.schedule(company_id, today)
     summary = {}
     for item in due:
@@ -71,10 +73,10 @@ def overview(company_id):
     worst = sorted(reliability.values(), key=lambda r: (-r.breakdowns, -r.down_hours))[:10]
     closed = [r.mttr for r in reliability.values() if r.mttr is not None]
     machines = machine_names(
-        company_id, [t.machine_id for t in open_tickets] + [r.machine.id for r in worst]
+        company_id, [t.machine_id for t in waiting] + [r.machine.id for r in worst]
     )
     centers = {
-        c.id: c.code
+        c.id: c
         for c in db.session.scalars(
             select(WorkCenter).where(WorkCenter.organization_id == company_id)
         )
@@ -83,7 +85,14 @@ def overview(company_id):
     return render_template(
         "factory/maintenance.html",
         rooms=visuals.machine_rooms(company_id, with_maintenance=True, today=today),
-        open_tickets=open_tickets,
+        stopped=stopped,
+        waiting=waiting,
+        ticket_forms={
+            row.ticket.id: ActionForm(version=str(row.ticket.version))
+            for row in stopped
+            if row.ticket
+        },
+        lasting=maintenance.lasting,
         due=due,
         shown=shown,
         chosen=chosen,
@@ -114,10 +123,9 @@ def breakdown(company_id):
         flash(str(exc), "danger")
         return redirect(url_for("maintenance.overview", company_id=company_id), 303)
     alerts.scan_quietly(company_id)
-    flash(
-        f"Breakdown {ticket.number} reported; the machine is out of planned capacity until it is closed.",
-        "success",
-    )
+    flash("Breakdown reported. The machine is out of the plan until it is fixed.", "success")
+    if request.form.get("after") == "list":
+        return redirect(url_for("maintenance.overview", company_id=company_id), 303)
     return redirect(url_for("maintenance.ticket", company_id=company_id, ticket_id=ticket.id), 303)
 
 
@@ -166,7 +174,7 @@ def ticket_action(company_id, ticket_id, action):
     try:
         if action == "start":
             maintenance.start(company_id, ticket_id, int(form.version.data))
-            message = "Work started: the machine is in maintenance."
+            message = "Repair started."
         else:
             maintenance.close(
                 company_id,
@@ -175,12 +183,14 @@ def ticket_action(company_id, ticket_id, action):
                 request.form.get("work_done"),
                 request.form.get("parts_used"),
             )
-            message = "Ticket closed: the machine is back in service and in planned capacity."
+            message = "Fixed. The machine is running again and back in the plan."
     except DomainError as exc:
         flash(str(exc), "danger")
     else:
         alerts.scan_quietly(company_id)
         flash(message, "success")
+    if request.form.get("after") == "list":
+        return redirect(url_for("maintenance.overview", company_id=company_id), 303)
     return redirect(url_for("maintenance.ticket", company_id=company_id, ticket_id=ticket_id), 303)
 
 
@@ -214,7 +224,7 @@ def machine(company_id, machine_id):
         stats=stats,
         plans=plans,
         due=due,
-        today=date.today(),
+        today=local_today(),
         hours=maintenance.hours,
         window=maintenance.WINDOW_DAYS,
         **ctx,

@@ -15,6 +15,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from flask import abort, current_app, session
 from flask_login import current_user, logout_user
 from sqlalchemy import select, update
+from werkzeug.exceptions import Forbidden
 
 from app.extensions import db
 from app.models import AuthSession, User, now
@@ -236,6 +237,16 @@ def disable(password, code):
         raise
 
 
+class RecentMfaRequired(Forbidden):
+    """The person may do this, but must confirm who they are first."""
+
+    description = "Verify your authenticator within the last 10 minutes before approval."
+
+    def __init__(self, enrolled):
+        super().__init__()
+        self.enrolled = enrolled
+
+
 def login_verified():
     """An enrolled user must satisfy MFA at least once in every fresh login session."""
     factor = factor_for_user(current_user.id)
@@ -252,6 +263,4 @@ def require_recent_mfa(company_id):
         or not auth.last_mfa_at
         or auth.last_mfa_at < now() - timedelta(minutes=10)
     ):
-        abort(
-            403, description="Verify your authenticator within the last 10 minutes before approval."
-        )
+        raise RecentMfaRequired(enrolled=bool(factor and factor.verified_at))

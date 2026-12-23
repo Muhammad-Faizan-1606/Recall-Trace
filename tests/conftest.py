@@ -36,6 +36,7 @@ def app():
     app = create_app(
         {
             "TESTING": True,
+            "DISPLAY_TIMEZONE": "UTC",
             "SECRET_KEY": secrets.token_hex(32),
             "MFA_ENCRYPTION_KEY": Fernet.generate_key().decode(),
             "MFA_KEY_VERSION": "v1",

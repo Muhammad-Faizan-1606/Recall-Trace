@@ -22,6 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import now
 from app.models.factory import (
@@ -244,6 +245,29 @@ def line_targets(company_id, lines):
     return result
 
 
+# A line counts as behind when it earns more than this many points under its planned efficiency.
+BEHIND_POINTS = 5
+
+
+def is_behind(figures, planned):
+    return figures.efficiency is not None and figures.efficiency < planned - BEHIND_POINTS
+
+
+def lines_behind(company_id, today=None):
+    """Sewing lines behind plan over the latest day with entries: what Today and Floor both count."""
+    latest = db.session.scalar(
+        select(func.max(OutputLog.day)).where(
+            OutputLog.organization_id == company_id, OutputLog.day <= (today or local_today())
+        )
+    )
+    if latest is None:
+        return []
+    lines = balancing.sewing_lines(company_id)
+    days = floor(company_id, latest, [line.id for line in lines])
+    targets = line_targets(company_id, lines)
+    return [line for line in lines if is_behind(days[line.id], targets[line.id][3])]
+
+
 def running_orders(company_id):
     return db.session.scalars(
         select(ProductionOrder)
@@ -304,7 +328,7 @@ def _uuid(value, message):
 
 
 def _day(value, today=None):
-    today = today or date.today()
+    today = today or local_today()
     if not isinstance(value, date):
         try:
             value = date.fromisoformat(str(value))
@@ -341,7 +365,7 @@ def _released_order(company_id, order_id):
 def _order_sam(company_id, order):
     sam = engineering.bulletin_sams(company_id, [order.bulletin_id]).get(order.bulletin_id)
     if not sam:
-        raise DomainError("The order's bulletin has no SAM.")
+        raise DomainError("The order's style has no sewing time yet.")
     return Decimal(sam)
 
 

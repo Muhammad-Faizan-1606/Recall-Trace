@@ -3,20 +3,21 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Alerts</h1>
+    <h1>Alerts{% if line %} on {{ line.name }}{% elif about %} about {{ about }}{% endif %}</h1>{% if line or about %}
+    <p><a href="{{ url_for('insights.listing', company_id=company_id) }}">See the whole factory</a></p>{% endif %}
     <p>Conditions the factory checks found: efficiency off plan, machines down, late orders, lines running out of work and fabric cut before it relaxed.</p>
   </div>
   <div class="page-actions">
     <form class="m-0" method="post" action="{{ url_for('insights.check', company_id=company_id) }}">{{ action_form.hidden_tag() }}<button class="btn btn-primary" type="submit">Run checks now</button></form>
   </div>
 </div>
-<dl class="facts">
+{% if not (line or about) %}<dl class="facts">
   <div class="{{ 'is-alert' if counts.get('critical') }}"><dt>Critical</dt><dd>{{ counts.get('critical', 0) }}</dd></div>
   <div><dt>Warnings</dt><dd>{{ counts.get('warning', 0) }}</dd></div>
   <div><dt>For information</dt><dd>{{ counts.get('info', 0) }}</dd></div>
   <div><dt>Last checked</dt><dd>{% if last_check %}{{ age(last_check, moment) }}<small class="fine-print"> ago</small>{% else %}—{% endif %}</dd></div>
-</dl>
-<nav aria-label="Alert lists"><ul class="tabs">{% for key, text in [('open', 'Unresolved'), ('resolved', 'Resolved')] %}<li><a href="{{ url_for('insights.listing', company_id=company_id, show=key) }}"{% if key == show %} aria-current="page"{% endif %}>{{ text }}</a></li>{% endfor %}</ul></nav>
+</dl>{% endif %}
+<nav aria-label="Alert lists"><ul class="tabs">{% for key, text in [('open', 'Unresolved'), ('resolved', 'Resolved')] %}<li><a href="{{ url_for('insights.listing', company_id=company_id, show=key, line=line.id if line else none, about=about) }}"{% if key == show %} aria-current="page"{% endif %}>{{ text }}</a></li>{% endfor %}</ul></nav>
 
 <div class="alert-list">
 {% for a in rows %}

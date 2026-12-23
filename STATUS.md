@@ -1,5 +1,15 @@
 # RecallTrace implementation status
 
+## Calmer screens, round 1: short menu, Today, Orders — 23 December 2026
+
+- **Menu:** five places (Today, Orders, Floor, Machines, Trace) and Setup, down from up to 37 links. Defined in `app/services/navigation.py`. Each place has a few tabs and a "More" list; Ctrl K still lists every page. People see only the places their job uses. Planners start at Orders, everyone else at Today.
+- **Today** (`/companies/<id>/home`): a headline, three numbers, the live 3D factory and up to three things to do first. It is shown to people who run or plan a factory; floor jobs keep their tiles until round 2.
+- **3D factory:** pins show trouble on the building it is in (from open alerts), opening a building moves the camera to it, and labels keep a readable size on phones. Reduced motion is respected.
+- **What problems cost** (`/factory/costs`): the rupee estimate, its four causes, its working and the rates. Rates are assumptions held in the signed-in session, not saved to the company.
+- **Planning board:** three lanes, late orders first, shorter cards. The preview lists every other order whose finish date moves. Tapping a card offers the lanes as buttons, for phones. The five-priority board is under More; the calendar and load tables open from a link. "Release to floor" is on the order page.
+- **From the review:** dates and times follow `DISPLAY_TIMEZONE` (Asia/Karachi by default), and a step that needs a fresh authenticator code now says so and links to it.
+- **Not deployed.** Rounds 2 to 4 (Floor and phone entry, Machines and Trace, demo data) are not started.
+
 ## Evidence & reports pages in the RecallTrace language — 21 December 2026
 
 - **Evidence & reports** (`/companies/<id>/evidence`, was "Private evidence and data tools"):

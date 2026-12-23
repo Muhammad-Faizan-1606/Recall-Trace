@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import now
 from app.models.factory import (
@@ -351,7 +352,7 @@ class Due:
 
 def schedule(company_id, today=None, horizon_days=DUE_SOON_DAYS):
     """Preventive jobs overdue or due within the horizon, most overdue first."""
-    today = today or date.today()
+    today = today or local_today()
     plans = db.session.scalars(
         select(MaintenancePlan).where(
             MaintenancePlan.organization_id == company_id, MaintenancePlan.archived_at.is_(None)
@@ -433,3 +434,64 @@ def class_names(company_id):
             select(MachineClass).where(MachineClass.organization_id == company_id)
         )
     }
+
+
+@dataclass
+class Stopped:
+    """A machine that is not running, and the ticket a technician works from (if there is one)."""
+
+    machine: Machine
+    ticket: MaintenanceTicket | None
+    since: datetime | None
+
+    @property
+    def waiting(self):
+        """Nobody has started on it."""
+        return self.ticket is None or self.ticket.status == "open"
+
+
+def stopped_machines(company_id):
+    """Machines in maintenance now: those no technician has reached, then the longest stop."""
+    machines = db.session.scalars(
+        select(Machine).where(
+            Machine.organization_id == company_id,
+            Machine.status == "maintenance",
+            Machine.archived_at.is_(None),
+        )
+    ).all()
+    if not machines:
+        return []
+    ids = [m.id for m in machines]
+    since = dict(
+        db.session.execute(
+            select(MachineStatusEvent.machine_id, func.max(MachineStatusEvent.occurred_at))
+            .where(
+                MachineStatusEvent.organization_id == company_id,
+                MachineStatusEvent.machine_id.in_(ids),
+                MachineStatusEvent.to_status == "maintenance",
+            )
+            .group_by(MachineStatusEvent.machine_id)
+        ).all()
+    )
+    tickets = {t.machine_id: t for t in unfinished_tickets(company_id)}
+    rows = []
+    for machine in machines:
+        ticket = tickets.get(machine.id)
+        breakdown = ticket is not None and ticket.kind == "breakdown"
+        rows.append(
+            Stopped(machine, ticket, ticket.reported_at if breakdown else since.get(machine.id))
+        )
+    latest = now()
+    rows.sort(key=lambda row: (not row.waiting, row.since or latest, row.machine.asset_tag))
+    return rows
+
+
+def lasting(delta):
+    """'25 min', '3 h 50 min' or '2 days': how long something has gone on, in words."""
+    minutes = max(0, int(delta.total_seconds() // 60))
+    if minutes < 60:
+        return f"{minutes} min"
+    if minutes < 24 * 60:
+        return f"{minutes // 60} h {minutes % 60} min" if minutes % 60 else f"{minutes // 60} h"
+    days, rest = divmod(minutes // 60, 24)
+    return f"{days} day{'s' if days != 1 else ''}" + (f" {rest} h" if rest else "")

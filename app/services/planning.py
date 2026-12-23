@@ -41,6 +41,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import now
 from app.models.factory import (
@@ -451,7 +452,7 @@ def simulate(company_id, today=None, overrides=None, extra_overtime=None):
 
     Returns (plans by order id, the orders as planned, the floor).
     """
-    today = today or date.today()
+    today = today or local_today()
     overrides = overrides or {}
     floor = Floor(company_id, today, extra_overtime)
     orders = open_orders(company_id)
@@ -574,9 +575,9 @@ def _clean(company_id, values):
         try:
             ex_factory = date.fromisoformat(ex_factory)
         except ValueError as exc:
-            raise DomainError("Enter the ex-factory date as YYYY-MM-DD.") from exc
+            raise DomainError("Enter the ship date as YYYY-MM-DD.") from exc
     if not isinstance(ex_factory, date):
-        raise DomainError("Enter the ex-factory date.")
+        raise DomainError("Enter the ship date.")
     style = scoped(Style, company_id, values.get("style_id"))
     if style.archived_at:
         raise DomainError("Choose an active style.")
@@ -616,7 +617,7 @@ def record_amendment(company_id, order, values, reason):
         return None
     text = str(reason or "").strip()
     if len(text) < 3 or len(text) > 200 or "\x00" in text:
-        raise DomainError("Say why the quantity or ex-factory date changed (3–200 characters).")
+        raise DomainError("Say why the quantity or ship date changed (3–200 characters).")
     row = OrderAmendment(
         organization_id=company_id,
         production_order_id=order.id,

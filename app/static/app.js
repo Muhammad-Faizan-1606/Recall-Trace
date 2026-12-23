@@ -209,19 +209,26 @@
     update();
   });
 
+  // A "More" list closes when the person clicks elsewhere or presses Escape.
+  document.querySelectorAll("details[data-dismiss-outside]").forEach(function (more) {
+    document.addEventListener("click", function (event) { if (!more.contains(event.target)) more.open = false; });
+    more.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && more.open) { more.open = false; more.querySelector("summary").focus(); }
+    });
+  });
+
   // Command palette (MCM gap G13): Ctrl+K or Cmd+K jumps to any page in the menu, or runs
-  // a few actions. It reads the sidebar links already on the page, so it only offers pages
+  // a few actions. It reads the page list the server put beside the menu, so it only offers pages
   // this member is allowed to see; the server still checks every request. Built with
   // textContent only, as the Content Security Policy allows no inline markup or styles.
   (function () {
-    var links = Array.prototype.slice.call(document.querySelectorAll(".sidebar .side-link, .sidebar .company-chip"));
+    var links = Array.prototype.slice.call(document.querySelectorAll("[data-palette-pages] a, .sidebar .company-chip"));
     if (!links.length) return;
     var entries = links.map(function (link) {
-      var group = link.closest(".side-group");
-      var heading = group && group.querySelector(".side-heading");
+      var item = link.closest("[data-group]");
       var label = link.querySelector("span") || link;
       var name = (link.classList.contains("company-chip") ? "Switch company" : label.textContent).trim();
-      return { name: name, group: heading ? heading.textContent.trim() : "Pages", href: link.getAttribute("href"), icon: link.querySelector("svg") };
+      return { name: name, group: item ? item.getAttribute("data-group") : "Pages", href: link.getAttribute("href"), icon: link.querySelector("svg") };
     });
     var search = document.getElementById("global-search");
     var themeButton = document.querySelector("[data-theme-toggle]");

@@ -1,6 +1,6 @@
 """Factory Suite step 1: factory model, machine register and live capacity."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -19,6 +19,7 @@ from wtforms.fields.choices import SelectChoice
 from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional
 from wtforms.widgets import CheckboxInput, ListWidget
 
+from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm, trimmed
 from app.models import Organization
@@ -269,7 +270,7 @@ COLUMNS = {
         ("Style", lambda r, x: label(r)),
         ("Product", lambda r, x: human(r.product_type)),
         ("Buyer", lambda r, x: x["partners"].get(r.buyer_id, "—")),
-        ("Current SAM", lambda r, x: x["sams"].get(r.id, "Not published")),
+        ("Sewing time per piece", lambda r, x: x["sams"].get(r.id, "Not published")),
     ),
     "fabric-specs": (
         ("Fabric", lambda r, x: label(r)),
@@ -333,7 +334,7 @@ def display(company_id, resource, row):
 @login_required
 def overview(company_id):
     ctx = context(company_id, area="planning")
-    today = date.today()
+    today = local_today()
     sites = db.session.scalars(
         select(Site)
         .where(Site.organization_id == company_id, Site.archived_at.is_(None))
@@ -578,7 +579,7 @@ def center_extra(company_id, center):
     site = db.session.get(Site, center.site_id)
     machines = machines_by_center(company_id, [center.id]).get(center.id, [])
     result = capacity.center_capacity(center, machines)
-    today = date.today()
+    today = local_today()
     exceptions = exceptions_by_site(company_id, today, today + timedelta(days=HORIZON_DAYS)).get(
         center.site_id, {}
     )
@@ -1001,7 +1002,7 @@ def bulletin_publish(company_id, bulletin_id):
     except DomainError as exc:
         flash(str(exc), "danger")
     else:
-        flash("Revision published and frozen. Planning now uses this SAM.", "success")
+        flash("Revision published and frozen. Planning now uses these sewing times.", "success")
     return back_to_bulletin(company_id, bulletin_id)
 
 

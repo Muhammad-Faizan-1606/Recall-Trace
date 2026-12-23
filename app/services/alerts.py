@@ -24,7 +24,7 @@ marked cleared when it goes away. People acknowledge, assign and resolve alerts.
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -32,6 +32,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 from werkzeug.exceptions import HTTPException
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import Membership, now
 from app.models.factory import (
@@ -110,10 +111,10 @@ def efficiency_findings(company_id, day):
                     f"Hours {min(hours)}–{max(hours)} on {day:%d %b}; {figures.good:,} good "
                     "pieces so far today. "
                     + (
-                        "Check the bottleneck station, absent operators and unrecorded stops."
+                        "Check the slowest station, absent operators and unrecorded stops."
                         if low
-                        else "Output is above what the SAM allows; check the count and the "
-                        "bulletin's SAM."
+                        else "Output is above what the sewing time allows; check the count and the "
+                        "style's sewing time."
                     )
                 ),
                 work_center_id=line.id,
@@ -205,8 +206,8 @@ def order_findings(company_id):
                 "order_late",
                 "critical" if order.status == "released" else "warning",
                 f"late:{order.id}:{order.ex_factory_on.isoformat()}",
-                f"{order.reference} finishes {days} day{'s' if days != 1 else ''} after ex-factory",
-                f"Planned finish {order.planned_finish_on:%d %b}, ex-factory "
+                f"{order.reference} finishes {days} day{'s' if days != 1 else ''} after its ship date",
+                f"Planned finish {order.planned_finish_on:%d %b}, its ship date "
                 f"{order.ex_factory_on:%d %b}. Try more sewing lines or a higher priority "
                 "on the order page.",
                 production_order_id=order.id,
@@ -374,7 +375,7 @@ def quality_findings(company_id, day):
                 "quality_dhu",
                 "critical" if dhu > linequality.DHU_LIMIT * 2 else "warning",
                 f"dhu:{line.id}:{day.isoformat()}",
-                f"{line.code} end-line DHU {dhu:.1f}, above {linequality.DHU_LIMIT}",
+                f"{line.code} has {dhu:.1f} defects per 100 pieces, above {linequality.DHU_LIMIT}",
                 f"{quality.defects['endline']} defects in {quality.pieces['endline']} pieces "
                 f"checked on {day:%d %b}"
                 + (f"; most often {worst.replace('_', ' ')}" if worst else "")
@@ -417,7 +418,7 @@ def _transaction(action):
 def scan(company_id, day=None, moment=None):
     """Run every check and reconcile the results with the stored alerts."""
     require(company_id, "factory.read")
-    day = day or date.today()
+    day = day or local_today()
     moment = moment or now()
 
     def action():
@@ -563,6 +564,13 @@ def resolve(company_id, alert_id, version, note):
         return alert
 
     return _transaction(action)
+
+
+# What a job without a line of its own is asked to look at.
+ABOUT = {
+    "machines": ("machine_down", "maintenance_overdue"),
+    "quality": ("quality_dhu", "relaxation_breach"),
+}
 
 
 def open_counts(company_id):

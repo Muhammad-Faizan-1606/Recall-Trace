@@ -199,9 +199,7 @@ def test_board_lane_move_previews_then_replans(factory, client):  # noqa: F811
     base = f"/companies/{company_id}/factory"
     board = client.get(f"{base}/planning")
     assert board.status_code == 200
-    assert (
-        'data-lane="4"' in board.text and "Npa" in board.text and "Release to floor" in board.text
-    )
+    assert 'data-lane="4"' in board.text and partner.name in board.text and "Do first" in board.text
     token = re.search(r'data-csrf="([^"]+)"', board.text).group(1)
     db.session.expire_all()
     second = db.session.get(ProductionOrder, second.id)
@@ -276,7 +274,7 @@ def test_section_panels_show_recorded_data(mill, client):  # noqa: F811
         ("/orders", "Where every open order is today"),
         ("", "How full each department is"),
         ("/machines", "Every machine, live"),
-        ("/maintenance", "Machines and their repairs"),
+        ("/maintenance", "The machine halls, live"),
         ("/lines", "Every line"),
         ("/bundles", "Bundles moving through the floor"),
         ("/dye-batches", "Dye house"),

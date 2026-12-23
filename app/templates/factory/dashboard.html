@@ -11,7 +11,7 @@
   <div class="{{ 'is-alert' if b.orders_open and b.orders_on_time < b.orders_open }}"><dt>Orders on time</dt><dd>{{ b.orders_on_time }}<small class="fine-print"> of {{ b.orders_open }}</small>{{ meter(b.orders_on_time, b.orders_open) }}</dd></div>
   <div class="{{ 'is-alert' if counts.get('critical') }}"><dt>Unresolved alerts</dt><dd><a href="{{ url_for('insights.listing', company_id=company_id) }}">{{ counts.values()|sum }}</a>{% if counts.get('critical') %}<small class="fine-print"> · {{ counts['critical'] }} critical</small>{% endif %}</dd></div>
   <div><dt>Sewing efficiency, 7 days</dt><dd>{% if b.floor_total.efficiency is not none %}{{ b.floor_total.efficiency|cap }}%{{ meter(b.floor_total.efficiency) }}{% else %}—{% endif %}</dd></div>
-  <div><dt>Sewing OEE, 7 days</dt><dd>{% if b.floor_total.oee is not none %}{{ b.floor_total.oee|cap }}%{{ meter(b.floor_total.oee) }}{% else %}—{% endif %}</dd></div>
+  <div><dt>Useful sewing time, 7 days</dt><dd>{% if b.floor_total.oee is not none %}{{ b.floor_total.oee|cap }}%{{ meter(b.floor_total.oee) }}{% else %}—{% endif %}</dd></div>
 </dl>
 
 <div class="split">
@@ -31,7 +31,7 @@
         <thead><tr><th scope="col">Site</th>{% for day in b.days %}<th scope="col" class="num">{{ day.strftime('%a %d') }}</th>{% endfor %}<th scope="col" class="num">Week</th><th scope="col" class="num">OEE</th></tr></thead>
         <tbody>{% for site in b.sites if site.id in b.trend %}<tr><th scope="row">{{ site.name }}</th>{% for t in b.trend[site.id] %}<td class="num">{% if t.efficiency is not none %}{{ t.efficiency|cap }}%{% else %}<span class="fine-print">—</span>{% endif %}</td>{% endfor %}{% set w = b.week[site.id] %}<td class="num"><strong>{% if w.efficiency is not none %}{{ w.efficiency|cap }}%{% else %}—{% endif %}</strong></td><td class="num">{% if w.oee is not none %}{{ w.oee|cap }}%{% else %}—{% endif %}</td></tr>{% else %}<tr><td colspan="{{ b.days|length + 3 }}" class="empty">No sewing output recorded this week.</td></tr>{% endfor %}</tbody>
       </table></div>
-      <p class="fine-print">OEE = availability (time not stopped) × performance (earned ÷ running minutes) × quality (good ÷ made).{% if b.floor_total.availability is not none %} This week: {{ (b.floor_total.availability * 100)|cap }}% × {{ (b.floor_total.performance * 100)|cap }}% × {{ (b.floor_total.quality * 100)|cap }}%.{% endif %}</p>
+      <p class="fine-print">Useful time (OEE) = availability (time not stopped) × performance (earned ÷ running minutes) × quality (good ÷ made).{% if b.floor_total.availability is not none %} This week: {{ (b.floor_total.availability * 100)|cap }}% × {{ (b.floor_total.performance * 100)|cap }}% × {{ (b.floor_total.quality * 100)|cap }}%.{% endif %}</p>
     </section>
 
     <section class="section" aria-labelledby="down-heading">
@@ -53,7 +53,7 @@
         <li class="{{ 'is-late' if spare < 0 else 'is-tight' }}">
           <a class="on-navy" href="{{ url_for('planning.order', company_id=company_id, order_id=o.id) }}">{{ o.reference }}</a>
           <span class="risk-margin">{% if spare < 0 %}{{ -spare }} day{{ 's' if spare != -1 }} late{% else %}{{ spare }} day{{ 's' if spare != 1 }} spare{% endif %}</span>
-          <span class="fine-print">Ex-factory {{ o.ex_factory_on.strftime('%d %b') }} · {{ o.status }}</span>
+          <span class="fine-print">Ship date {{ o.ex_factory_on.strftime('%d %b') }} · {{ o.status }}</span>
         </li>
         {% endfor %}
       </ol>

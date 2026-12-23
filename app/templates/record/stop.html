@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from 'record/_parts.html' import line_bar, hidden %}
+{% block title %}{{ tr('Line stopped') }} · {{ line_name(line.name) }}{% endblock %}
+{% block extra_head %}<script src="{{ url_for('static', filename='record.js') }}" defer></script>{% endblock %}
+{% block place_tabs %}{% endblock %}
+{% block content %}
+<div class="record-page">
+  {{ line_bar(line, company_id, url_for('record.line', company_id=company_id, line_id=line.id)) }}
+  {% if not reasons %}<p class="empty">{{ tr('Add the reasons a line can stop under Factory setup first.') }}</p>
+  {% else %}
+  <form method="post" action="{{ url_for('shopfloor.downtime_new', company_id=company_id, line_id=line.id) }}" data-record>
+    {{ hidden(action_form, today, 'stop') }}<input type="hidden" name="hour" value="{{ hour }}">
+    <fieldset><legend class="record-ask">{{ tr('Why did it stop?') }}</legend>
+      <div class="record-tiles">{% for r in reasons %}<label><input type="radio" name="reason_id" value="{{ r.id }}" required><span class="record-tile">{{ reason_names[r.id] }}</span></label>{% endfor %}</div>
+    </fieldset>
+    <fieldset><legend class="record-ask is-small">{{ tr('How many minutes?') }}</legend>
+      <div class="record-chips">{% for m in (5, 10, 15, 20, 30, 45, 60) %}<label><input type="radio" name="minutes" value="{{ m }}" required><span>{{ m }}</span></label>{% endfor %}</div>
+    </fieldset>
+    <fieldset><legend class="record-ask is-small">{{ tr('Who stopped?') }}</legend>
+      <div class="record-chips is-two"><label><input type="radio" name="operators_affected" value="{{ now.default_operators }}" required><span>{{ tr('Whole line') }}</span></label><label><input type="radio" name="operators_affected" value="1"><span>{{ tr('One person') }}</span></label></div>
+    </fieldset>
+    <div class="record-save"><button class="btn btn-primary" type="submit">{{ tr('Save') }}</button></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

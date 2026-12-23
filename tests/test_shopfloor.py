@@ -10,6 +10,7 @@ Efficiency worked example (garment SAM 4.0, 6 operators, full hours):
     efficiency = 440 ÷ (720 − 120) = 73.3%; restating hour 2 as 70 good → 520 ÷ 600 = 86.7%
 """
 
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -21,6 +22,7 @@ from sqlalchemy.exc import DBAPIError
 from test_balancing import line  # noqa: F401  (fixture: one sewing line with a bulletin)
 from test_factory import grant
 
+from app import urdu
 from app.extensions import db
 from app.models.factory import (
     CutBundle,
@@ -504,3 +506,186 @@ def test_recording_needs_the_record_permission(mill, client):
     assert db.session.scalar(select(OutputLog.id)) is None
     assert db.session.scalar(select(CutBundle.id)) is None
     assert db.session.scalar(select(DowntimeReason.id).where(DowntimeReason.code == "PWR"))
+
+
+def test_phone_screens_record_an_hour_and_a_stop(mill, client):
+    company_id = mill.company_id
+    login(client)
+    record = f"/companies/{company_id}/factory/record"
+    chooser = client.get(record)
+    assert chooser.status_code == 200 and "Which line?" in chooser.text
+    line_url = f"{record}/{mill.center.id}"
+    assert f"{line_url}" in chooser.text
+    page = client.get(f"{line_url}/hour")
+    assert page.status_code == 200 and "How many good pieces?" in page.text
+    # The count is never filled in for the person.
+    field = page.text.split('id="good"')[1].split(">")[0]
+    assert "value=" not in field
+    today = date.today().isoformat()
+    values = {"csrf_token": csrf(page), "version": "0", "after": "hour"}
+    url = f"/companies/{company_id}/factory/floor/{mill.center.id}"
+    response = client.post(
+        f"{url}/output", data={**values, **hour_values(mill.order, day=today, good=55)}
+    )
+    assert response.status_code == 303 and response.headers["Location"].endswith(line_url)
+    page = client.get(line_url)
+    assert "<strong>55</strong> good pieces today" in page.text
+    assert 'data-fill="55"' in client.get(f"{line_url}/hour").text
+    # The same hour again is refused, and the person stays on the question.
+    response = client.post(f"{url}/output", data={**values, **hour_values(mill.order, day=today)})
+    assert response.headers["Location"].endswith("/hour")
+    stop_page = client.get(f"{line_url}/stop")
+    assert stop_page.text.count('name="reason_id"') == 2
+    response = client.post(
+        f"{url}/downtime",
+        data={
+            **values,
+            "after": "stop",
+            "day": today,
+            "hour": 1,
+            "reason_id": str(mill.reasons["PWR"].id),
+            "minutes": 15,
+            "operators_affected": 6,
+        },
+    )
+    assert response.headers["Location"].endswith(line_url)
+    # The line is remembered, and "Change line" still opens the list.
+    assert client.get(f"{record}?what=hour").headers["Location"].endswith(f"{line_url}/hour")
+    assert client.get(f"{record}?choose=1").status_code == 200
+
+
+def visible(page):
+    """The words a person reads on a page, without the language switch itself."""
+    body = page.text.split("</head>")[1]
+    body = re.sub(
+        r"<(script|svg|noscript)\b.*?</\1>|<form class=\"language-switch\".*?</form>",
+        "",
+        body,
+        flags=re.S,
+    )
+    body = re.sub(r"<ul hidden.*?</ul>", "", body, flags=re.S)
+    return re.sub(r"<[^>]+>", " ", body)
+
+
+ARABIC = re.compile("[\u0600-\u06ff]")
+
+
+def test_the_language_switch_shows_one_language_at_a_time(mill, client):
+    company_id = mill.company_id
+    login(client)
+    line_url = f"/companies/{company_id}/factory/record/{mill.center.id}"
+    pages = (line_url, *(f"{line_url}/{what}" for what in ("hour", "stop", "check")))
+    for path in pages:
+        page = client.get(path)
+        assert 'name="language"' in page.text and not ARABIC.search(visible(page)), path
+
+    token = csrf(client.get(f"{line_url}/hour"))
+    chosen = {"csrf_token": token, "language": "ur", "next": f"{line_url}/hour"}
+    response = client.post("/language", data=chosen)
+    assert response.status_code == 303 and response.headers["Location"].endswith("/hour")
+    english = (
+        "How many",
+        "Save",
+        "Rejects",
+        "Change line",
+        "defect",
+        "Today",
+        "Machines",
+        "Search",
+    )
+    for path in pages:
+        page = client.get(path)
+        assert '<html lang="ur"' in page.text and 'dir="rtl"' in page.text, path
+        assert ARABIC.search(visible(page)), path
+        assert not [word for word in english if word in visible(page)], path
+    # A page that has no Urdu yet stays wholly in English, menu included.
+    floor = client.get(f"/companies/{company_id}/factory/floor")
+    assert '<html lang="en"' in floor.text and not ARABIC.search(floor.text)
+
+    # Saving answers in Urdu too, and so does the reason an hour is refused.
+    values = {
+        "csrf_token": token,
+        "version": "0",
+        "after": "hour",
+        **hour_values(mill.order, day=date.today().isoformat(), good=55),
+    }
+    url = f"/companies/{company_id}/factory/floor/{mill.center.id}/output"
+    client.post(url, data=values)
+    assert "گھنٹہ 1 محفوظ ہو گیا: 55 اچھے" in client.get(line_url).text
+    client.post(url, data=values)
+    assert "گھنٹہ 1 پہلے ہی لکھا جا چکا ہے" in client.get(f"{line_url}/hour").text
+
+    # The switch only returns to this site, and only knows two languages.
+    for elsewhere in ("https://example.com/", "//example.com", "/\\example.com"):
+        away = client.post("/language", data={**chosen, "next": elsewhere})
+        assert away.headers["Location"] == "/", elsewhere
+    assert client.post("/language", data={**chosen, "language": "fr"}).status_code == 400
+    client.post("/language", data={**chosen, "language": "en"})
+    assert not ARABIC.search(visible(client.get(line_url)))
+
+
+def test_a_factorys_own_stop_reasons_never_read_the_same_in_urdu(app):
+    reasons = [
+        SimpleNamespace(id=1, name="Power cut", category="power"),
+        SimpleNamespace(id=2, name="Boiler down", category="breakdown"),
+        SimpleNamespace(id=3, name="Compressor down", category="breakdown"),
+    ]
+    with app.test_request_context(headers={"Cookie": f"{urdu.COOKIE}=ur"}):
+        urdu.offer()
+        names = urdu.reason_names(reasons)
+        assert (
+            names[1] == "بجلی بند" and names[2] == "Boiler down" and len(set(names.values())) == 3
+        )
+        assert urdu.answer("Rejects must be between 0 and 100000.").startswith("خراب پیس: 0 سے")
+        assert urdu.answer("Something new.") == "Something new."
+
+
+def test_phone_screens_need_the_record_permission(mill, client):
+    company_id = mill.company_id
+    grant(company_id, codes=("factory.read", "factory.read_all"), role_code="auditor")
+    login(client, "auditor@aurora.test")
+    record = f"/companies/{company_id}/factory/record"
+    for path in ("", f"/{mill.center.id}", f"/{mill.center.id}/hour", f"/{mill.center.id}/check"):
+        assert client.get(record + path).status_code == 403, path
+    assert "Record at a line" not in client.get(f"/companies/{company_id}/factory/floor").text
+
+
+def test_a_quality_checker_records_checks_but_not_output(mill, client):
+    company_id = mill.company_id
+    grant(
+        company_id,
+        codes=("factory.read", "factory.read_all", "quality.inspect"),
+        role_code="auditor",
+    )
+    login(client, "auditor@aurora.test")
+    line_url = f"/companies/{company_id}/factory/record/{mill.center.id}"
+    page = client.get(line_url)
+    assert page.status_code == 200
+    assert f"{line_url}/check" in page.text and f"{line_url}/hour" not in page.text
+    assert client.get(f"{line_url}/check").status_code == 200
+    assert client.get(f"{line_url}/hour").status_code == 403
+
+
+def test_floor_headline_counts_lines_behind_plan(mill, client):
+    company_id = mill.company_id
+    login(client)
+    base = f"/companies/{company_id}/factory"
+    assert "Nothing recorded yet" in client.get(f"{base}/floor").text
+    shopfloor.record_output(
+        company_id, mill.center.id, hour_values(mill.order, day=date.today().isoformat(), good=5)
+    )
+    assert "1 of 1 lines is behind" in client.get(f"{base}/floor").text
+    # Today's map shows a stopped machine first, then counts the same lines by the same rule.
+    pins = client.get(f"{base}/map.json").json["problems"]
+    assert pins["sewing"]["text"] == "1 machine down"
+    assert pins["sewing"]["href"].endswith("/factory/maintenance")
+    db.session.scalars(
+        select(Machine).where(Machine.organization_id == company_id, Machine.asset_tag == "LS-1")
+    ).one().status = "active"
+    db.session.commit()
+    pins = client.get(f"{base}/map.json").json["problems"]
+    assert pins["sewing"]["text"] == f"{mill.center.name} is behind"
+    data = client.get(f"{base}/map/floor.json?site={mill.center.site_id}").json
+    row = next(entry for entry in data["lines"] if entry["id"] == str(mill.center.id))
+    assert row["behind"] and row["good"] == 5
+    assert row["href"].endswith(f"/record/{mill.center.id}")

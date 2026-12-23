@@ -22,9 +22,9 @@
 
 <dl class="facts">
   <div><dt>Pieces</dt><dd>{{ '{:,}'.format(order.quantity) }}</dd></div>
-  <div><dt>Garment SAM</dt><dd>{{ sam|two }}<small class="fine-print"> min</small></dd></div>
+  <div><dt>Sewing time per piece</dt><dd>{{ sam|two }}<small class="fine-print"> min</small></dd></div>
   <div><dt>Fabric to dye</dt><dd>{{ fabric_kg|cap }}<small class="fine-print"> kg</small></dd></div>
-  <div class="{{ 'is-alert' if slack is not none and slack < 0 }}"><dt>Planned finish · ex-factory</dt><dd>{% if order.planned_finish_on %}{{ order.planned_finish_on.strftime('%d %b') }}{% else %}—{% endif %}<small class="fine-print"> · {{ order.ex_factory_on.strftime('%d %b') }}</small></dd></div>
+  <div class="{{ 'is-alert' if slack is not none and slack < 0 }}"><dt>Planned finish · ship date</dt><dd>{% if order.planned_finish_on %}{{ order.planned_finish_on.strftime('%d %b') }}{% else %}—{% endif %}<small class="fine-print"> · {{ order.ex_factory_on.strftime('%d %b') }}</small></dd></div>
 </dl>
 
 {% if frozen %}<div class="alert alert-info" role="status">This order has work in a frozen week, so its plan is locked. Unfreeze the week on the <a href="{{ url_for('planner.attendance_grid', company_id=company_id) }}">attendance page</a> to change it.</div>{% endif %}
@@ -73,7 +73,7 @@
 
     {% if amendments %}
     <section class="section" aria-labelledby="am-heading">
-      <div class="section-head"><h2 id="am-heading">Amendments</h2><span class="section-note">Every change of pieces or ex-factory date, newest first</span></div>
+      <div class="section-head"><h2 id="am-heading">Amendments</h2><span class="section-note">Every change of pieces or ship date, newest first</span></div>
       <ul class="list-plain">{% for a in amendments %}
         <li><strong>{{ a.created_at|when }}</strong>: {% if a.old_quantity != a.new_quantity %}pieces {{ '{:,}'.format(a.old_quantity) }} → {{ '{:,}'.format(a.new_quantity) }}{% endif %}{% if a.old_quantity != a.new_quantity and a.old_ex_factory_on != a.new_ex_factory_on %}; {% endif %}{% if a.old_ex_factory_on != a.new_ex_factory_on %}ex-factory {{ a.old_ex_factory_on|day }} → {{ a.new_ex_factory_on|day }}{% endif %}<div class="fine-print">{{ a.reason }}</div></li>
       {% endfor %}</ul>
@@ -110,7 +110,7 @@
         <dt>Sewing lines</dt><dd>{{ order.sewing_lines }}</dd>
         <dt>Prints per piece</dt><dd>{{ order.prints_per_piece }}</dd>
         <dt>Fabric relaxation</dt><dd>{{ relaxation }} h</dd>
-        <dt>Ex-factory</dt><dd>{{ order.ex_factory_on|day }}</dd>
+        <dt>Ship date</dt><dd>{{ order.ex_factory_on|day }}</dd>
       </dl>
       {% if order.status in ('released', 'completed') %}<a href="{{ url_for('shopfloor.order_trace', company_id=company_id, order_id=order.id) }}">Traceability: yarn to carton</a>{% endif %}
     </section>

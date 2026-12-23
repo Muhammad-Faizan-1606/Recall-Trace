@@ -1,7 +1,5 @@
 """Buyer shipment schedules: per-client view, CSV, print, and revocable share links."""
 
-from datetime import date
-
 from flask import (
     Blueprint,
     abort,
@@ -16,6 +14,7 @@ from flask_login import login_required
 
 from app.blueprints.factory import context
 from app.blueprints.planner import csv_response
+from app.clock import local_today
 from app.extensions import limiter
 from app.forms import ActionForm
 from app.models import now
@@ -64,7 +63,7 @@ def schedule(company_id, partner_id):
         can_share=can_share,
         new_token=None,
         max_days=buyer.MAX_DAYS,
-        today=date.today(),
+        today=local_today(),
         now_utc=now(),
         print_view=request.args.get("print") == "1",
         action_form=ActionForm(version="1"),
@@ -109,7 +108,7 @@ def link_create(company_id, partner_id):
         new_token=url_for("shared.schedule", t=token, _external=True),
         new_link=row,
         max_days=buyer.MAX_DAYS,
-        today=date.today(),
+        today=local_today(),
         now_utc=now(),
         print_view=False,
         action_form=ActionForm(version="1"),
@@ -165,7 +164,7 @@ def shared_schedule():
                 lines=lines,
                 link=row,
                 token=token,
-                today=date.today(),
+                today=local_today(),
             )
         )
     )

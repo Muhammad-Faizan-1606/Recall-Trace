@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% block title %}Investigations · {{ company.name }}{% endblock %}{% block content %}
 <div class="page-head">
-  <div><h1>Recall investigations</h1><p>Trace recorded genealogy, review potential exposure, and control the recall response with independent approvals.</p></div>
+  <div><h1>Recall investigations</h1><p>Find where a bad lot went, who received it, and what was done about it. A second person approves each recall.</p></div>
   <div class="page-actions"><a class="btn btn-primary" href="{{ url_for('recall.editor',company_id=company_id) }}">{{ icon('plus') }}New investigation</a></div>
 </div>
 <dl class="facts">

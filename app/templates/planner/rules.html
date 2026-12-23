@@ -5,7 +5,7 @@
 <p class="back-link"><a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
 <div class="page-head">
   <div><h1>Planning rules</h1>
-  <p>How much time to keep back before ex-factory, and which sewing lines are kept for which clients. Saving re-plans every open order.</p></div>
+  <p>How much time to keep back before ship date, and which sewing lines are kept for which clients. Saving re-plans every open order.</p></div>
 </div>
 
 <form method="post" action="{{ url_for('planner.rules_save', company_id=company_id) }}" class="rules-form">
@@ -15,8 +15,8 @@
   <div class="rules-grid">
     <section class="panel" aria-labelledby="buffer-title">
       <h2 id="buffer-title">Dispatch buffer</h2>
-      <p class="fine-print">Days kept back before ex-factory for finishing, final QA and dispatch. Delay risk measures each order's margin after this buffer.</p>
-      <label class="form-label" for="dispatch_buffer_days">Days before ex-factory</label>
+      <p class="fine-print">Days kept back before ship date for finishing, final QA and dispatch. Delay risk measures each order's margin after this buffer.</p>
+      <label class="form-label" for="dispatch_buffer_days">Days before ship date</label>
       <input class="form-control rules-days" id="dispatch_buffer_days" name="dispatch_buffer_days" type="number" min="0" max="30" required value="{{ rules.dispatch_buffer_days }}" aria-describedby="buffer-help">
       <div id="buffer-help" class="form-text">0 to 30 days. Currently {{ rules.dispatch_buffer_days }} day{{ 's' if rules.dispatch_buffer_days != 1 }}.</div>
     </section>
@@ -61,7 +61,7 @@
 <section class="panel mt-4" aria-labelledby="explain-title">
   <h2 id="explain-title">What these rules change</h2>
   <ul class="mb-0">
-    <li><strong>Dispatch buffer</strong>: an order whose forecast or planned finish leaves less than this many days before ex-factory shows as at risk on Delay risk.</li>
+    <li><strong>Dispatch buffer</strong>: an order whose forecast or planned finish leaves less than this many days before ship date shows as at risk on Delay risk.</li>
     <li><strong>Client lines</strong>: with the rule on, a line kept for some clients only takes their orders. An order whose client has no line of its own still uses the open lines. If every line is kept for other clients, the order cannot be planned and says so.</li>
     <li>Line efficiency comes from each work centre's target efficiency, and changeovers from the machines each style needs; both are set in Factory setup.</li>
   </ul>

@@ -124,7 +124,7 @@ def test_high_end_line_dhu_raises_an_alert(floor):  # noqa: F811
         linequality.record_check(company_id, floor.center.id, values, today=TODAY)
     alerts.scan(company_id, day=TODAY)
     alert = db.session.scalar(select(FactoryAlert).where(FactoryAlert.kind == "quality_dhu"))
-    assert alert.title == "L1 end-line DHU 13.3, above 7.5"
+    assert alert.title == "L1 has 13.3 defects per 100 pieces, above 7.5"
     assert (
         alert.severity == "warning" and "most often open seam" in alert.detail
     )  # tied 4–4; alphabetical
@@ -147,7 +147,7 @@ def test_quality_screens_and_permissions(floor, client):  # noqa: F811
     check = db.session.scalar(select(LineQualityCheck))
     entry = client.get(f"{base}/floor/quality/{check.id}")
     assert entry.status_code == 200 and "Correct this check" in entry.text
-    assert "End-line DHU" in client.get(f"{base}/floor").text
+    assert "Defects per 100 pieces" in client.get(f"{base}/floor").text
 
     grant(company_id, codes=("factory.read", "factory.read_all"), role_code="auditor")
     client.post("/logout", data={"csrf_token": csrf(page)})

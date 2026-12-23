@@ -5,11 +5,12 @@ lots and shipments); nothing is simulated. The page refreshes these figures ever
 """
 
 from dataclasses import asdict, dataclass, field
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
 
+from app.clock import local_today
 from app.extensions import db
 from app.models import ItemVariant
 from app.models.factory import (
@@ -40,6 +41,18 @@ STATIONS = (
 )
 
 
+# What a pin on the map says, most pressing first: (one, several).
+PROBLEM_TEXT = {
+    "machine_down": ("1 machine down", "{n} machines down"),
+    "relaxation_breach": ("Fabric cut too early", "Fabric cut too early on {n} orders"),
+    "order_late": ("1 order will be late", "{n} orders will be late"),
+    "efficiency_low": ("{line} is behind", "{n} lines are behind"),
+    "line_starving": ("{line} needs bundles", "{n} lines need bundles"),
+    "quality_dhu": ("Many defects on {line}", "Many defects on {n} lines"),
+}
+LINE_PROBLEMS = {"efficiency_low", "line_starving", "quality_dhu"}
+
+
 @dataclass
 class Station:
     key: str
@@ -50,6 +63,7 @@ class Station:
     down: int = 0
     load: float | None = None  # booked ÷ capacity today, percent
     figure: str = ""  # the headline number
+    unit: str = ""  # one or two words after the number on the 3D label
     note: str = ""  # what the number means
     state: str = "ok"  # ok, busy, alert, quiet
     href: str | None = None
@@ -74,7 +88,7 @@ def _sum(query):
 
 
 def build(company_id, today=None):
-    today = today or date.today()
+    today = today or local_today()
     stations = {key: Station(key, title) for key, title, _ in STATIONS}
     department_of = {d: key for key, _, departments in STATIONS for d in departments}
 
@@ -154,7 +168,8 @@ def build(company_id, today=None):
             DyeBatch.organization_id == company_id, DyeBatch.status == "dyeing"
         )
     ).scalar()
-    stations["dyeing"].figure, stations["dyeing"].note = str(dyeing), "batches in the vessels now"
+    stations["dyeing"].figure = str(dyeing)
+    stations["dyeing"].note = f"{'batch' if dyeing == 1 else 'batches'} in the vessels now"
     stations["finishing"].figure = f"{stations['finishing'].running}"
     stations["finishing"].note = "machines running"
     cut_waiting = _sum(
@@ -214,6 +229,19 @@ def build(company_id, today=None):
         )
     )
     stations["shipped"].figure, stations["shipped"].note = _f(shipped), "pieces shipped this week"
+
+    when = "today" if latest == today else f"on {latest:%a}" if latest else ""
+    for key, unit in {
+        "yarn": "in stock",
+        "knitting": "knitted",
+        "dyeing": "batch" if dyeing == 1 else "batches",
+        "finishing": "machine on" if stations["finishing"].running == 1 else "machines on",
+        "cutting": "cut, waiting",
+        "sewing": f"pieces {when}".strip(),
+        "packing": "pieces to pack",
+        "shipped": "shipped this week",
+    }.items():
+        stations[key].unit = unit
 
     # Station state: an alert, a busy department, or quiet.
     alert_departments = set(
@@ -282,7 +310,7 @@ def build(company_id, today=None):
             "knitting",
             "dyeing",
             f"{_f(waiting_rolls)} kg",
-            "greige rolls waiting",
+            "undyed rolls waiting",
             waiting_rolls > 0,
         ),
         Flow("dyeing", "finishing", f"{dyeing}", "batches dyeing", dyeing > 0),
@@ -300,13 +328,85 @@ def build(company_id, today=None):
     return [stations[key] for key, _, _ in STATIONS], flows, latest
 
 
+def problems(company_id):
+    """{station key: [short text, tone, kind]}: the one thing wrong in a building, if anything is.
+
+    Taken from the open alerts (conditions that are still true), so the map never says more
+    than the alert list does. Two counts come from the floor itself, so they match the pages
+    they lead to: lines behind plan over the whole day (Floor) and stopped machines (Machines).
+    """
+    rows = db.session.execute(
+        select(
+            FactoryAlert.kind,
+            FactoryAlert.severity,
+            WorkCenter.id,
+            WorkCenter.name,
+            WorkCenter.department,
+        )
+        .outerjoin(
+            WorkCenter,
+            (WorkCenter.id == FactoryAlert.work_center_id)
+            & (WorkCenter.organization_id == FactoryAlert.organization_id),
+        )
+        .where(
+            FactoryAlert.organization_id == company_id,
+            FactoryAlert.status != "resolved",
+            FactoryAlert.cleared_at.is_(None),
+        )
+    ).all()
+    department_of = {d: key for key, _, departments in STATIONS for d in departments}
+    places = {"order_late": "shipped", "relaxation_breach": "cutting"}
+    found, urgent = {}, set()
+    for kind, severity, line_id, line, department in rows:
+        station = places.get(kind) or department_of.get(department)
+        if station is None or kind not in PROBLEM_TEXT or kind == "efficiency_low":
+            continue
+        if kind == "machine_down":
+            if severity == "critical":
+                urgent.add(station)
+            continue
+        found.setdefault((station, kind), []).append((severity, line_id, line))
+    # Every stopped machine counts, as on the Machines page, not only those with an alert.
+    for department, machine_id in db.session.execute(
+        select(WorkCenter.department, Machine.id)
+        .join(
+            WorkCenter,
+            (WorkCenter.id == Machine.work_center_id)
+            & (WorkCenter.organization_id == Machine.organization_id),
+        )
+        .where(
+            Machine.organization_id == company_id,
+            Machine.status == "maintenance",
+            Machine.archived_at.is_(None),
+        )
+    ):
+        station = department_of.get(department)
+        if station:
+            severity = "critical" if station in urgent else "warning"
+            found.setdefault((station, "machine_down"), []).append((severity, machine_id, ""))
+    behind = shopfloor.lines_behind(company_id)
+    if behind:
+        found["sewing", "efficiency_low"] = [("warning", line.id, line.name) for line in behind]
+    best = {}
+    for (station, kind), alerts in found.items():
+        one, many = PROBLEM_TEXT[kind]
+        count = len({a[1] for a in alerts}) if kind in LINE_PROBLEMS else len(alerts)
+        text = one.format(line=alerts[0][2]) if count == 1 else many.format(n=count)
+        critical = any(a[0] == "critical" for a in alerts)
+        rank = (not critical, list(PROBLEM_TEXT).index(kind))
+        if station not in best or rank < best[station][0]:
+            best[station] = (rank, text, "bad" if critical else "wait", kind)
+    return {station: found for station, (_, *found) in best.items()}
+
+
 def as_json(stations, flows):
     return {
         "stations": [
             {
                 k: v
                 for k, v in asdict(s).items()
-                if k in ("key", "running", "idle", "down", "load", "figure", "note", "state")
+                if k
+                in ("key", "running", "idle", "down", "load", "figure", "unit", "note", "state")
             }
             for s in stations
         ],
@@ -352,6 +452,23 @@ def department_machines(company_id, departments):
 # ---------- The interactive sewing floor of one site ----------
 
 MAX_BOXES = 40
+MAX_BUFFER = 20  # boxes drawn at cutting; the rest are counted
+MAX_WAITING = 1000
+
+
+def _for_these_lines(waiting, orders, targets):
+    """The cut bundles these lines can sew, a few of each order, and how many more there are.
+
+    A site sewing none of the waiting styles still sees them, so nothing looks lost.
+    """
+    styles = {target[1].id for target in targets.values() if target[1]}
+    fits = [b for b in waiting if orders[b.production_order_id].style_id in styles] or waiting
+    by_order = {}
+    for bundle in fits:
+        by_order.setdefault(bundle.production_order_id, []).append(bundle)
+    share = max(1, MAX_BUFFER // len(by_order)) if by_order else 0
+    shown = [bundle for bundles in by_order.values() for bundle in bundles[:share]]
+    return shown, len(fits) - len(shown)
 
 
 def sites_with_lines(company_id):
@@ -375,7 +492,7 @@ def floor(company_id, site_id, today=None):
     """Lines of one site with the bundles on them, and the cutting buffer waiting to be issued."""
     from app.models.factory import ProductionOrder
 
-    today = today or date.today()
+    today = today or local_today()
     lines = db.session.scalars(
         select(WorkCenter)
         .where(
@@ -415,7 +532,7 @@ def floor(company_id, site_id, today=None):
         select(CutBundle)
         .where(CutBundle.organization_id == company_id, CutBundle.status == "cut")
         .order_by(CutBundle.created_at, CutBundle.bundle_number)
-        .limit(MAX_BOXES)
+        .limit(MAX_WAITING)
     ).all()
     orders = (
         {
@@ -437,6 +554,7 @@ def floor(company_id, site_id, today=None):
     )
     figures = shopfloor.floor(company_id, latest, ids) if latest and ids else {}
     targets = shopfloor.line_targets(company_id, lines) if lines else {}
+    buffer, more = _for_these_lines(buffer, orders, targets)
     badges = clients.order_badges(company_id, orders.values())
     style_codes = dict(
         db.session.execute(
@@ -458,6 +576,7 @@ def floor(company_id, site_id, today=None):
             "order": order.reference if order else "",
             "style": style_codes.get(order.style_id, "") if order else "",
             "colour": order.colour if order else "",
+            "style_id": str(order.style_id) if order else "",
             "size": bundle.size,
             "pieces": bundle.pieces,
             "version": bundle.version,
@@ -471,7 +590,9 @@ def floor(company_id, site_id, today=None):
     for line in lines:
         counts = status.get(line.id, {})
         day = figures.get(line.id)
-        style = targets.get(line.id, (None, None))[1]
+        _, style, per_hour, planned, _ = targets.get(line.id, (None, None, None, None, None))
+        minutes = sum(row.minutes for _, row, _ in day.hours) if day else 0
+        waiting = sum(b.pieces for b in on_line.get(line.id, []))
         result.append(
             {
                 "id": str(line.id),
@@ -481,16 +602,22 @@ def floor(company_id, site_id, today=None):
                 "idle": counts.get("idle", 0),
                 "down": counts.get("maintenance", 0),
                 "style": style.code if style else "",
+                "style_id": str(style.id) if style else "",
                 "good": day.good if day else 0,
+                # Pieces the plan expected for the hours recorded so far.
+                "plan": round(per_hour * minutes / 60) if per_hour and minutes else None,
+                "behind": bool(day and shopfloor.is_behind(day, planned)),
+                "hours_left": round(float(waiting / per_hour), 1) if per_hour else None,
                 "efficiency": round(float(day.efficiency), 1)
                 if day and day.efficiency is not None
                 else None,
-                "pieces_on_line": sum(b.pieces for b in on_line.get(line.id, [])),
+                "pieces_on_line": waiting,
                 "bundles": [box(b) for b in on_line.get(line.id, [])[:MAX_BOXES]],
             }
         )
     return {
         "lines": result,
         "buffer": [box(b) for b in buffer],
+        "buffer_more": more,
         "day": latest.isoformat() if latest else None,
     }

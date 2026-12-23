@@ -10,8 +10,8 @@
 </div>
 <dl class="facts">
   <div><dt>Breakdowns, {{ window }} days</dt><dd>{{ stats.breakdowns if stats else 0 }}</dd></div>
-  <div><dt>MTBF</dt><dd>{% if stats %}{{ '%.0f'|format(stats.mtbf / 24) }}<small class="fine-print"> days</small>{% else %}—{% endif %}</dd></div>
-  <div><dt>MTTR</dt><dd>{% if stats and stats.mttr is not none %}{{ '%.1f'|format(stats.mttr) }}<small class="fine-print"> h</small>{% else %}—{% endif %}</dd></div>
+  <div><dt>Runs between breakdowns</dt><dd>{% if stats %}{{ '%.0f'|format(stats.mtbf / 24) }}<small class="fine-print"> days</small>{% else %}—{% endif %}</dd></div>
+  <div><dt>Time to repair</dt><dd>{% if stats and stats.mttr is not none %}{{ '%.1f'|format(stats.mttr) }}<small class="fine-print"> h</small>{% else %}—{% endif %}</dd></div>
   <div><dt>Next preventive</dt><dd>{% if due %}{% set d = due[0] %}{{ d.due_on.strftime('%d %b') }}{% if d.due_on < today %}<small class="fine-print"> · overdue</small>{% endif %}{% else %}—{% endif %}</dd></div>
 </dl>
 <div class="split">

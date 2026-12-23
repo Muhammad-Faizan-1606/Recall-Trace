@@ -53,7 +53,7 @@
 <section class="panel mt-4" aria-labelledby="orders-title">
   <h2 id="orders-title">Recent orders</h2>
   {% if orders %}
-  <ul class="plain-list">{% for order in orders %}<li><a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a> · {{ '{:,}'.format(order.quantity) }} pcs · {{ order.colour }} · ex-factory {{ order.ex_factory_on|day }} {{ order.status|tag }}</li>{% endfor %}</ul>
+  <ul class="plain-list">{% for order in orders %}<li><a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a> · {{ '{:,}'.format(order.quantity) }} pcs · {{ order.colour }} · ship date {{ order.ex_factory_on|day }} {{ order.status|tag }}</li>{% endfor %}</ul>
   {% else %}<p class="mb-0 fine-print">No orders for this client yet. Orders link to a client through the style's buyer.</p>{% endif %}
 </section>
 {% endif %}

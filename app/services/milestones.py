@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.clock import local_today
 from app.extensions import db
 from app.models.factory import (
     MILESTONE_ANCHORS,
@@ -38,7 +39,7 @@ OPEN = ("draft", "planned", "released")
 ANCHOR_NAMES = {
     "plan_start": "plan start",
     "sewing_start": "sewing start",
-    "ex_factory": "ex-factory",
+    "ex_factory": "ship date",
 }
 # A knitwear critical path; factories edit the days and owners.
 STANDARD = (
@@ -70,7 +71,7 @@ class Status:
     @property
     def days(self):
         """Days until due (negative when past due), or None."""
-        return None if self.due is None else (self.due - date.today()).days
+        return None if self.due is None else (self.due - local_today()).days
 
 
 def anchors(order, sewing_start):
@@ -104,7 +105,7 @@ def sewing_starts(company_id, order_ids):
 
 def statuses(company_id, orders, today=None):
     """{order id: [Status per template]} for the given orders."""
-    today = today or date.today()
+    today = today or local_today()
     rows = templates(company_id)
     ids = [o.id for o in orders]
     done = {}
@@ -143,7 +144,7 @@ def load_list(company_id, today=None, weeks=4):
 
     Overdue items are included first so nothing slips off the list.
     """
-    today = today or date.today()
+    today = today or local_today()
     end = today + timedelta(weeks=weeks)
     orders = open_orders(company_id)
     found = statuses(company_id, orders, today)
@@ -159,7 +160,7 @@ def load_list(company_id, today=None, weeks=4):
 
 def overdue(company_id, today=None):
     """[(order, Status)] for milestones past due and not completed, on open orders."""
-    today = today or date.today()
+    today = today or local_today()
     orders = open_orders(company_id)
     found = statuses(company_id, orders, today)
     return [
@@ -299,7 +300,7 @@ def add_standard(company_id):
 
 def complete(company_id, order_id, template_id, values, today=None):
     """Record that an order passed a milestone (on a date not in the future)."""
-    today = today or date.today()
+    today = today or local_today()
     require(company_id, PERMISSION)
 
     def action():
