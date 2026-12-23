@@ -14,7 +14,7 @@
 <div class="split">
   <div>
     <dl class="kv">
-      <dt>Order</dt><dd><a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a> · {{ order.colour }}</dd>
+      <dt>Order</dt><dd>{{ door(sees(company_id, 'planning'), url_for('planning.order', company_id=company_id, order_id=order.id), order.reference) }} · {{ order.colour }}</dd>
       <dt>Lay</dt><dd>{{ bundle.lay_number }}</dd>
       <dt>Fabric</dt><dd>{% if batch %}<a href="{{ url_for('shopfloor.batch', company_id=company_id, batch_id=batch.id) }}">Dye batch {{ batch.batch_number }}</a> · {{ batch.colour }}{% else %}Not recorded{% endif %}</dd>
       <dt>Cut</dt><dd>{{ bundle.created_at|when }}</dd>

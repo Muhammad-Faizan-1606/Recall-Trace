@@ -6,7 +6,7 @@
 <div class="record-head">
   <div>
     <h1>{{ line.name }} · {{ site.name if site }}</h1>
-    <p class="record-meta"><span>{{ line.code }}</span>{% if style %}<span>Running {{ style.code }} — {{ style.name }}</span><a href="{{ url_for('balancing.balance', company_id=company_id, balance_id=balance.id) }}">Line balance</a>{% else %}<span>No published balance</span>{% endif %}</p>
+    <p class="record-meta"><span>{{ line.code }}</span>{% if style %}<span>Running {{ style.code }} — {{ style.name }}</span>{{ door(sees(company_id, 'planning'), url_for('balancing.balance', company_id=company_id, balance_id=balance.id), 'Line balance') }}{% else %}<span>No published balance</span>{% endif %}</p>
   </div>
 </div>
 {{ day_nav('shopfloor.line_day', day, today, {'company_id': company_id, 'line_id': line.id}) }}

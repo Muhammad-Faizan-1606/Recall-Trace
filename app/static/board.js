@@ -261,7 +261,12 @@
   function dropOn(card, lane) {
     if (!lane || !lane.hasAttribute("data-lane")) return;
     var priority = lane.getAttribute("data-lane");
-    if (holds(lane, card.getAttribute("data-priority"))) { say("That order is already in this lane."); return; }
+    if (holds(lane, card.getAttribute("data-priority"))) {
+      say(card.classList.contains("is-late")
+        ? "It is already set to " + laneName(priority) + " and will still be late. Try an earlier lane, or more lines."
+        : "That order is already in this lane.");
+      return;
+    }
     preview(card, priority, card.getAttribute("data-lines"));
   }
   // Tap or click a card: choose the lane from buttons. The way to move an order on a phone,

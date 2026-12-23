@@ -10,6 +10,7 @@
   {% if b.late and planning %}<div class="page-actions"><a class="btn btn-primary btn-lg" href="{{ url_for('planning.board', company_id=company_id, fix=1) }}">Fix late orders</a></div>{% endif %}
 </div>
 
+<p class="just-now" data-resting hidden role="status"><strong>Live updates are resting</strong> <span>Nobody has used this screen for two hours. Move the mouse or tap to go on.</span></p>
 <p class="just-now" data-just-now hidden role="status"><span class="live-dot" aria-hidden="true"></span><strong>Just now</strong> <span data-just-text></span> <a data-just-link hidden></a></p>
 <ul class="big-three" aria-label="The factory in three numbers" data-pulse="{{ url_for('insights.pulse', company_id=company_id) }}" data-total="{{ '%.2f'|format(b.period.total) if b.period else 0 }}">
   <li><a href="{{ url_for('planning.board' if planning else 'insights.board', company_id=company_id) }}"><strong><span data-figure="on_time">{{ b.on_time }}</span><small> of <span data-figure="orders">{{ b.orders }}</span></small></strong><span>orders on time</span></a></li>

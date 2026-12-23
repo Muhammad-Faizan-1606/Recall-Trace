@@ -200,6 +200,15 @@ def section_name(endpoint=None, blueprint=None):
     return PAGES.get(endpoint or "") or SECTIONS.get(blueprint or "", "Workspace")
 
 
+def door(may_open, href, text, css=""):
+    """A link for someone who may open the page behind it, and the same words as text if not."""
+    if not may_open:
+        return Markup("<span>{}</span>").format(text)
+    if css:
+        return Markup('<a class="{}" href="{}">{}</a>').format(css, href, text)
+    return Markup('<a href="{}">{}</a>').format(href, text)
+
+
 def register(app):
     app.add_template_filter(quantity_text, "qty")
     app.add_template_filter(status_tag, "tag")
@@ -210,5 +219,6 @@ def register(app):
     app.add_template_filter(level_step, "level")
     urdu.register(app)
     app.add_template_global(meter, "meter")
+    app.add_template_global(door, "door")
     app.add_template_global(lambda: local_now().tzname(), "local_zone_name")
     app.add_template_global(section_name, "section_for")

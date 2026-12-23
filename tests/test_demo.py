@@ -1,10 +1,10 @@
 """Running a demonstration: live figures on Today, the story's people, and starting over."""
 
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 
 from conftest import csrf, login
-from sqlalchemy import select
+from sqlalchemy import func, select
 from test_balancing import line  # noqa: F401  (fixture: one sewing line with a bulletin)
 from test_factory import grant
 from test_shopfloor import floor, hour_values, mill  # noqa: F401
@@ -61,6 +61,65 @@ def test_the_demo_page_exists_only_in_the_demo_factory(mill, client):  # noqa: F
         assert answer.status_code == 404, path
 
 
+def test_an_unlikely_number_is_asked_about_once(mill, client):  # noqa: F811
+    base = f"/companies/{mill.company_id}/factory"
+    login(client)
+    page = client.get(f"{base}/record/{mill.center.id}/hour")
+    day = date.today().isoformat()
+    values = {
+        "csrf_token": csrf(page),
+        "version": "0",
+        "after": "hour",
+        **hour_values(mill.order, day=day, good=99999, rejects=4000),
+    }
+    asked = client.post(f"{base}/floor/{mill.center.id}/output", data=values)
+    assert asked.status_code == 200 and "Is this right?" in asked.text
+    assert "99,999" in asked.text and "4,000" in asked.text
+    assert db.session.scalar(select(func.count(OutputLog.id))) == 0
+    # Nothing typed is lost: the page carries every value to the second save.
+    kept = dict(re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', asked.text))
+    assert kept["good_pieces"] == "99999" and kept["production_order_id"] == str(mill.order.id)
+    client.set_cookie("recalltrace-language", "ur")
+    assert (
+        "کیا یہ ٹھیک ہے؟" in client.post(f"{base}/floor/{mill.center.id}/output", data=values).text
+    )
+    client.delete_cookie("recalltrace-language")
+    client.post(f"{base}/floor/{mill.center.id}/output", data={**values, **kept, "sure": "1"})
+    row = db.session.scalar(select(OutputLog))
+    assert row.good_pieces == 99999
+    # Correcting an hour asks the same question; an ordinary number is saved at once.
+    change = {**values, "good_pieces": "88888"}
+    asked = client.post(f"{base}/floor/output/{row.id}", data=change)
+    assert "Is this right?" in asked.text
+    client.post(
+        f"{base}/floor/output/{row.id}",
+        data={**values, "good_pieces": "40", "rejects": "2", "note": "Slip"},
+    )
+    assert db.session.scalar(select(func.count(OutputLog.id))) == 2
+
+
+HREF = re.compile(r'<a\b[^>]*?href="(/companies/[^"#]+)')
+
+
+def refused_links(client, start):
+    """Every page a person can reach by links alone that then refuses them."""
+    seen, queue, refused = set(), [start], set()
+    while queue:
+        url = queue.pop()
+        answer = client.get(url)
+        if answer.status_code >= 400:
+            refused.add(url)
+        if answer.status_code != 200 or answer.mimetype != "text/html":
+            continue
+        for link in HREF.findall(answer.text):
+            link = link.replace("&amp;", "&")
+            kind = re.sub(r"=[^&]*", "=", re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27}", "ID", link))
+            if kind not in seen:
+                seen.add(kind)
+                queue.append(link)
+    return refused
+
+
 def test_people_and_starting_over(mill, client):  # noqa: F811
     company_id = mill.company_id
     company = db.session.get(Organization, company_id)
@@ -102,7 +161,12 @@ def test_people_and_starting_over(mill, client):  # noqa: F811
     old = db.session.get(Organization, company_id)
     assert old.status == "archived" and old.archived_at
     assert db.session.scalar(select(WorkCenter.id).where(WorkCenter.organization_id == company_id))
-    assert client.get(f"/companies/{company_id}/home").status_code == 404
+    # A screen still open on the old one follows; so does the owner's page that asks for news.
+    for path in ("home", "factory/pulse.json", "factory/planning"):
+        moved = client.get(
+            f"/companies/{company_id}/{path}", headers={"Accept": "application/json"}
+        )
+        assert moved.status_code == 303 and str(fresh.id) in moved.headers["Location"], path
     assert db.session.scalar(
         select(PlanBaseline.id).where(PlanBaseline.organization_id == fresh.id)
     )
@@ -141,8 +205,25 @@ def test_people_and_starting_over(mill, client):  # noqa: F811
     assert "Alerts about machines" in page.text and "machine down" in page.text
     assert "order late" not in page.text
     assert client.get(f"/companies/{fresh.id}/factory/alerts?about=other").status_code == 404
+    # Links never lead anyone to a page that then refuses them.
+    for name in ("imran", "nadia", "sana", "bilal"):
+        client.post("/logout", data={"csrf_token": csrf(client.get(f"/companies/{fresh.id}/home"))})
+        landed = sign_in(client, f"{name}@lahoreknit.test")
+        assert refused_links(client, landed.headers["Location"]) == set(), name
     # Nobody in the story can manage access or start the demo over.
     assert client.get(f"/companies/{fresh.id}/demo").status_code == 403
+    # Someone who does not belong to the new factory is not told that one replaced the old.
+    bilal = db.session.scalar(
+        select(Membership)
+        .join(User, User.id == Membership.user_id)
+        .where(Membership.organization_id == fresh.id, User.email == "bilal@lahoreknit.test")
+    )
+    assert client.get(f"/companies/{company_id}/home").status_code == 303
+    bilal.archived_at = datetime.now(UTC)
+    db.session.commit()
+    assert client.get(f"/companies/{company_id}/home").status_code == 404
+    bilal.archived_at = None
+    db.session.commit()
     people = {u.id for u in demo.people_accounts().values()}
     assert people <= set(
         db.session.scalars(select(Membership.user_id).where(Membership.organization_id == fresh.id))

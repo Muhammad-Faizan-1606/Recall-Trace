@@ -13,7 +13,7 @@
     <li class="pipe-stop stage-{{ s.key }}{{ ' is-busy' if s.count }}">
       <div class="pipe-station">{{ iso_box() }}<strong>{{ s.name }}</strong><span class="pipe-count">{{ s.count }}</span></div>
       <ul class="pipe-tokens" aria-label="{{ s.name }}: {{ s.count }} orders">
-        {% for t in s.tokens %}<li><a class="pipe-token{{ ' is-late' if t.late }}" href="{{ url_for('planning.order', company_id=company_id, order_id=t.order.id) }}" title="{{ (t.badge.name ~ ' · ') if t.badge }}{{ t.order.reference }} · {{ t.style }} · {{ '{:,}'.format(t.order.quantity) }} pcs{{ ' · late' if t.late }}">{{ client_mark(t.badge, company_id, 18) if t.badge }}<span>{{ t.order.reference }}</span></a></li>{% endfor %}
+        {% for t in s.tokens %}<li>{% set tag = 'a' if sees(company_id, 'planning') else 'span' %}<{{ tag }} class="pipe-token{{ ' is-late' if t.late }}"{% if tag == 'a' %} href="{{ url_for('planning.order', company_id=company_id, order_id=t.order.id) }}"{% endif %} title="{{ (t.badge.name ~ ' · ') if t.badge }}{{ t.order.reference }} · {{ t.style }} · {{ '{:,}'.format(t.order.quantity) }} pcs{{ ' · late' if t.late }}">{{ client_mark(t.badge, company_id, 18) if t.badge }}<span>{{ t.order.reference }}</span></{{ tag }}></li>{% endfor %}
         {% if s.more %}<li class="pipe-more">+{{ s.more }} more</li>{% endif %}
       </ul>
     </li>

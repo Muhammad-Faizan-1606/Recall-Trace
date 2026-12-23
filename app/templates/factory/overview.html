@@ -8,8 +8,8 @@
     <p>What every site and department can produce today ({{ today.strftime('%A %d %B') }}), calculated live from the machine register, shift patterns and holidays.</p>
   </div>
   <div class="page-actions">
-    <a class="btn btn-outline-secondary" href="{{ url_for('factory.setup', company_id=company_id) }}">Factory setup</a>
-    {% if can_manage %}<a class="btn btn-primary" href="{{ url_for('factory.create', company_id=company_id, resource='machines') }}">{{ icon('plus') }}Register machine</a>{% endif %}
+    {% if sees(company_id, 'setup') %}<a class="btn btn-outline-secondary" href="{{ url_for('factory.setup', company_id=company_id) }}">Factory setup</a>{% endif %}
+    {% if shows(company_id, 'factory.manage') %}<a class="btn btn-primary" href="{{ url_for('factory.create', company_id=company_id, resource='machines') }}">{{ icon('plus') }}Register machine</a>{% endif %}
   </div>
 </div>
 {{ capacity_tanks(tanks) }}
@@ -28,7 +28,7 @@
     <p class="feature-label">Set up your factory</p>
     <h2 id="start-title">Model your sites, departments and machines</h2>
     <p>Start with a shift pattern, then add a work centre for each department at each site, then register the machines in it. Capacity appears here as soon as a machine is registered.</p>
-    {% if can_manage %}<div class="page-actions"><a class="btn btn-primary" href="{{ url_for('factory.setup', company_id=company_id) }}">Open factory setup</a></div>{% endif %}
+    {% if shows(company_id, 'factory.manage') %}<div class="page-actions"><a class="btn btn-primary" href="{{ url_for('factory.setup', company_id=company_id) }}">Open factory setup</a></div>{% endif %}
   </div>
 </section>
 {% else %}
