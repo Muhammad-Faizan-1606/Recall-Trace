@@ -11,10 +11,11 @@ summary audit event. That is quicker over a remote database than one locked tran
 per row, and it is safe because the company is new and private to the seeding owner.
 """
 
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.clock import local_today
 from app.extensions import db
@@ -166,12 +167,13 @@ def _owner_membership(organization, user):
     return member
 
 
-def ensure_company(user):
+def ensure_company(user, slug=None):
     """The demo company with `user` as its owner; returns (organization, membership, created)."""
-    organization = db.session.scalar(select(Organization).where(Organization.slug == SLUG))
+    slug = slug or SLUG
+    organization = db.session.scalar(select(Organization).where(Organization.slug == slug))
     created = organization is None
     if created:
-        organization = Organization(name=NAME, slug=SLUG)
+        organization = Organization(name=NAME, slug=slug)
         db.session.add(organization)
         db.session.flush()
     member = _owner_membership(organization, user)
@@ -1717,6 +1719,7 @@ def seed_quality(organization, member, today=None):
         )
     }
     checks = defects_total = 0
+    found_defects = []
     for log in logs:
         code = codes.get(log.work_center_id, "")
         rate = QUALITY_FORM.get(code, 3 + (log.hour + len(code)) % 3)
@@ -1742,6 +1745,7 @@ def seed_quality(organization, member, today=None):
             if len({(c, o.id if o else None) for c, o, _ in rows}) != len(rows):
                 rows = rows[:1]
             check = LineQualityCheck(
+                id=uuid.uuid4(),  # known now, so every row goes in with one flush
                 organization_id=company_id,
                 work_center_id=log.work_center_id,
                 production_order_id=log.production_order_id,
@@ -1755,9 +1759,8 @@ def seed_quality(organization, member, today=None):
                 recorded_at=log.recorded_at,
             )
             db.session.add(check)
-            db.session.flush()
             for defect_code, op, count in rows:
-                db.session.add(
+                found_defects.append(
                     LineCheckDefect(
                         organization_id=company_id,
                         check_id=check.id,
@@ -1768,6 +1771,8 @@ def seed_quality(organization, member, today=None):
                 )
             checks += 1
             defects_total += check.defects
+    db.session.flush()
+    db.session.add_all(found_defects)
     db.session.flush()
     audit(company_id, "factory.demo_quality_seeded", "line_quality_checks", None, {"count": checks})
     return [f"Line quality: {checks} fictional checks with {defects_total} defects recorded."]
@@ -1789,14 +1794,35 @@ YARN_USED = ("BCD", "ACB", "CAD", "ADB", "DBC", "CBD", "ACA", "BDC")
 NOT_PACKED, NOT_SHIPPED = (2, 7), (5,)
 
 
+def _running(company_id):
+    from app.models.factory import ProductionOrder
+
+    return demo_batch_orders(
+        db.session.scalars(
+            select(ProductionOrder).where(
+                ProductionOrder.organization_id == company_id, ProductionOrder.status == "released"
+            )
+        ).all()
+    )
+
+
 def seed_trace(organization, member):
-    """Receive yarn, record it on rolls, post fabric, lays and packing, ship one carton lot and
+    """Receive yarn, record it on rolls, post fabric, lays and packing, ship carton lots and
     open a draft investigation on a yarn lot, all through the ordinary posting services."""
-    from app.models.factory import DyeBatch, KnitRoll, ProductionOrder, Style
+    report = trace_yarn(organization)
+    if not report:
+        return []
+    for index in range(len(YARN_USED)):
+        report += trace_order(organization, index)
+    return report + trace_case(organization)
+
+
+def trace_yarn(organization):
+    """The yarn received, on the rolls it was knitted into, and the fabric posted from it."""
+    from app.models.factory import DyeBatch, KnitRoll
     from app.models.master import Lot, Partner, PartnerRoleAssignment
-    from app.services import factory_trace, recall
+    from app.services import factory_trace
     from app.services import operations as op
-    from app.services.business import DomainError
 
     company_id = organization.id
     if db.session.scalar(
@@ -1872,13 +1898,7 @@ def seed_trace(organization, member):
     op.post_document(company_id, "receipts", receipt.id, "demo-yarn-receipt")
     report.append(f"Yarn: {len(lots)} lots received from the fictional spinner into factory WIP.")
 
-    running = demo_batch_orders(
-        db.session.scalars(
-            select(ProductionOrder).where(
-                ProductionOrder.organization_id == company_id, ProductionOrder.status == "released"
-            )
-        ).all()
-    )
+    running = _running(company_id)
     batches = db.session.scalars(
         select(DyeBatch)
         .where(DyeBatch.organization_id == company_id)
@@ -1891,79 +1911,103 @@ def seed_trace(organization, member):
         yarn_of.update(
             {b.id: lots["ABCD".index(letter)].id for b, letter in zip(mine, used, strict=False)}
         )
-    for roll in db.session.scalars(select(KnitRoll).where(KnitRoll.organization_id == company_id)):
-        roll.yarn_lot_id = yarn_of.get(roll.dye_batch_id, lots[3].id)
+    rolls = update(KnitRoll).where(KnitRoll.organization_id == company_id)
+    db.session.execute(rolls.values(yarn_lot_id=lots[3].id))
+    for batch_id, lot_id in yarn_of.items():
+        db.session.execute(
+            rolls.where(KnitRoll.dye_batch_id == batch_id).values(yarn_lot_id=lot_id)
+        )
     db.session.commit()
 
     posted = [factory_trace.post_batch(company_id, b.id) for b in batches if b.status == "passed"]
     report.append(f"Fabric: {len(posted)} lots posted from passed dye batches.")
-    shipped = []
-    for index, order in enumerate(running):
-        try:
-            factory_trace.post_lays(company_id, order.id)
-            if index in NOT_PACKED:
-                continue
-            garment_lot = factory_trace.post_packing(company_id, order.id)
-        except DomainError as exc:
-            db.session.rollback()
-            report.append(f"{order.reference}: {exc}")
-            continue
-        if index in NOT_SHIPPED:
-            continue
-        pieces = int(factory_trace.on_hand(company_id, garment_lot.id, master.location.id))
-        style = db.session.get(Style, order.style_id)
-        sale = op.create_document(
-            company_id,
-            "sales-orders",
-            {
-                "reference": f"SO-{order.reference}",
-                "customer_id": style.buyer_id,
-                "destination": "Buyer distribution centre (fictional)",
-            },
-        )
-        sale_line = op.add_line(
-            company_id,
-            "sales-orders",
-            sale.id,
-            {"variant_id": garment_lot.variant_id, "quantity": str(pieces)},
-        )
-        op.post_document(company_id, "sales-orders", sale.id, f"demo-so-{order.reference}")
-        shipment = op.create_document(
-            company_id,
-            "shipments",
-            {
-                "reference": f"SH-{order.reference}-1",
-                "sales_order_id": sale.id,
-                "warehouse_id": master.warehouse.id,
-                "tracking_reference": f"CTN-{order.reference}-001..{max(1, pieces // 40):03d}",
-            },
-        )
-        op.add_line(
-            company_id,
-            "shipments",
-            shipment.id,
-            {
-                "sales_order_line_id": sale_line.id,
-                "lot_id": garment_lot.id,
-                "source_location_id": master.location.id,
-                "quantity": str(pieces),
-            },
-        )
-        op.post_document(company_id, "shipments", shipment.id, f"demo-ship-{order.reference}")
-        shipped.append(pieces)
-    if shipped:
-        report.append(f"Shipments: {len(shipped)} dispatched, {sum(shipped):,} garments.")
-        case = recall.save_case(
-            company_id,
-            "RC-YARN-2611-A",
-            "Yarn lot YRN-2611-A: spinner reports a failed restricted-substance test (fictional)",
-            "The fictional spinner flagged lot SSM-77A1. Trace which fabric, garments and "
-            "shipments contain it before deciding on any action.",
-            "high",
-        )
-        recall.source(company_id, case.id, lots[0].id, "Reported by the spinner")
-        report.append("Draft investigation RC-YARN-2611-A opened on yarn lot YRN-2611-A.")
     return report
+
+
+def trace_order(organization, index):
+    """One running order from cut lays to its shipment, as far as the demo takes that order."""
+    from app.models.factory import Style
+    from app.services import factory_trace
+    from app.services import operations as op
+    from app.services.business import DomainError
+
+    company_id = organization.id
+    running = _running(company_id)
+    if index >= len(running):
+        return []
+    order, master = running[index], factory_trace.ensure_master(company_id)
+    try:
+        factory_trace.post_lays(company_id, order.id)
+        if index in NOT_PACKED:
+            return []
+        garment_lot = factory_trace.post_packing(company_id, order.id)
+    except DomainError as exc:
+        db.session.rollback()
+        return [f"{order.reference}: {exc}"]
+    if index in NOT_SHIPPED:
+        return []
+    pieces = int(factory_trace.on_hand(company_id, garment_lot.id, master.location.id))
+    style = db.session.get(Style, order.style_id)
+    sale = op.create_document(
+        company_id,
+        "sales-orders",
+        {
+            "reference": f"SO-{order.reference}",
+            "customer_id": style.buyer_id,
+            "destination": "Buyer distribution centre (fictional)",
+        },
+    )
+    sale_line = op.add_line(
+        company_id,
+        "sales-orders",
+        sale.id,
+        {"variant_id": garment_lot.variant_id, "quantity": str(pieces)},
+    )
+    op.post_document(company_id, "sales-orders", sale.id, f"demo-so-{order.reference}")
+    shipment = op.create_document(
+        company_id,
+        "shipments",
+        {
+            "reference": f"SH-{order.reference}-1",
+            "sales_order_id": sale.id,
+            "warehouse_id": master.warehouse.id,
+            "tracking_reference": f"CTN-{order.reference}-001..{max(1, pieces // 40):03d}",
+        },
+    )
+    op.add_line(
+        company_id,
+        "shipments",
+        shipment.id,
+        {
+            "sales_order_line_id": sale_line.id,
+            "lot_id": garment_lot.id,
+            "source_location_id": master.location.id,
+            "quantity": str(pieces),
+        },
+    )
+    op.post_document(company_id, "shipments", shipment.id, f"demo-ship-{order.reference}")
+    return [f"{order.reference}: {pieces:,} garments shipped."]
+
+
+def trace_case(organization):
+    """A draft investigation on the first yarn lot."""
+    from app.models.master import Lot
+    from app.services import recall
+
+    company_id = organization.id
+    lot_id = db.session.scalar(
+        select(Lot.id).where(Lot.organization_id == company_id, Lot.lot_code == YARN_LOTS[0][0])
+    )
+    case = recall.save_case(
+        company_id,
+        "RC-YARN-2611-A",
+        "Yarn lot YRN-2611-A: spinner reports a failed restricted-substance test (fictional)",
+        "The fictional spinner flagged lot SSM-77A1. Trace which fabric, garments and "
+        "shipments contain it before deciding on any action.",
+        "high",
+    )
+    recall.source(company_id, case.id, lot_id, "Reported by the spinner")
+    return ["Draft investigation RC-YARN-2611-A opened on yarn lot YRN-2611-A."]
 
 
 # ---------- Clients: badges and simple drawn logos for the fictional buyers ----------

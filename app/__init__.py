@@ -259,6 +259,7 @@ def create_app(config=None):
     from app.blueprints.account_recovery import bp as recovery_bp
     from app.blueprints.auth import bp as auth_bp
     from app.blueprints.catalog import bp as catalog_bp
+    from app.blueprints.demo import bp as demo_bp
     from app.blueprints.language import bp as language_bp
     from app.blueprints.sessions import bp as sessions_bp
 
@@ -268,6 +269,7 @@ def create_app(config=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(catalog_bp)
     app.register_blueprint(language_bp)
+    app.register_blueprint(demo_bp)
     from app.blueprints.overview import bp as overview_bp
 
     app.register_blueprint(overview_bp)

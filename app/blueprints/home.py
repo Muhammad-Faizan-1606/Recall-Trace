@@ -8,6 +8,7 @@ from flask_wtf import FlaskForm
 from sqlalchemy import func, select
 
 from app import urdu
+from app.blueprints import record
 from app.extensions import db, limiter
 from app.models import Membership, MembershipRole, Organization, Role, User
 from app.models.factory import FactoryAlert
@@ -194,17 +195,22 @@ def index(company_id):
         for need, title, about, icon, endpoint, args in TILES
         if set(need) & codes
     ]
+    line = record.last_line(company_id) if "factory.record" in codes else None
     alerts = 0
-    if "factory.read" in codes:
-        alerts = db.session.scalar(
-            select(func.count(FactoryAlert.id)).where(
-                FactoryAlert.organization_id == company_id, FactoryAlert.status != "resolved"
-            )
+    # Someone who records at a line sees that line's problems, not the whole factory's.
+    if "factory.read" in codes and (line or "factory.record" not in codes):
+        query = select(func.count(FactoryAlert.id)).where(
+            FactoryAlert.organization_id == company_id, FactoryAlert.status != "resolved"
         )
+        if line:
+            query = query.where(FactoryAlert.work_center_id == line.id)
+        alerts = db.session.scalar(query)
     return render_template(
         "home.html",
         tiles=tiles,
         alerts=alerts,
+        line=line,
+        records="factory.record" in codes,
         roles=[jobroles.ROLE_INFO[preview][0]] if preview else role_names(company_id, member.id),
         first_name=(current_user.display_name or "").split(" ")[0],
         **shared,

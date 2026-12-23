@@ -257,6 +257,41 @@ def periods(company_id, windows, priced):
     return found
 
 
+@dataclass
+class Recorded:
+    """The newest entry from the floor, said in one sentence."""
+
+    row: object
+    text: str
+    order_id: object = None
+    trouble: bool = False  # rejects, defects or a stop
+
+
+def last_recorded(company_id):
+    newest = [
+        db.session.scalar(
+            select(model)
+            .where(model.organization_id == company_id)
+            .order_by(model.recorded_at.desc(), model.id)
+            .limit(1)
+        )
+        for model in (OutputLog, DowntimeEvent, LineQualityCheck)
+    ]
+    newest = [row for row in newest if row is not None]
+    if not newest:
+        return None
+    row = max(newest, key=lambda found: found.recorded_at)
+    line = db.session.get(WorkCenter, row.work_center_id).name
+    if isinstance(row, DowntimeEvent):
+        reason = db.session.get(DowntimeReason, row.reason_id).name
+        return Recorded(row, f"{line} stopped for {row.minutes} minutes: {reason}", trouble=True)
+    if isinstance(row, LineQualityCheck):
+        text = f"{line}: {row.defects} defects in {row.pieces_checked} pieces checked"
+        return Recorded(row, text, row.production_order_id, bool(row.defects))
+    text = f"{line} recorded hour {row.hour}: {row.good_pieces:,} good, {row.rejects:,} rejected"
+    return Recorded(row, text, row.production_order_id, bool(row.rejects))
+
+
 def late_orders(company_id):
     """[(order, days late)] for open orders planned to finish after its ship date, worst first."""
     orders = db.session.scalars(

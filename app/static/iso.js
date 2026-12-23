@@ -138,8 +138,9 @@
       b.figure.setAttribute("x", (left + 12).toFixed(1));
       b.label.setAttribute("transform", "translate(" + b.top[0].toFixed(1) + " " + b.top[1].toFixed(1) + ") scale(" + size.toFixed(3) + ")");
       if (!b.pin) return;
-      // The pin sits on the open ground below the front row, and above the label in the back row.
-      var spot = b.below ? [b.front[0], b.front[1] + 24 * size] : [b.top[0], b.top[1] - (tall + 32) * size];
+      // The pin belongs to its own building and never covers a neighbour's label: on the open
+      // ground in front of the front row, and against the foot of the wall in the back row.
+      var spot = [b.front[0], b.front[1] + (b.below ? 24 : -14) * size];
       var least = home[0] + b.pinHalf * size + 6; // never off the left edge of the drawing
       b.pin.setAttribute("transform", "translate(" + Math.max(least, spot[0]).toFixed(1) + " " + spot[1].toFixed(1) + ") scale(" + size.toFixed(3) + ")");
     });
@@ -375,6 +376,11 @@
   refreshScene();
   window.setInterval(refreshScene, REFRESH_MS);
   window.addEventListener("factory:changed", refreshScene);
+  // Something was just recorded there (static/today.js): the building lifts and rings once.
+  window.addEventListener("factory:fresh", function (event) {
+    var b = buildings[event.detail]; if (!b) return;
+    b.group.classList.remove("is-fresh"); void b.group.getBoundingClientRect(); b.group.classList.add("is-fresh");
+  });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshScene(); });
   window.requestAnimationFrame(frame);
 })();

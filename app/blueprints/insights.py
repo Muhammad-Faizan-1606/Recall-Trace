@@ -21,8 +21,8 @@ from app.models.factory import (
 )
 from app.policies import allowed, require
 from app.services import alerts, dashboard, factorymap, jobroles, value
-from app.services.business import DomainError
-from app.services.jobroles import ALERT_ACTORS, require_any
+from app.services.business import DomainError, scoped
+from app.services.jobroles import ALERT_ACTORS, require_any, require_costs
 
 bp = Blueprint("insights", __name__, url_prefix="/companies/<uuid:company_id>/factory")
 
@@ -74,6 +74,10 @@ def listing(company_id):
     if show not in ("open", "resolved"):
         abort(404)
     query = select(FactoryAlert).where(FactoryAlert.organization_id == company_id)
+    line = None
+    if request.args.get("line"):  # one line's alerts, from the home page of who works there
+        line = scoped(WorkCenter, company_id, request.args["line"])
+        query = query.where(FactoryAlert.work_center_id == line.id)
     if show == "open":
         rows = db.session.scalars(query.where(FactoryAlert.status != "resolved")).all()
         rows.sort(
@@ -98,6 +102,7 @@ def listing(company_id):
     return render_template(
         "factory/alerts.html",
         rows=rows,
+        line=line,
         show=show,
         counts=alerts.open_counts(company_id),
         lines=names(company_id, WorkCenter, [a.work_center_id for a in rows], "code"),
@@ -273,6 +278,40 @@ def map_data(company_id):
         key: {"text": text, "tone": tone, "href": problem_href(company_id, key, kind)}
         for key, (text, tone, kind) in factorymap.problems(company_id).items()
     }
+    response = jsonify(data)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.get("/pulse.json")
+@login_required
+def pulse(company_id):
+    """What was recorded last, asked often by the open Today page (static/today.js).
+
+    `seen` is the entry the page already knows; nothing more is read until there is a new one.
+    """
+    require_costs(company_id)
+    last = value.last_recorded(company_id)
+    data = {"key": str(last.row.id) if last else ""}
+    if last and data["key"] != request.args.get("seen"):
+        brief = value.brief(company_id)
+        data |= {
+            "text": last.text,
+            "href": "",
+            "link": "",
+            "figures": {
+                "on_time": brief.on_time,
+                "orders": brief.orders,
+                "total": float(brief.period.total) if brief.period else 0,
+                "total_text": value.rupees(brief.period.total) if brief.period else "—",
+                "efficiency": round(brief.period.efficiency)
+                if brief.period and brief.period.efficiency is not None
+                else None,
+            },
+        }
+        if last.trouble and last.order_id and jobroles.sees(company_id, "lines"):
+            data["href"] = url_for("shopfloor.follow", company_id=company_id, order=last.order_id)
+            data["link"] = "Follow this order's yarn"
     response = jsonify(data)
     response.headers["Cache-Control"] = "no-store"
     return response

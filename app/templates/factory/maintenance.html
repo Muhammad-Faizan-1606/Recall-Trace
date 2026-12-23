@@ -5,7 +5,7 @@
 <div class="page-head">
   <div>
     <h1>{% if stopped %}{{ stopped|length }} machine{{ 's are' if stopped|length != 1 else ' is' }} stopped{% else %}Every machine is in service{% endif %}</h1>
-    <p>{% if stopped %}Longest stop first.{% else %}Nothing is waiting for a technician.{% endif %}</p>
+    <p>{% set nobody = stopped|selectattr("waiting")|list|length %}{% if nobody %}{{ nobody }} {{ "have" if nobody != 1 else "has" }} no technician yet. Start there.{% elif stopped %}Every one has a technician. Longest stop first.{% else %}Nothing is waiting for a technician.{% endif %}</p>
   </div>
   {% if can_record %}<div class="page-actions"><details class="report-drop"><summary class="btn {{ 'btn-outline-secondary' if stopped else 'btn-primary' }} btn-lg">Report a breakdown</summary>
     <form class="panel" method="post" action="{{ url_for('maintenance.breakdown', company_id=company_id) }}">
@@ -20,9 +20,9 @@
 </div>
 
 {% if stopped %}
-<ol class="stop-list" aria-label="Stopped machines, longest stop first">
+<ol class="stop-list" aria-label="Stopped machines">
   {% for row in stopped %}{% set m, t = row.machine, row.ticket %}{% set place = centers.get(m.work_center_id) %}
-  <li{% if t and t.status == 'open' %} class="is-waiting"{% endif %}>
+  <li{% if row.waiting %} class="is-waiting"{% endif %}>
     <span class="stop-time"><strong>{{ lasting(moment - row.since) if row.since else '—' }}</strong><small>stopped</small></span>
     <div class="stop-what"><strong>{{ t.description if t else 'No repair ticket yet' }}</strong><span><a href="{{ url_for('maintenance.machine', company_id=company_id, machine_id=m.id) }}">{{ m.asset_tag }}</a> · {{ place.name if place else '' }}{% if t %} · {{ 'technician working' if t.status == 'in_progress' else 'no technician yet' }}{% endif %}</span></div>
     {% if t and can_record %}

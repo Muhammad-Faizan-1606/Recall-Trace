@@ -3268,3 +3268,31 @@ span.mlight:hover { transform: none; }
 }
 @media (max-width: 360px) { .language-switch button { min-width: 0; padding: 0 .5rem; } }
 [data-theme="dark"] .language-switch button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+/* ---------- Today, live: what the floor has just recorded ---------- */
+.just-now { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; margin: 0 0 .75rem; padding: .625rem 1.125rem; max-width: none; border: 1px solid var(--coral); border-radius: 16px; background: var(--surface); font-size: 1rem; }
+.just-now[hidden] { display: none; }
+.just-now a { margin-left: auto; font-weight: 600; }
+.just-now.is-new { animation: just-in .6s var(--spring) both; }
+@keyframes just-in { from { opacity: 0; transform: translateY(-14px); } }
+.big-three .loss-added { flex-basis: 100%; color: var(--bad); font-size: .875rem; }
+.big-three .loss-added[hidden] { display: none; }
+.big-three .is-new { animation: figure-in .7s var(--spring) both; }
+.big-three span.is-new { display: inline-block; color: inherit; }
+@keyframes figure-in { from { transform: scale(1.18); } }
+.big-three strong span { color: inherit; font-size: inherit; }
+.iso-building.is-fresh { animation: building-fresh 1.2s var(--spring) 2; }
+.iso-building.is-fresh .face-top { stroke: var(--coral); stroke-width: 3; }
+@keyframes building-fresh { 35% { transform: translateY(-12px); } }
+.home-line { display: flex; align-items: baseline; gap: .75rem; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .just-now.is-new, .big-three .is-new, .iso-building.is-fresh { animation: none; } }
+
+/* ---------- The presenter's page ---------- */
+.demo-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem 3rem; align-items: start; }
+.demo-progress { margin: 1rem 0; } .demo-progress[hidden] { display: none; }
+.demo-progress progress { width: 100%; height: 12px; accent-color: var(--coral); }
+.demo-people { display: grid; gap: .625rem; margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.demo-people li { display: flex; align-items: center; gap: .875rem; }
+.demo-people div { display: grid; } .demo-people div > span { color: var(--muted); font-size: .9375rem; }
+.demo-people .avatar { background: var(--navy); color: var(--on-navy); }
+.demo-password .btn { margin-top: .25rem; }

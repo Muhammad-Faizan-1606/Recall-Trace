@@ -300,6 +300,20 @@ def consumption_kg(company_id, style_id):
     ) or Decimal(0)
 
 
+def _locked_bundles(company_id, ids):
+    """These bundles, read again and locked together."""
+    return db.session.scalars(
+        select(CutBundle)
+        .where(
+            CutBundle.organization_id == company_id,
+            CutBundle.id.in_(ids),
+        )
+        .order_by(CutBundle.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+
+
 def post_lays(company_id, order_id):
     """Cut: each unposted lay of the order becomes a cut-panel lot made from its fabric lot."""
     _begin(company_id)
@@ -316,7 +330,10 @@ def post_lays(company_id, order_id):
     ).all()
     lays = {}
     for bundle in bundles:
-        lays.setdefault(bundle.lay_number, []).append(bundle)
+        # Plain values: each lay is committed on its own, and a commit makes rows stale.
+        lays.setdefault(bundle.lay_number, []).append(
+            (bundle.id, bundle.dye_batch_id, bundle.pieces)
+        )
     if not lays:
         raise DomainError("Every cut lay of this order is already posted.")
     master = ensure_master(company_id)
@@ -326,13 +343,13 @@ def post_lays(company_id, order_id):
     )
     posted = []
     for lay, rows in lays.items():
-        batch_ids = {b.dye_batch_id for b in rows}
+        batch_ids = {batch_id for _, batch_id, _ in rows}
         if None in batch_ids or len(batch_ids) != 1:
             raise DomainError(f"Lay {lay} must be cut from one recorded dye batch to be traced.")
         batch = scoped(DyeBatch, company_id, batch_ids.pop())
         if not batch.fabric_lot_id:
             raise DomainError(f"Post the fabric of batch {batch.batch_number} before lay {lay}.")
-        pieces = sum(b.pieces for b in rows)
+        pieces = sum(count for *_, count in rows)
         kg = (per_piece * pieces).quantize(KG, rounding=ROUND_HALF_UP)
         have = on_hand(company_id, batch.fabric_lot_id, master.location.id)
         if kg <= 0 or have < kg:
@@ -351,8 +368,7 @@ def post_lays(company_id, order_id):
             [(lot.id, master.location.id, pieces)],
         )
         _begin(company_id)
-        for bundle in rows:
-            row = scoped(CutBundle, company_id, bundle.id, lock=True)
+        for row in _locked_bundles(company_id, [bundle_id for bundle_id, *_ in rows]):
             row.cut_lot_id = lot.id
         audit(
             company_id,
@@ -384,6 +400,7 @@ def post_packing(company_id, order_id):
     if any(b.cut_lot_id is None for b in bundles):
         raise DomainError("Post the cut lays of this order before packing.")
     master = ensure_master(company_id)
+    bundle_ids = [bundle.id for bundle in bundles]
     inputs = {}
     for bundle in bundles:
         inputs[bundle.cut_lot_id] = inputs.get(bundle.cut_lot_id, 0) + bundle.pieces
@@ -407,8 +424,7 @@ def post_packing(company_id, order_id):
         [(lot.id, master.location.id, total)],
     )
     _begin(company_id)
-    for bundle in bundles:
-        row = scoped(CutBundle, company_id, bundle.id, lock=True)
+    for row in _locked_bundles(company_id, bundle_ids):
         row.garment_lot_id = lot.id
     audit(
         company_id,
@@ -591,6 +607,26 @@ class YarnRoute:
     @property
     def customers(self):
         return sorted({customer for r in self.reached for _, customer, *_ in r.shipments})
+
+
+def yarn_used(company_id, order_id):
+    """Ids of the yarn lots in the fabric this order's bundles were cut from."""
+    return set(
+        db.session.scalars(
+            select(KnitRoll.yarn_lot_id)
+            .join(
+                CutBundle,
+                (CutBundle.dye_batch_id == KnitRoll.dye_batch_id)
+                & (CutBundle.organization_id == KnitRoll.organization_id),
+            )
+            .where(
+                KnitRoll.organization_id == company_id,
+                CutBundle.production_order_id == order_id,
+                KnitRoll.yarn_lot_id.is_not(None),
+            )
+            .distinct()
+        )
+    )
 
 
 def yarn_route(company_id, lot):

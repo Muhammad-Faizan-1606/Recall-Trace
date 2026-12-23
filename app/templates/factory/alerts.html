@@ -3,7 +3,8 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Alerts</h1>
+    <h1>Alerts{% if line %} on {{ line.name }}{% endif %}</h1>{% if line %}
+    <p><a href="{{ url_for('insights.listing', company_id=company_id) }}">See the whole factory</a></p>{% endif %}
     <p>Conditions the factory checks found: efficiency off plan, machines down, late orders, lines running out of work and fabric cut before it relaxed.</p>
   </div>
   <div class="page-actions">

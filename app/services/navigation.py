@@ -11,9 +11,10 @@ from flask import g, request, url_for
 from sqlalchemy import select
 
 from app.extensions import db
+from app.models import Membership, Organization
 from app.models.factory import WorkCenter
 from app.policies import allowed
-from app.services import jobroles
+from app.services import demo, jobroles
 
 
 @dataclass
@@ -81,6 +82,25 @@ def landing(company_id):
         leads = codes & {"factory.manage", "access.manage", jobroles.READ_ALL}
         endpoint = "planning.board" if "factory.plan" in codes and not leads else "home.index"
     return url_for(endpoint, company_id=company_id)
+
+
+def start(user):
+    """Where a person lands after signing in: their company, or the list if they have several."""
+    memberships = db.session.scalars(
+        select(Membership)
+        .join(Organization, Organization.id == Membership.organization_id)
+        .where(
+            Membership.user_id == user.id,
+            Membership.status == "active",
+            Membership.archived_at.is_(None),
+            Organization.status == "active",
+            Organization.archived_at.is_(None),
+        )
+        .limit(2)
+    ).all()
+    if len(memberships) == 1 and memberships[0].partner_id is None:
+        return landing(memberships[0].organization_id)
+    return url_for("catalog.companies")
 
 
 def menu(company_id):
@@ -220,6 +240,9 @@ def menu(company_id):
             admin and page(
                 "Team and access", "users", "home.team", base + "/team", base + "/access"
             ),
+            admin
+            and demo.is_demo(db.session.get(Organization, company_id))
+            and page("Run the demo", "monitor-smartphone", "demo.page", more=True, quiet=True),
             sees("machines") and page(
                 "Work centres", "layers", "factory.listing", more=True, quiet=True, resource="work-centers"
             ),

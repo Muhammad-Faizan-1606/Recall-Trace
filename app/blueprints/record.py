@@ -35,6 +35,20 @@ def _context(company_id, what=None):
     return ctx
 
 
+def last_line(company_id):
+    """The sewing line this person recorded at last in this sign-in, if any."""
+    line_id = (session.get("record_line") or {}).get(str(company_id))
+    if not line_id:
+        return None
+    return db.session.scalar(
+        select(WorkCenter).where(
+            WorkCenter.organization_id == company_id,
+            WorkCenter.id == line_id,
+            WorkCenter.archived_at.is_(None),
+        )
+    )
+
+
 def _remember(company_id, line):
     lines = dict(session.get("record_line") or {})
     lines[str(company_id)] = str(line.id)

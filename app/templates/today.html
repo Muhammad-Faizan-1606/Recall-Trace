@@ -10,10 +10,11 @@
   {% if b.late and planning %}<div class="page-actions"><a class="btn btn-primary btn-lg" href="{{ url_for('planning.board', company_id=company_id, fix=1) }}">Fix late orders</a></div>{% endif %}
 </div>
 
-<ul class="big-three" aria-label="The factory in three numbers">
-  <li><a href="{{ url_for('planning.board' if planning else 'insights.board', company_id=company_id) }}"><strong>{{ b.on_time }}<small> of {{ b.orders }}</small></strong><span>orders on time</span></a></li>
-  <li><a href="{{ url_for('insights.costs', company_id=company_id) }}"><strong>{{ rupees(b.period.total) if b.period else '—' }}</strong><em>estimate</em><span>lost in 7 days{% if b.period and b.period.total %}, mostly {{ b.period.shares[0][1]|lower }}{% endif %}</span></a></li>
-  <li><a href="{{ url_for('insights.board', company_id=company_id) }}"><strong>{% if b.period and b.period.efficiency is not none %}{{ b.period.efficiency|round|int }}%{% else %}—{% endif %}</strong><span>sewing efficiency</span></a></li>
+<p class="just-now" data-just-now hidden role="status"><span class="live-dot" aria-hidden="true"></span><strong>Just now</strong> <span data-just-text></span> <a data-just-link hidden></a></p>
+<ul class="big-three" aria-label="The factory in three numbers" data-pulse="{{ url_for('insights.pulse', company_id=company_id) }}" data-total="{{ '%.2f'|format(b.period.total) if b.period else 0 }}">
+  <li><a href="{{ url_for('planning.board' if planning else 'insights.board', company_id=company_id) }}"><strong><span data-figure="on_time">{{ b.on_time }}</span><small> of <span data-figure="orders">{{ b.orders }}</span></small></strong><span>orders on time</span></a></li>
+  <li><a href="{{ url_for('insights.costs', company_id=company_id) }}"><strong data-figure="total_text">{{ rupees(b.period.total) if b.period else '—' }}</strong><em>estimate</em><b class="loss-added" data-added hidden></b><span>lost in 7 days{% if b.period and b.period.total %}, mostly {{ b.period.shares[0][1]|lower }}{% endif %}</span></a></li>
+  <li><a href="{{ url_for('insights.board', company_id=company_id) }}"><strong>{% if b.period and b.period.efficiency is not none %}<span data-figure="efficiency">{{ b.period.efficiency|round|int }}</span>%{% else %}—{% endif %}</strong><span>sewing efficiency</span></a></li>
 </ul>
 
 <div class="today-stage">{% include 'factory/_iso_stage.html' %}</div>
@@ -44,4 +45,5 @@
 </div>
 {% if can_preview %}{% include '_role_preview.html' %}{% endif %}
 <script src="{{ url_for('static', filename='iso.js') }}" defer></script>
+<script src="{{ url_for('static', filename='today.js') }}" defer></script>
 {% endblock %}

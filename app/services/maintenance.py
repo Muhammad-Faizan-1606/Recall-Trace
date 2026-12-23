@@ -444,9 +444,14 @@ class Stopped:
     ticket: MaintenanceTicket | None
     since: datetime | None
 
+    @property
+    def waiting(self):
+        """Nobody has started on it."""
+        return self.ticket is None or self.ticket.status == "open"
+
 
 def stopped_machines(company_id):
-    """Machines in maintenance now, longest stop first."""
+    """Machines in maintenance now: those no technician has reached, then the longest stop."""
     machines = db.session.scalars(
         select(Machine).where(
             Machine.organization_id == company_id,
@@ -477,7 +482,7 @@ def stopped_machines(company_id):
             Stopped(machine, ticket, ticket.reported_at if breakdown else since.get(machine.id))
         )
     latest = now()
-    rows.sort(key=lambda row: (row.since or latest, row.machine.asset_tag))
+    rows.sort(key=lambda row: (not row.waiting, row.since or latest, row.machine.asset_tag))
     return rows
 
 

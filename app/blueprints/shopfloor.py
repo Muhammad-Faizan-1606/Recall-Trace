@@ -896,6 +896,13 @@ def follow(company_id):
     lot = next((x for x in lots if str(x.id) == wanted), None)
     if wanted and lot is None:
         abort(404)
+    if lot is None and request.args.get("order"):
+        # Coming from an order: a yarn it used, one under investigation if there is one.
+        used = factory_trace.yarn_used(
+            company_id, scoped(ProductionOrder, company_id, request.args["order"]).id
+        )
+        mine = [x for x in lots if x.id in used]
+        lot = next((x for x in mine if x.id in flagged), mine[0] if mine else None)
     lot = lot or next((x for x in lots if x.id in flagged), lots[0] if lots else None)
     route = factory_trace.yarn_route(company_id, lot) if lot else None
     scene = None

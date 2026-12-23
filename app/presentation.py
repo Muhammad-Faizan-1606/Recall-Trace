@@ -180,6 +180,7 @@ PAGES = {
     "overview.search": "Search",
     "security.audit": "Audit history",
     "home.team": "Team and access",
+    "demo.page": "Run the demo",
     "evidence.notifications": "Your notifications",
     "planner.attendance_grid": "Attendance & OT",
     "planner.rules_page": "Planning rules",
