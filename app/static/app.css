@@ -3258,10 +3258,13 @@ span.mlight:hover { transform: none; }
 .is-urdu .record-number, .is-urdu .record-pad button, .is-urdu .record-step :is(button, input), .is-urdu .record-line > a:first-child, .is-urdu .record-lines strong { line-height: 1.2; }
 /* A number pad and its plus and minus read left to right in both languages, like a phone's. */
 .is-urdu .record-pad, .is-urdu .record-step { direction: ltr; }
-.is-urdu .record-line { margin-bottom: 1.25rem; }
+.is-urdu .record-line { margin-bottom: 1.25rem; } .is-urdu .is-hour .record-line { margin-bottom: .5rem; }
 .is-urdu .company-chip small { display: block; margin-top: .25rem; }
 @media (max-width: 640px) {
   .topbar:has(.language-switch) .topbar-search { display: none; }
   .topbar .language-switch { margin-left: auto; }
   .language-switch button { height: 38px; }
+  .is-urdu .is-hour .record-ask, .is-urdu .is-hour .record-ask label, .is-urdu .is-hour .record-sub { line-height: 1.75; }
 }
+@media (max-width: 360px) { .language-switch button { min-width: 0; padding: 0 .5rem; } }
+[data-theme="dark"] .language-switch button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }

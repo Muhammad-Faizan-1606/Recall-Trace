@@ -433,3 +433,7 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **"Follow a lot" draws one yarn lot travelling to its cartons in 3D.** It reads rolls, dye batches, bundle tickets, garment lots and shipments, so it answers before an investigation is opened. It counts a packed lot whole if any part of it used the yarn, as the recall trace does. The list under the picture says the same in words. The recall trace remains the record that approvals depend on.
 - **Plain words on screen, trade terms in brackets where engineers need them.** "Defects per 100 pieces" replaces DHU, "ship date" replaces ex-factory, "sewing time per piece" replaces SAM. Order imports still accept the old column names.
 - **The demo factory's figures now fit together.** Cut, sewn, packed and shipped pieces are of the same order of size, four yarn lots feed eight running orders, and one lot reaches four of them. All of it is fictional.
+
+### English or Urdu, one at a time
+
+The line screens showed Urdu beside English, which made them crowded. A switch in the top bar now picks one language. The choice is a cookie on the phone, not a setting on the account, because a line's phone is shared. Only the workers' home tiles and the recording screens are translated; every other page stays wholly in English and does not offer the switch, so no screen mixes the two. Names a factory typed itself (sites, orders, its own stop reasons) are shown as typed. The Urdu still needs a check by someone who reads it on a factory floor.
