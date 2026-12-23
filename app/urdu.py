@@ -11,7 +11,7 @@ Names a factory typed itself (sites, orders, its own stop reasons) are shown as 
 
 import re
 
-from flask import g, has_request_context, request
+from flask import g, has_app_context, has_request_context, request
 
 COOKIE = "recalltrace-language"
 LANGUAGES = {"en": "English", "ur": "اردو"}
@@ -224,7 +224,7 @@ def offer():
 
 
 def offered():
-    return bool(g.get("page_has_urdu"))
+    return has_app_context() and bool(g.get("page_has_urdu"))
 
 
 def language():
@@ -252,6 +252,14 @@ def answer(text):
                 values["field"] = FIELDS.get(values["field"], values["field"])
             return urdu.format(**values)
     return text
+
+
+def register(app):
+    """The helpers the page frame needs; the static preview (app/preview.py) uses them too."""
+    app.add_template_global(tr, "tr")
+    app.add_template_global(offered, "offers_urdu")
+    app.add_template_global(language, "page_language")
+    app.add_template_global(line_name, "line_name")
 
 
 def line_name(name):
