@@ -10,6 +10,7 @@ Efficiency worked example (garment SAM 4.0, 6 operators, full hours):
     efficiency = 440 ÷ (720 − 120) = 73.3%; restating hour 2 as 70 good → 520 ÷ 600 = 86.7%
 """
 
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -21,6 +22,7 @@ from sqlalchemy.exc import DBAPIError
 from test_balancing import line  # noqa: F401  (fixture: one sewing line with a bulletin)
 from test_factory import grant
 
+from app import urdu
 from app.extensions import db
 from app.models.factory import (
     CutBundle,
@@ -506,7 +508,7 @@ def test_recording_needs_the_record_permission(mill, client):
     assert db.session.scalar(select(DowntimeReason.id).where(DowntimeReason.code == "PWR"))
 
 
-def test_phone_screens_record_an_hour_and_a_stop_in_two_languages(mill, client):
+def test_phone_screens_record_an_hour_and_a_stop(mill, client):
     company_id = mill.company_id
     login(client)
     record = f"/companies/{company_id}/factory/record"
@@ -515,7 +517,7 @@ def test_phone_screens_record_an_hour_and_a_stop_in_two_languages(mill, client):
     line_url = f"{record}/{mill.center.id}"
     assert f"{line_url}" in chooser.text
     page = client.get(f"{line_url}/hour")
-    assert page.status_code == 200 and 'lang="ur"' in page.text
+    assert page.status_code == 200 and "How many good pieces?" in page.text
     # The count is never filled in for the person.
     field = page.text.split('id="good"')[1].split(">")[0]
     assert "value=" not in field
@@ -550,6 +552,92 @@ def test_phone_screens_record_an_hour_and_a_stop_in_two_languages(mill, client):
     # The line is remembered, and "Change line" still opens the list.
     assert client.get(f"{record}?what=hour").headers["Location"].endswith(f"{line_url}/hour")
     assert client.get(f"{record}?choose=1").status_code == 200
+
+
+def visible(page):
+    """The words a person reads on a page, without the language switch itself."""
+    body = page.text.split("</head>")[1]
+    body = re.sub(
+        r"<(script|svg|noscript)\b.*?</\1>|<form class=\"language-switch\".*?</form>",
+        "",
+        body,
+        flags=re.S,
+    )
+    body = re.sub(r"<ul hidden.*?</ul>", "", body, flags=re.S)
+    return re.sub(r"<[^>]+>", " ", body)
+
+
+ARABIC = re.compile("[\u0600-\u06ff]")
+
+
+def test_the_language_switch_shows_one_language_at_a_time(mill, client):
+    company_id = mill.company_id
+    login(client)
+    line_url = f"/companies/{company_id}/factory/record/{mill.center.id}"
+    pages = (line_url, *(f"{line_url}/{what}" for what in ("hour", "stop", "check")))
+    for path in pages:
+        page = client.get(path)
+        assert 'name="language"' in page.text and not ARABIC.search(visible(page)), path
+
+    token = csrf(client.get(f"{line_url}/hour"))
+    chosen = {"csrf_token": token, "language": "ur", "next": f"{line_url}/hour"}
+    response = client.post("/language", data=chosen)
+    assert response.status_code == 303 and response.headers["Location"].endswith("/hour")
+    english = (
+        "How many",
+        "Save",
+        "Rejects",
+        "Change line",
+        "defect",
+        "Today",
+        "Machines",
+        "Search",
+    )
+    for path in pages:
+        page = client.get(path)
+        assert '<html lang="ur"' in page.text and 'dir="rtl"' in page.text, path
+        assert ARABIC.search(visible(page)), path
+        assert not [word for word in english if word in visible(page)], path
+    # A page that has no Urdu yet stays wholly in English, menu included.
+    floor = client.get(f"/companies/{company_id}/factory/floor")
+    assert '<html lang="en"' in floor.text and not ARABIC.search(floor.text)
+
+    # Saving answers in Urdu too, and so does the reason an hour is refused.
+    values = {
+        "csrf_token": token,
+        "version": "0",
+        "after": "hour",
+        **hour_values(mill.order, day=date.today().isoformat(), good=55),
+    }
+    url = f"/companies/{company_id}/factory/floor/{mill.center.id}/output"
+    client.post(url, data=values)
+    assert "گھنٹہ 1 محفوظ ہو گیا: 55 اچھے" in client.get(line_url).text
+    client.post(url, data=values)
+    assert "گھنٹہ 1 پہلے ہی لکھا جا چکا ہے" in client.get(f"{line_url}/hour").text
+
+    # The switch only returns to this site, and only knows two languages.
+    for elsewhere in ("https://example.com/", "//example.com", "/\\example.com"):
+        away = client.post("/language", data={**chosen, "next": elsewhere})
+        assert away.headers["Location"] == "/", elsewhere
+    assert client.post("/language", data={**chosen, "language": "fr"}).status_code == 400
+    client.post("/language", data={**chosen, "language": "en"})
+    assert not ARABIC.search(visible(client.get(line_url)))
+
+
+def test_a_factorys_own_stop_reasons_never_read_the_same_in_urdu(app):
+    reasons = [
+        SimpleNamespace(id=1, name="Power cut", category="power"),
+        SimpleNamespace(id=2, name="Boiler down", category="breakdown"),
+        SimpleNamespace(id=3, name="Compressor down", category="breakdown"),
+    ]
+    with app.test_request_context(headers={"Cookie": f"{urdu.COOKIE}=ur"}):
+        urdu.offer()
+        names = urdu.reason_names(reasons)
+        assert (
+            names[1] == "بجلی بند" and names[2] == "Boiler down" and len(set(names.values())) == 3
+        )
+        assert urdu.answer("Rejects must be between 0 and 100000.").startswith("خراب پیس: 0 سے")
+        assert urdu.answer("Something new.") == "Something new."
 
 
 def test_phone_screens_need_the_record_permission(mill, client):

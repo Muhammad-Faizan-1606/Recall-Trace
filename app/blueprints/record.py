@@ -1,4 +1,4 @@
-"""Phone screens for recording at the sewing line: one question on each, English and Urdu.
+"""Phone screens for recording at the sewing line: one question on each, in English or Urdu.
 
 They post to the same routes as the line page (blueprints/shopfloor.py), so every rule,
 permission and correction history is shared. The line a person used last is remembered for
@@ -9,6 +9,7 @@ from flask import Blueprint, abort, redirect, render_template, request, session,
 from flask_login import login_required
 from sqlalchemy import select
 
+from app import urdu
 from app.blueprints.shopfloor import floor_context, line_now
 from app.clock import local_today
 from app.extensions import db
@@ -22,6 +23,7 @@ SCREENS = ("hour", "stop", "check")
 
 
 def _context(company_id, what=None):
+    urdu.offer()
     ctx = floor_context(company_id)
     allowed = {
         "hour": ctx["can_record"],
@@ -114,7 +116,14 @@ def screen(company_id, line_id, what):
         # A stop or a check belongs to the hour being worked, or the last one recorded.
         hour=now["last"].hour if now["last"] else 1,
         reasons=reasons,
-        defects=[(code, code.replace("_", " ").capitalize()) for code in DEFECT_CODES],
+        reason_names=urdu.reason_names(reasons),
+        defects=[
+            (
+                code,
+                urdu.tr(code) if urdu.language() == "ur" else code.replace("_", " ").capitalize(),
+            )
+            for code in DEFECT_CODES
+        ],
         most_defects=linequality.MAX_DEFECT_ROWS,
         **ctx,
     )

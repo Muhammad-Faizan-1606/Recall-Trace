@@ -1,30 +1,30 @@
 {% extends 'base.html' %}
-{% from 'record/_both.html' import both, line_bar, hidden %}
-{% block title %}Record an hour · {{ line.name }}{% endblock %}
+{% from 'record/_parts.html' import line_bar, hidden %}
+{% block title %}{{ tr('Record an hour') }} · {{ line_name(line.name) }}{% endblock %}
 {% block extra_head %}<script src="{{ url_for('static', filename='record.js') }}" defer></script>{% endblock %}
 {% block place_tabs %}{% endblock %}
 {% block content %}
 <div class="record-page is-hour">
   {{ line_bar(line, company_id, url_for('record.line', company_id=company_id, line_id=line.id)) }}
-  {% if not now.orders %}<p class="empty">No orders are released to the floor yet.</p>
-  {% elif not now.next_hour %}<p class="empty">Every hour of today is recorded.</p>
+  {% if not now.orders %}<p class="empty">{{ tr('No orders are released to the floor yet.') }}</p>
+  {% elif not now.next_hour %}<p class="empty">{{ tr('Every hour of today is recorded.') }}</p>
   {% else %}
   <form method="post" action="{{ url_for('shopfloor.output_new', company_id=company_id, line_id=line.id) }}" data-record>
     {{ hidden(action_form, today, 'hour') }}
-    <h1 class="record-ask"><label for="good">{{ both('How many good pieces?') }}</label></h1>
-    <p class="record-sub">Hour <b>{{ now.next_hour }}</b>{% if now.per_hour %}. The plan is {{ now.per_hour|round|int }} pieces.{% endif %}</p>
+    <h1 class="record-ask"><label for="good">{{ tr('How many good pieces?') }}</label></h1>
+    <p class="record-sub">{% if now.per_hour %}{{ tr('Hour {n}. The plan is {plan} pieces.', n=now.next_hour, plan=now.per_hour|round|int) }}{% else %}{{ tr('Hour {n}', n=now.next_hour) }}{% endif %}</p>
     <input class="record-number" id="good" name="good_pieces" type="number" inputmode="numeric" min="0" max="100000" required autocomplete="off" data-pad-target>
-    {% if now.last %}<button class="record-same" type="button" data-fill="{{ now.last.good_pieces }}" hidden>{{ both('Same as last hour') }}<b>{{ now.last.good_pieces }}</b></button>{% endif %}
-    <div class="record-pad" data-pad hidden>{% for key in ['1','2','3','4','5','6','7','8','9'] %}<button type="button" data-key="{{ key }}">{{ key }}</button>{% endfor %}<button type="button" data-key="clear" aria-label="Clear">C</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="Delete the last digit">⌫</button></div>
-    <div class="record-row"><label for="rejects">{{ both('Rejects') }}</label><span class="record-step"><button type="button" data-step="-1" data-for="rejects" aria-label="One less reject" hidden>−</button><input id="rejects" name="rejects" type="number" inputmode="numeric" min="0" max="100000" value="0" required><button type="button" data-step="1" data-for="rejects" aria-label="One more reject" hidden>+</button></span></div>
-    <div class="record-save is-flat"><button class="btn btn-primary" type="submit">{{ both('Save') }}</button></div>
-    <details class="quiet-details"{% if not now.default_order %} open{% endif %}><summary>Order, hour and people</summary>
-      <label class="form-label" for="order">Order</label>
+    {% if now.last %}<button class="record-same" type="button" data-fill="{{ now.last.good_pieces }}" hidden>{{ tr('Same as last hour') }}<b>{{ now.last.good_pieces }}</b></button>{% endif %}
+    <div class="record-pad" data-pad hidden>{% for key in ['1','2','3','4','5','6','7','8','9'] %}<button type="button" data-key="{{ key }}">{{ key }}</button>{% endfor %}<button type="button" data-key="clear" aria-label="{{ tr('Clear') }}">C</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="{{ tr('Delete the last digit') }}">⌫</button></div>
+    <div class="record-row"><label for="rejects">{{ tr('Rejects') }}</label><span class="record-step"><button type="button" data-step="-1" data-for="rejects" aria-label="{{ tr('One less') }}: {{ tr('Rejects') }}" hidden>−</button><input id="rejects" name="rejects" type="number" inputmode="numeric" min="0" max="100000" value="0" required><button type="button" data-step="1" data-for="rejects" aria-label="{{ tr('One more') }}: {{ tr('Rejects') }}" hidden>+</button></span></div>
+    <div class="record-save is-flat"><button class="btn btn-primary" type="submit">{{ tr('Save') }}</button></div>
+    <details class="quiet-details"{% if not now.default_order %} open{% endif %}><summary>{{ tr('Order, hour and people') }}</summary>
+      <label class="form-label" for="order">{{ tr('Order') }}</label>
       <select class="form-select" id="order" name="production_order_id">{% for o in now.orders %}<option value="{{ o.id }}"{% if o.id == now.default_order %} selected{% endif %}>{{ o.reference }}, {{ o.colour }}</option>{% endfor %}</select>
       <div class="record-three">
-        <div><label class="form-label" for="hour">Hour</label><input class="form-control" id="hour" name="hour" type="number" min="1" max="24" value="{{ now.next_hour }}" required></div>
-        <div><label class="form-label" for="operators">People</label><input class="form-control" id="operators" name="operators" type="number" inputmode="numeric" min="0" max="500" value="{{ now.default_operators }}" required></div>
-        <div><label class="form-label" for="minutes">Minutes</label><input class="form-control" id="minutes" name="minutes" type="number" inputmode="numeric" min="0" max="60" value="60" required></div>
+        <div><label class="form-label" for="hour">{{ tr('Hour') }}</label><input class="form-control" id="hour" name="hour" type="number" min="1" max="24" value="{{ now.next_hour }}" required></div>
+        <div><label class="form-label" for="operators">{{ tr('People') }}</label><input class="form-control" id="operators" name="operators" type="number" inputmode="numeric" min="0" max="500" value="{{ now.default_operators }}" required></div>
+        <div><label class="form-label" for="minutes">{{ tr('Minutes') }}</label><input class="form-control" id="minutes" name="minutes" type="number" inputmode="numeric" min="0" max="60" value="60" required></div>
       </div>
     </details>
   </form>

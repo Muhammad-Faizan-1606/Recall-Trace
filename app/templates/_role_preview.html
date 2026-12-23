@@ -1,10 +1,10 @@
 {# Admins can look at the menu and first screen of each job. #}
 <details class="quiet-details mt-4"{% if preview %} open{% endif %}>
-  <summary>See what each job sees</summary>
-  <p>Look at the menu and first screen as a job role. Your own access does not change.</p>
+  <summary>{{ tr('See what each job sees') }}</summary>
+  <p>{{ tr('Look at the menu and first screen as a job role. Your own access does not change.') }}</p>
   <form method="post" action="{{ url_for('home.preview', company_id=company_id) }}" class="preview-choices">
     {{ form.hidden_tag() }}
-    {% for code, name, about, _ in job_roles %}<button class="btn {{ 'btn-primary' if preview == code else 'btn-outline-secondary' }}" type="submit" name="role" value="{{ code }}" title="{{ about }}">{{ name }}</button>{% endfor %}
-    {% if preview %}<button class="btn btn-outline-danger" type="submit" name="role" value="">Back to my own view</button>{% endif %}
+    {% for code, name, about, _ in job_roles %}<button class="btn {{ 'btn-primary' if preview == code else 'btn-outline-secondary' }}" type="submit" name="role" value="{{ code }}" title="{{ tr(about) }}">{{ tr(name) }}</button>{% endfor %}
+    {% if preview %}<button class="btn btn-outline-danger" type="submit" name="role" value="">{{ tr('Back to my own view') }}</button>{% endif %}
   </form>
 </details>

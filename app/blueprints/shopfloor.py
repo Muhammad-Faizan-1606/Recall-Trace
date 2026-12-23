@@ -9,6 +9,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import login_required
 from sqlalchemy import func, select
 
+from app import urdu
 from app.blueprints.factory import context
 from app.clock import local_today
 from app.extensions import db
@@ -274,8 +275,13 @@ def line_day(company_id, line_id):
     )
 
 
+def _from_phone():
+    """The phone screens (blueprints/record.py) post here too, and answer in their language."""
+    if request.form.get("after") in ("hour", "stop", "check"):
+        urdu.offer()
+
+
 def _back_to_line(company_id, line_id, day, saved=True):
-    # The phone screens (blueprints/record.py) post here too and return to themselves.
     what = request.form.get("after")
     if what in ("hour", "stop", "check"):
         args = {"company_id": company_id, "line_id": line_id}
@@ -291,17 +297,24 @@ def _back_to_line(company_id, line_id, day, saved=True):
 @login_required
 def output_new(company_id, line_id):
     _record_guard(company_id)
+    _from_phone()
     values = request.form.to_dict()
     saved = True
     try:
         row = shopfloor.record_output(company_id, line_id, values)
     except DomainError as exc:
         saved = False
-        flash(str(exc), "danger")
+        flash(urdu.answer(str(exc)), "danger")
     else:
         alerts.scan_quietly(company_id)
         flash(
-            f"Hour {row.hour} recorded: {row.good_pieces:,} good, {row.rejects} rejects.", "success"
+            urdu.tr(
+                "Hour {hour} recorded: {good} good, {rejects} rejects.",
+                hour=row.hour,
+                good=f"{row.good_pieces:,}",
+                rejects=row.rejects,
+            ),
+            "success",
         )
     return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat(), saved)
 
@@ -310,16 +323,17 @@ def output_new(company_id, line_id):
 @login_required
 def downtime_new(company_id, line_id):
     _record_guard(company_id)
+    _from_phone()
     values = request.form.to_dict()
     saved = True
     try:
         row = shopfloor.record_downtime(company_id, line_id, values)
     except DomainError as exc:
         saved = False
-        flash(str(exc), "danger")
+        flash(urdu.answer(str(exc)), "danger")
     else:
         alerts.scan_quietly(company_id)
-        flash(f"{row.minutes} minutes of downtime recorded.", "success")
+        flash(urdu.tr("{minutes} minutes of downtime recorded.", minutes=row.minutes), "success")
     return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat(), saved)
 
 
@@ -783,19 +797,25 @@ def bundle_step(company_id, bundle_id, step):
 @login_required
 def check_new(company_id, line_id):
     _record_guard(company_id, linequality.CHECKERS)
+    _from_phone()
     values = request.form.to_dict()
     saved = True
     try:
         check = linequality.record_check(company_id, line_id, values)
     except DomainError as exc:
         saved = False
-        flash(str(exc), "danger")
+        flash(urdu.answer(str(exc)), "danger")
     else:
         alerts.scan_quietly(company_id)
         dhu = check.defects / check.pieces_checked * 100
         flash(
-            f"{check.stage.replace('line', '-line').capitalize()} check saved: {check.defects} "
-            f"defects in {check.pieces_checked} pieces, {dhu:.1f} per 100.",
+            urdu.tr(
+                f"{check.stage.replace('line', '-line').capitalize()} check saved: "
+                "{defects} defects in {pieces} pieces, {rate} per 100.",
+                defects=check.defects,
+                pieces=check.pieces_checked,
+                rate=f"{dhu:.1f}",
+            ),
             "success",
         )
     return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat(), saved)

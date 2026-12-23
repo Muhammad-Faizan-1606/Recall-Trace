@@ -5,8 +5,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from markupsafe import Markup
 
+from app import urdu
 from app.clock import local_now, to_local
-from app.urdu import urdu
 
 # Tag colours follow physical quality tags: green for done or released, amber for
 # waiting or held, red for failed or severe, grey for everything neutral.
@@ -207,7 +207,10 @@ def register(app):
     app.add_template_filter(clock_text, "clock")
     app.add_template_global(today_text, "today_text")
     app.add_template_filter(level_step, "level")
-    app.add_template_filter(urdu, "ur")
+    app.add_template_global(urdu.tr, "tr")
+    app.add_template_global(urdu.offered, "offers_urdu")
+    app.add_template_global(urdu.language, "page_language")
+    app.add_template_global(urdu.line_name, "line_name")
     app.add_template_global(meter, "meter")
     app.add_template_global(lambda: local_now().tzname(), "local_zone_name")
     app.add_template_global(section_name, "section_for")

@@ -7,6 +7,7 @@ from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 from sqlalchemy import func, select
 
+from app import urdu
 from app.extensions import db, limiter
 from app.models import Membership, MembershipRole, Organization, Role, User
 from app.models.factory import FactoryAlert
@@ -187,6 +188,7 @@ def index(company_id):
         return render_template(
             "today.html", b=value.brief(company_id), rupees=value.rupees, **shared
         )
+    urdu.offer()
     tiles = [
         (title, about, icon, url_for(endpoint, company_id=company_id, **args))
         for need, title, about, icon, endpoint, args in TILES

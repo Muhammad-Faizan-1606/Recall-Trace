@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-bs-theme="light">
+<html lang="{{ page_language() }}" data-theme="light" data-bs-theme="light">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
@@ -17,22 +17,23 @@
 {% macro brand_logo(on_navy=False) %}<a class="brand" href="{{ url_for('catalog.companies') }}">{% if on_navy %}<img class="logo" src="{{ url_for('static', filename='brand/recalltrace-logo-dark.webp') }}" width="520" height="156" alt="RecallTrace">{% else %}<img class="logo logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-logo.webp') }}" width="520" height="156" alt="RecallTrace"><img class="logo logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-logo-dark.webp') }}" width="520" height="156" alt="RecallTrace">{% endif %}</a>{% endmacro %}
 {% macro icon(name) %}<svg class="icon" aria-hidden="true" focusable="false"><use href="{{ sprite }}#i-{{ name }}"></use></svg>{% endmacro %}
 {% macro brand_mark(href) %}<a class="topbar-mark" href="{{ href }}" aria-label="RecallTrace home"><img class="logo-on-light" src="{{ url_for('static', filename='brand/recalltrace-mark.webp') }}" width="192" height="170" alt=""><img class="logo-on-dark" src="{{ url_for('static', filename='brand/recalltrace-mark-dark.webp') }}" width="192" height="170" alt=""></a>{% endmacro %}
-<body class="{{ 'has-sidebar' if company is defined else 'no-sidebar' }}{{ ' is-signin' if request and request.endpoint == 'auth.login' }}">
-<a class="visually-hidden-focusable skip-link" href="#main">Skip to content</a>
+{% set urdu = page_language() == 'ur' %}
+<body class="{{ 'is-urdu ' if urdu }}{{ 'has-sidebar' if company is defined else 'no-sidebar' }}{{ ' is-signin' if request and request.endpoint == 'auth.login' }}">
+<a class="visually-hidden-focusable skip-link" href="#main">{{ tr('Skip to content') }}</a>
 {% if company is defined %}
 <aside class="sidebar" id="sidebar" aria-label="Workspace">
   <div class="sidebar-top">
     {{ brand_logo(true) }}
     <a class="sidebar-mini-mark" href="{{ url_for('catalog.companies') }}" aria-label="RecallTrace"><img src="{{ url_for('static', filename='brand/recalltrace-mark-dark.webp') }}" width="192" height="170" alt=""></a>
-    <button class="icon-button sidebar-collapse" type="button" data-sidebar-collapse aria-pressed="false" aria-label="Collapse the menu" title="Collapse the menu"><span class="collapse-icon">{{ icon('panel-left-close') }}</span><span class="expand-icon">{{ icon('panel-left-open') }}</span></button>
-    <button class="icon-button sidebar-close" type="button" data-sidebar-close aria-label="Close menu">{{ icon('x') }}</button>
+    <button class="icon-button sidebar-collapse" type="button" data-sidebar-collapse aria-pressed="false" aria-label="{{ tr('Collapse the menu') }}" title="{{ tr('Collapse the menu') }}"><span class="collapse-icon">{{ icon('panel-left-close') }}</span><span class="expand-icon">{{ icon('panel-left-open') }}</span></button>
+    <button class="icon-button sidebar-close" type="button" data-sidebar-close aria-label="{{ tr('Close menu') }}">{{ icon('x') }}</button>
   </div>
-  <a class="company-chip" href="{{ url_for('catalog.companies') }}" title="{{ company.name }}: switch company"><span class="company-initial" aria-hidden="true">{{ company.name[:1] }}</span><span><strong>{{ company.name }}</strong><small>Switch company</small></span></a>
+  <a class="company-chip" href="{{ url_for('catalog.companies') }}" title="{{ company.name }}: switch company"><span class="company-initial" aria-hidden="true">{{ company.name[:1] }}</span><span><strong>{{ company.name }}</strong><small>{{ tr('Switch company') }}</small></span></a>
   {% set places = menu_for(company_id) %}
-  <nav class="places" aria-label="Main menu">
+  <nav class="places" aria-label="{{ tr('Main menu') }}">
     {% for place in places if place.listed %}
     {% if place.key == 'setup' %}</nav><nav class="places places-setup" aria-label="Setup">{% endif %}
-    <a class="side-link{{ ' is-current' if place.current }}" href="{{ place.href }}" title="{{ place.label }}"{% if place.current %} aria-current="{{ 'page' if request.path == place.href else 'true' }}"{% endif %}>{{ icon(place.icon) }}<span>{{ place.label }}</span></a>
+    <a class="side-link{{ ' is-current' if place.current }}" href="{{ place.href }}" title="{{ tr(place.label) }}"{% if place.current %} aria-current="{{ 'page' if request.path == place.href else 'true' }}"{% endif %}>{{ icon(place.icon) }}<span>{{ tr(place.label) }}</span></a>
     {% endfor %}
   </nav>
   {# Every page, for the Ctrl K palette (static/app.js); not shown in the menu itself. #}
@@ -40,8 +41,8 @@
   {% if current_user.is_authenticated %}
   <div class="profile-card">
     <span class="avatar" aria-hidden="true">{{ (current_user.display_name or 'U')[:1] }}</span>
-    <span class="profile-text"><strong>{{ current_user.display_name }}</strong><a href="{{ url_for('security.index') }}">Your account</a></span>
-    <form method="post" action="{{ url_for('auth.logout') }}">{{ logout_form.hidden_tag() }}<button class="icon-button" type="submit" title="Sign out" aria-label="Sign out">{{ icon('log-out') }}</button></form>
+    <span class="profile-text"><strong>{{ current_user.display_name }}</strong><a href="{{ url_for('security.index') }}">{{ tr('Your account') }}</a></span>
+    <form method="post" action="{{ url_for('auth.logout') }}">{{ logout_form.hidden_tag() }}<button class="icon-button" type="submit" title="{{ tr('Sign out') }}" aria-label="{{ tr('Sign out') }}">{{ icon('log-out') }}</button></form>
   </div>
   {% endif %}
 </aside>
@@ -50,40 +51,41 @@
 <div class="main-column">
   <header class="topbar">
     {% if company is defined %}
-    <button class="icon-button menu-button" type="button" data-sidebar-open aria-controls="sidebar" aria-label="Open menu">{{ icon('menu') }}</button>
+    <button class="icon-button menu-button" type="button" data-sidebar-open aria-controls="sidebar" aria-label="{{ tr('Open menu') }}">{{ icon('menu') }}</button>
     {{ brand_mark(landing_for(company_id)) }}
-    <ol class="crumbs" aria-label="You are here">
+    <ol class="crumbs" aria-label="{{ tr('You are here') }}">
       <li><a href="{{ landing_for(company_id) }}">{{ company.name }}</a></li>
-      <li><span aria-current="location">{{ section_name }}</span></li>
+      <li><span aria-current="location">{{ tr(section_name) }}</span></li>
     </ol>
     {% block topbar_search %}<form class="topbar-search" role="search" method="get" action="{{ url_for('overview.search', company_id=company_id) }}">
       {{ icon('search') }}
-      <label class="visually-hidden" for="global-search">Search lots, investigations, items and partners</label>
-      <input id="global-search" name="q" type="search" placeholder="Search lots, investigations, items" value="{{ query if query is defined else '' }}" autocomplete="off"><kbd aria-hidden="true">/</kbd>
+      <label class="visually-hidden" for="global-search">{{ tr('Search lots, investigations, items and partners') }}</label>
+      <input id="global-search" name="q" type="search" placeholder="{{ tr('Search lots, investigations, items') }}" value="{{ query if query is defined else '' }}" autocomplete="off"><kbd aria-hidden="true">/</kbd>
     </form>{% endblock %}
-    <button class="icon-button palette-open" type="button" data-palette-open hidden aria-label="Jump to a page (Ctrl K)" title="Jump to a page (Ctrl K)">{{ icon('compass') }}<kbd aria-hidden="true">Ctrl K</kbd></button>
+    {% if offers_urdu() %}<form class="language-switch" method="post" action="{{ url_for('language.choose') }}" aria-label="{{ tr('Language') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}"><button type="submit" name="language" value="en" lang="en" aria-pressed="{{ 'false' if urdu else 'true' }}">English</button><button type="submit" name="language" value="ur" lang="ur" aria-pressed="{{ 'true' if urdu else 'false' }}">اردو</button></form>{% endif %}
+    <button class="icon-button palette-open" type="button" data-palette-open hidden aria-label="{{ tr('Jump to a page (Ctrl K)') }}" title="{{ tr('Jump to a page (Ctrl K)') }}">{{ icon('compass') }}<kbd aria-hidden="true">Ctrl K</kbd></button>
     {% else %}
     {{ brand_logo() }}
     <span class="topbar-spacer"></span>
     {% if current_user.is_authenticated %}<form class="topbar-user" method="post" action="{{ url_for('auth.logout') }}">{{ logout_form.hidden_tag() }}<a class="topbar-account" href="{{ url_for('security.index') }}" title="Your account">{{ icon('key-round') }}<span>Your account</span></a><button class="btn btn-sm btn-outline-secondary">Sign out</button></form>{% endif %}
     {% endif %}
-    {% if config.APP_ENV != 'preview' %}<button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Switch between dark and light theme" title="Switch theme"><span class="theme-dark-icon">{{ icon('moon') }}</span><span class="theme-light-icon">{{ icon('sun') }}</span></button>{% endif %}
+    {% if config.APP_ENV != 'preview' %}<button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="{{ tr('Switch between dark and light theme') }}" title="{{ tr('Switch theme') }}"><span class="theme-dark-icon">{{ icon('moon') }}</span><span class="theme-light-icon">{{ icon('sun') }}</span></button>{% endif %}
   </header>
-  <main id="main" class="content">
-    {% if company is defined and previewing(company_id) %}<form class="preview-strip" method="post" action="{{ url_for('home.preview', company_id=company_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><span>{{ icon('monitor-smartphone') }} Previewing as <strong>{{ previewing(company_id) }}</strong>: the menu and home page show only what this job sees.</span><button class="btn btn-sm btn-outline-secondary" type="submit" name="role" value="">Back to my own view</button></form>{% endif %}
+  <main id="main" class="content"{% if urdu %} dir="rtl"{% endif %}>
+    {% if company is defined and previewing(company_id) %}<form class="preview-strip" method="post" action="{{ url_for('home.preview', company_id=company_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><span>{{ icon('monitor-smartphone') }} {{ tr('Previewing as') }} <strong>{{ tr(previewing(company_id)) }}</strong>{{ tr(': the menu and home page show only what this job sees.') }}</span><button class="btn btn-sm btn-outline-secondary" type="submit" name="role" value="">{{ tr('Back to my own view') }}</button></form>{% endif %}
     {% if config.get('SCANNER_MODE') == 'unconfigured' %}<p class="notice-strip" role="note">University demonstration deployment: malware scanning is not configured, so every uploaded evidence file stays quarantined and cannot be downloaded or accepted.</p>{% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="alert alert-{{ category }}" role="status">{{ message }}</div>{% endfor %}{% endwith %}
     {% block place_tabs %}{% if company is defined %}{% for place in places if place.current and place.pages|length > 1 %}
     <nav class="place-tabs" aria-label="{{ place.label }}">
-      {% for page in place.tabs %}<a href="{{ page.href }}"{% if page.current %} aria-current="page"{% endif %}>{{ page.label }}</a>{% endfor %}
+      {% for page in place.tabs %}<a href="{{ page.href }}"{% if page.current %} aria-current="page"{% endif %}>{{ tr(page.label) }}</a>{% endfor %}
       {% if place.rest %}{% set here = place.rest|selectattr('current')|first %}
-      <details class="place-more" data-dismiss-outside><summary{% if here %} class="is-current"{% endif %}>{{ here.label if here else place.more_label }}</summary>
-        <ul>{% for page in place.rest %}<li><a href="{{ page.href }}"{% if page.current %} aria-current="page"{% endif %}>{{ icon(page.icon) }}{{ page.label }}</a></li>{% endfor %}</ul>
+      <details class="place-more" data-dismiss-outside><summary{% if here %} class="is-current"{% endif %}>{{ tr(here.label if here else place.more_label) }}</summary>
+        <ul>{% for page in place.rest %}<li><a href="{{ page.href }}"{% if page.current %} aria-current="page"{% endif %}>{{ icon(page.icon) }}{{ tr(page.label) }}</a></li>{% endfor %}</ul>
       </details>{% endif %}
     </nav>
     {% endfor %}{% endif %}{% endblock %}
     {% block content %}{% endblock %}
-    <footer class="page-footer">{% block workspace_footer %}Figures come from what people recorded in {{ company.name if company is defined and company else 'RecallTrace' }}.{% endblock %}</footer>
+    <footer class="page-footer">{% block workspace_footer %}{{ tr('Figures come from what people recorded in {company}.', company=company.name if company is defined and company else 'RecallTrace') }}{% endblock %}</footer>
   </main>
 </div>
 </body></html>

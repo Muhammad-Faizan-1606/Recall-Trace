@@ -56,7 +56,8 @@
     });
     // Until the person corrects it, assume each defect was on its own piece.
     if (!typed || Number(defective.value) > total) defective.value = total;
-    note.textContent = total ? total + " defect" + (total !== 1 ? "s" : "") + " so far" : "";
+    note.textContent = !total ? "" : total === 1 ? form.getAttribute("data-one-defect")
+      : form.getAttribute("data-many-defects").replace("{n}", total);
   }
   form.addEventListener("click", function (event) {
     var add = event.target.closest("[data-defect-add]"), less = event.target.closest("[data-defect-less]");

@@ -1,15 +1,14 @@
 {% extends 'base.html' %}
-{% from 'record/_both.html' import both %}
-{% block title %}Record · {{ company.name }}{% endblock %}
+{% block title %}{{ tr('Record') }} · {{ company.name }}{% endblock %}
 {% block place_tabs %}{% endblock %}
 {% block content %}
 <div class="record-page is-wide">
-  <h1 class="record-ask">{{ both('Which line?') }}</h1>
+  <h1 class="record-ask">{{ tr('Which line?') }}</h1>
   {% for site, rows in groups %}
   <section aria-labelledby="record-site-{{ loop.index }}">
-    <h2 class="record-site" id="record-site-{{ loop.index }}">{{ site.name if site else 'Unknown site' }}</h2>
-    <ul class="record-lines">{% for line, hours in rows %}<li><a href="{{ url_for('record.screen', company_id=company_id, line_id=line.id, what=what) if what else url_for('record.line', company_id=company_id, line_id=line.id) }}"><strong>{{ line.name|replace('Sewing line ', '') }}</strong><span>{{ line.code }}</span><small>{{ hours }} hour{{ 's' if hours != 1 }} today</small></a></li>{% endfor %}</ul>
+    <h2 class="record-site" id="record-site-{{ loop.index }}">{{ site.name if site else tr('Unknown site') }}</h2>
+    <ul class="record-lines">{% for line, hours in rows %}<li><a href="{{ url_for('record.screen', company_id=company_id, line_id=line.id, what=what) if what else url_for('record.line', company_id=company_id, line_id=line.id) }}"><strong>{{ line.name|replace('Sewing line ', '') }}</strong><span dir="ltr">{{ line.code }}</span><small>{{ tr('1 hour today') if hours == 1 else tr('{n} hours today', n=hours) }}</small></a></li>{% endfor %}</ul>
   </section>
-  {% else %}<p class="empty">No sewing lines yet.</p>{% endfor %}
+  {% else %}<p class="empty">{{ tr('No sewing lines yet.') }}</p>{% endfor %}
 </div>
 {% endblock %}

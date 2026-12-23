@@ -1,29 +1,29 @@
 {% extends 'base.html' %}
-{% from 'record/_both.html' import both, line_bar, hidden %}
-{% block title %}Quality check · {{ line.name }}{% endblock %}
+{% from 'record/_parts.html' import line_bar, hidden %}
+{% block title %}{{ tr('Quality check') }} · {{ line_name(line.name) }}{% endblock %}
 {% block extra_head %}<script src="{{ url_for('static', filename='record.js') }}" defer></script>{% endblock %}
 {% block place_tabs %}{% endblock %}
 {% block content %}
 <div class="record-page">
   {{ line_bar(line, company_id, url_for('record.line', company_id=company_id, line_id=line.id)) }}
-  {% if not now.orders %}<p class="empty">No orders are released to the floor yet.</p>
+  {% if not now.orders %}<p class="empty">{{ tr('No orders are released to the floor yet.') }}</p>
   {% else %}
-  <form method="post" action="{{ url_for('shopfloor.check_new', company_id=company_id, line_id=line.id) }}" data-record data-most-defects="{{ most_defects }}">
+  <form method="post" action="{{ url_for('shopfloor.check_new', company_id=company_id, line_id=line.id) }}" data-record data-most-defects="{{ most_defects }}" data-one-defect="{{ tr('1 defect so far') }}" data-many-defects="{{ tr('{n} defects so far') }}">
     {{ hidden(action_form, today, 'check') }}<input type="hidden" name="hour" value="{{ hour }}"><input type="hidden" name="production_order_id" value="{{ now.default_order or now.orders[0].id }}">
-    <fieldset><legend class="record-ask">{{ both('How many pieces did you check?') }}</legend>
+    <fieldset><legend class="record-ask">{{ tr('How many pieces did you check?') }}</legend>
       <div class="record-chips">{% for n in (10, 15, 20, 30, 50) %}<label><input type="radio" name="pieces_checked" value="{{ n }}" required><span>{{ n }}</span></label>{% endfor %}</div>
     </fieldset>
-    <fieldset><legend class="record-ask is-small">{{ both('Tap each defect you find') }}</legend>
-      <div class="record-tiles is-counts">{% for code, name in defects %}<div class="record-count" data-defect="{{ code }}"><button class="record-tile" type="button" data-defect-add>{{ both(name, code) }}<b data-defect-count hidden>0</b></button><button class="record-less" type="button" data-defect-less aria-label="One less: {{ name }}" hidden>−</button></div>{% endfor %}</div>
+    <fieldset><legend class="record-ask is-small">{{ tr('Tap each defect you find') }}</legend>
+      <div class="record-tiles is-counts">{% for code, name in defects %}<div class="record-count" data-defect="{{ code }}"><button class="record-tile" type="button" data-defect-add>{{ name }}<b data-defect-count hidden>0</b></button><button class="record-less" type="button" data-defect-less aria-label="{{ tr('One less') }}: {{ name }}" hidden>−</button></div>{% endfor %}</div>
       <p class="record-sub" data-defect-note role="status"></p>
-      <noscript><p>Counting by tapping needs JavaScript. <a href="{{ url_for('shopfloor.line_day', company_id=company_id, line_id=line.id) }}">Use the full form</a>.</p></noscript>
+      <noscript><p>{{ tr('Counting by tapping needs JavaScript.') }} <a href="{{ url_for('shopfloor.line_day', company_id=company_id, line_id=line.id) }}">{{ tr('Use the full form') }}</a>.</p></noscript>
     </fieldset>
     <div data-defect-fields></div>
-    <div class="record-row"><label for="defective">{{ both('Pieces with a defect') }}</label><span class="record-step"><button type="button" data-step="-1" data-for="defective" aria-label="One less piece" hidden>−</button><input id="defective" name="defective_pieces" type="number" inputmode="numeric" min="0" max="10000" value="0" required><button type="button" data-step="1" data-for="defective" aria-label="One more piece" hidden>+</button></span></div>
-    <fieldset><legend class="record-ask is-small">{{ both('Where?') }}</legend>
-      <div class="record-chips is-two"><label><input type="radio" name="stage" value="endline" checked><span>{{ both('End of the line') }}</span></label><label><input type="radio" name="stage" value="inline"><span>{{ both('On the line') }}</span></label></div>
+    <div class="record-row"><label for="defective">{{ tr('Pieces with a defect') }}</label><span class="record-step"><button type="button" data-step="-1" data-for="defective" aria-label="{{ tr('One less') }}: {{ tr('Pieces with a defect') }}" hidden>−</button><input id="defective" name="defective_pieces" type="number" inputmode="numeric" min="0" max="10000" value="0" required><button type="button" data-step="1" data-for="defective" aria-label="{{ tr('One more') }}: {{ tr('Pieces with a defect') }}" hidden>+</button></span></div>
+    <fieldset><legend class="record-ask is-small">{{ tr('Where?') }}</legend>
+      <div class="record-chips is-two"><label><input type="radio" name="stage" value="endline" checked><span>{{ tr('End of the line') }}</span></label><label><input type="radio" name="stage" value="inline"><span>{{ tr('On the line') }}</span></label></div>
     </fieldset>
-    <div class="record-save"><button class="btn btn-primary" type="submit">{{ both('Save') }}</button></div>
+    <div class="record-save"><button class="btn btn-primary" type="submit">{{ tr('Save') }}</button></div>
   </form>
   {% endif %}
 </div>
