@@ -14,6 +14,7 @@ from app.blueprints.factory import context
 from app.clock import local_today
 from app.extensions import db
 from app.forms import ActionForm
+from app.models import Organization
 from app.models.factory import (
     DEFECT_CODES,
     CutBundle,
@@ -293,12 +294,65 @@ def _back_to_line(company_id, line_id, day, saved=True):
     )
 
 
+def _count(values, name):
+    try:
+        return int(values.get(name) or 0)
+    except ValueError:
+        return 0  # the service says what is wrong with it
+
+
+def _doubts(company_id, line, values):
+    """Numbers far above what the line can do, as (what, number, the most we would expect).
+
+    A slip on the number pad would move the whole factory's figures, so the person is asked
+    once more. It is a question, not a limit: "Yes, save it" records the number as typed.
+    """
+    if values.get("sure"):
+        return []
+    per_hour = shopfloor.line_targets(company_id, [line])[line.id][2]
+    hour = float(per_hour) if per_hour else 300
+    usual = {
+        "good_pieces": ("good pieces", max(100, round(hour * 2))),
+        "rejects": ("rejects", max(50, round(hour / 2))),
+        "pieces_checked": ("pieces checked", max(200, round(hour * 2))),
+    }
+    return [
+        (what, _count(values, name), most)
+        for name, (what, most) in usual.items()
+        if _count(values, name) > most
+    ]
+
+
+def _ask_if_sure(line, values, doubts, back):
+    return render_template(
+        "record/sure.html",
+        company_id=line.organization_id,
+        company=db.session.get(Organization, line.organization_id),
+        line=line,
+        values=values,
+        doubts=doubts,
+        back=back,
+        action_form=ActionForm(),
+    )
+
+
+def _entry_page(company_id, line, values):
+    """Where the numbers were typed: the phone screen, or the line's page."""
+    what = values.get("after")
+    if what in ("hour", "check"):
+        return url_for("record.screen", company_id=company_id, line_id=line.id, what=what)
+    return url_for("shopfloor.line_day", company_id=company_id, line_id=line.id)
+
+
 @bp.post("/floor/<uuid:line_id>/output")
 @login_required
 def output_new(company_id, line_id):
     _record_guard(company_id)
     _from_phone()
     values = request.form.to_dict()
+    line = scoped(WorkCenter, company_id, line_id)
+    if doubts := _doubts(company_id, line, values):
+        return _ask_if_sure(line, values, doubts, _entry_page(company_id, line, values))
     saved = True
     try:
         row = shopfloor.record_output(company_id, line_id, values)
@@ -345,8 +399,12 @@ def output_entry(company_id, log_id):
     original_id = row.corrects_id or row.id
     if request.method == "POST":
         _record_guard(company_id)
+        values = request.form.to_dict()
+        line = scoped(WorkCenter, company_id, row.work_center_id)
+        if doubts := _doubts(company_id, line, values):
+            return _ask_if_sure(line, values, doubts, request.path)
         try:
-            shopfloor.correct_output(company_id, original_id, request.form.to_dict())
+            shopfloor.correct_output(company_id, original_id, values)
         except DomainError as exc:
             flash(str(exc), "danger")
             return redirect(request.url, 303)
@@ -799,6 +857,9 @@ def check_new(company_id, line_id):
     _record_guard(company_id, linequality.CHECKERS)
     _from_phone()
     values = request.form.to_dict()
+    line = scoped(WorkCenter, company_id, line_id)
+    if doubts := _doubts(company_id, line, values):
+        return _ask_if_sure(line, values, doubts, _entry_page(company_id, line, values))
     saved = True
     try:
         check = linequality.record_check(company_id, line_id, values)

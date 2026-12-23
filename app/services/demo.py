@@ -8,6 +8,8 @@ over many short requests, so nothing changes for the audience until the swap.
 Works only in the fictional company (`factory_demo.SLUG`), for the people who administer it.
 """
 
+import uuid
+
 from flask_login import current_user
 from sqlalchemy import select
 
@@ -24,7 +26,7 @@ from app.models import (
 )
 from app.models.factory import PlanBaseline
 from app.policies import forget_authorization, require
-from app.services import factory_demo, jobroles
+from app.services import factory_demo, jobroles, navigation
 from app.services.audit import record as audit
 from app.services.auth import password_hash
 from app.services.business import DomainError, company_lock
@@ -103,6 +105,35 @@ def _set_aside(company, moment):
     """Archive a demo factory under a name of its own, so its records stay as they were."""
     company.slug = f"{factory_demo.SLUG}-{moment:%Y%m%d%H%M%S}-{str(company.id)[:4]}"
     company.status, company.archived_at = "archived", moment
+
+
+def moved(path):
+    """Where a screen left open on a demo factory that was started over should go, if anywhere.
+
+    Only for people who belong to the factory that replaced it; everyone else keeps the
+    ordinary "not found" page.
+    """
+    parts = path.split("/")
+    if len(parts) < 3 or parts[1] != "companies" or not current_user.is_authenticated:
+        return None
+    try:
+        old = db.session.get(Organization, uuid.UUID(parts[2]))
+    except ValueError:
+        return None
+    if old is None or old.archived_at is None or not old.slug.startswith(f"{factory_demo.SLUG}-"):
+        return None
+    current = db.session.scalar(
+        select(Organization.id)
+        .join(Membership, Membership.organization_id == Organization.id)
+        .where(
+            Organization.slug == factory_demo.SLUG,
+            Organization.archived_at.is_(None),
+            Membership.user_id == current_user.id,
+            Membership.status == "active",
+            Membership.archived_at.is_(None),
+        )
+    )
+    return navigation.landing(current) if current else None
 
 
 def begin(company_id):

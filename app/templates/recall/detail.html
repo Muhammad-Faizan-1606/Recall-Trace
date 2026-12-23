@@ -51,7 +51,7 @@
     </section>
 
     <section class="section" aria-labelledby="evidence-heading">
-      <div class="section-head"><h2 id="evidence-heading">Private evidence</h2><a href="{{ url_for('evidence.listing', company_id=company_id) }}">Upload files</a></div>
+      <div class="section-head"><h2 id="evidence-heading">Private evidence</h2>{% if shows(company_id, 'evidence.read') %}<a href="{{ url_for('evidence.listing', company_id=company_id) }}">Upload files</a>{% endif %}</div>
       <ul class="stack-list">{% for link in links %}<li>{{ link.document_id }}{% if editable %}<form class="inline-action" method="post" action="{{ url_for('recall.detach_document',company_id=company_id,case_id=row.id,link_id=link.id) }}">{{ action.csrf_token }}<input name="version" type="hidden" value="{{ link.version }}"><button class="btn btn-sm btn-outline-danger">Detach draft evidence</button></form>{% endif %}</li>{% else %}<li class="empty">No documents attached. Only files that passed the malware scan can be attached.</li>{% endfor %}</ul>
       {% if open_case %}<details><summary>Attach scanned document</summary><form method="post" action="{{ url_for('recall.document',company_id=company_id,case_id=row.id) }}">{{ fields(documents) }}<button class="btn btn-primary">Attach scanned document</button></form></details>{% endif %}
     </section>

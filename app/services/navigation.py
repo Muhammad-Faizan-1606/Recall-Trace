@@ -253,7 +253,7 @@ def menu(company_id):
             shows("audit.read") and page(
                 "Audit history", "list-checks", "security.audit", more=True
             ),
-            sees("dashboard") and page(
+            planning and page(
                 "Getting started", "compass", "planner.getting_started",
                 factory + "getting-started", more=True, quiet=True,
             ),

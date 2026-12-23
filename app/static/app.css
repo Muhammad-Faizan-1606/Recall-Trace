@@ -3161,6 +3161,11 @@ a.line-head { color: inherit; text-decoration: none; } a.line-head:hover strong 
 }
 /* The hour screen fits one phone screen, so Save sits after the last question instead of over it. */
 .record-save.is-flat { position: static; }
+.record-doubts { display: grid; gap: .75rem; margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.record-doubts li { padding: 1rem 1.25rem; border: 1px solid var(--coral); border-radius: 18px; background: var(--surface); }
+.record-doubts strong { font-family: var(--display); font-size: 2.25rem; line-height: 1.2; }
+.record-doubts p { margin: .25rem 0 0; color: var(--muted); }
+.record-sure { display: grid; gap: .75rem; } .record-sure .btn { min-height: 60px; display: flex; align-items: center; justify-content: center; gap: .875rem; border-radius: 20px; font-size: 1.125rem; }
 @media (max-width: 640px) {
   .is-hour .record-ask, .is-hour .record-ask label { flex-wrap: nowrap; font-size: 1.125rem; margin-bottom: 0; }
   .is-hour .record-number { height: 3.375rem; }

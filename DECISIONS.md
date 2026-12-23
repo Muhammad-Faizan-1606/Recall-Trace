@@ -449,3 +449,10 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Everyone's home shows the problems their own job can fix:** their line, machines, or quality. The full list stays one tap away.
 - **The demo factory has five people with their own sign-ins.** The addresses end in `.test`, which can never receive mail. The presenter picks one password on "Run the demo"; none is stored in the code. None of the five can manage access.
 - **Starting the demo over builds a new factory and swaps it in.** Records are append-only, so nothing is erased. The new factory is dated today and built in many short steps, because one request on the host may last 60 seconds. The old one is archived. All of this works only in the fictional company, for its administrators.
+
+## 23 December 2026 — After the last review: four demo problems
+
+- **An unlikely number is questioned once, never refused.** More than twice the hour's plan, or rejects above half of it, opens "Is this right?" before anything is saved. The person who counted has the last word, because a real count above the plan must still be recorded. Corrections and quality checks ask the same way.
+- **A link is drawn only where its page will open.** Templates use `door`, which writes plain text for someone without the permission. The server still checks every request; this only spares people a dead end. A test follows the links of the demo's people and fails on any refused page.
+- **Screens left open on a restarted demo move to the new one.** An archived demo factory answers its own people with the way to its replacement instead of "not found". Anyone else still gets "not found", and no other archived company does this.
+- **Today asks less when nobody is there:** every four seconds while used, once a minute after half an hour, and not at all after two hours, when the page says that it is resting. This keeps a forgotten tab from using up the hosted Redis allowance.

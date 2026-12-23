@@ -4,7 +4,9 @@
   "use strict";
   var three = document.querySelector("[data-pulse]");
   if (!three) return;
-  var EVERY_MS = 4000;
+  // Each ask costs the server a little, so a screen nobody is near slows down and then rests.
+  var EVERY_MS = 4000, BUSY_MS = 30 * 60000, SLOW_MS = 60000, REST_MS = 2 * 60 * 60000;
+  var used = Date.now(), asked = 0, resting = document.querySelector("[data-resting]");
   var opened = Number(three.getAttribute("data-total")), seen = null, asking = false;
   var strip = document.querySelector("[data-just-now]"), added = three.querySelector("[data-added]");
   var link = strip.querySelector("[data-just-link]");
@@ -33,13 +35,21 @@
     window.dispatchEvent(new Event("factory:changed"));
   }
   function ask() {
-    if (document.hidden || asking) return;
-    asking = true;
+    var idle = Date.now() - used;
+    resting.hidden = idle < REST_MS;
+    if (document.hidden || asking || idle >= REST_MS) return;
+    if (idle >= BUSY_MS && Date.now() - asked < SLOW_MS) return;
+    asking = true; asked = Date.now();
     fetch(three.getAttribute("data-pulse") + "?seen=" + encodeURIComponent(seen || ""), { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (r) {
+        // Signed out, or the demo was started over: open the page the server points to.
+        if (r.redirected) { window.location.assign(r.url); throw new Error("moved"); }
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
       .then(function (data) {
         var first = seen === null;
-        if (!first && data.key !== seen && data.figures) show(data);
+        if (!first && data.key !== seen && data.figures) { used = Date.now(); show(data); }
         seen = data.key;
       })
       .catch(function () { /* The next ask tries again. */ })
@@ -48,4 +58,11 @@
   ask();
   window.setInterval(ask, EVERY_MS);
   document.addEventListener("visibilitychange", ask);
+  ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach(function (name) {
+    window.addEventListener(name, function () {
+      var slept = Date.now() - used >= BUSY_MS;
+      used = Date.now();
+      if (slept) ask();
+    }, { passive: true });
+  });
 })();

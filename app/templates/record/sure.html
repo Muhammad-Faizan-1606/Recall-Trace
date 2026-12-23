@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% from 'record/_parts.html' import line_bar %}
+{% block title %}{{ tr('Is this right?') }} · {{ line_name(line.name) }}{% endblock %}
+{% block place_tabs %}{% endblock %}
+{% block content %}
+<div class="record-page is-sure">
+  {{ line_bar(line, company_id, back) }}
+  <h1 class="record-ask">{{ tr('Is this right?') }}</h1>
+  <ul class="record-doubts">{% for name, number, usual in doubts %}<li><strong>{{ '{:,}'.format(number) }}</strong> <span>{{ tr(name) }}</span><p>{{ tr('That is a lot. For this hour we expected about {n} at most.', n='{:,}'.format(usual)) }}</p></li>{% endfor %}</ul>
+  <form method="post" action="{{ request.path }}">
+    {{ action_form.csrf_token }}
+    {% for name, value in values.items() if name not in ('csrf_token', 'sure') %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <div class="record-sure">
+      <a class="btn btn-primary" href="{{ back }}">{{ tr('No, change it') }}</a>
+      <button class="btn btn-outline-secondary" type="submit" name="sure" value="1">{{ tr('Yes, save it') }}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

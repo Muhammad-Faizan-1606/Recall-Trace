@@ -3,7 +3,7 @@ import uuid
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from flask import Flask, abort, g, make_response, render_template, request, session
+from flask import Flask, abort, g, make_response, redirect, render_template, request, session
 from flask_login import current_user, logout_user
 from redis import Redis
 from redis.exceptions import RedisError
@@ -163,6 +163,8 @@ def create_app(config=None):
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
+    from app.services import demo
+
     # Our own pages for the common refusals, in place of the server's plain defaults.
     # They say what happened without revealing whether a record exists (403 and 404
     # read alike for another company's data), and they keep headers such as Allow.
@@ -177,6 +179,11 @@ def create_app(config=None):
 
     def http_error(error):
         accept = request.accept_mimetypes
+        # A screen left open while the presenter started the demo over follows the new copy.
+        if error.code == 404 and not isinstance(error, SecurityError):
+            target = demo.moved(request.path)
+            if target:
+                return redirect(target, 303)
         # An untrusted Host header fails before Flask can build any link, so that request
         # (and any JSON-only client) gets Werkzeug's plain response instead of the page.
         # 413 is deliberately not in error_pages: an oversized upload is turned away without

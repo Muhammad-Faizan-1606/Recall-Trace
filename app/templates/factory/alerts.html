@@ -28,10 +28,10 @@
       <p class="mb-2">{{ a.detail }}</p>
       <p class="fine-print mb-0">
         First seen {{ a.first_seen_at|when }}{% if not a.cleared_at and a.status != 'resolved' %} · still seen {{ age(a.last_seen_at, moment) }} ago{% endif %}
-        {% if a.work_center_id in lines %} · <a href="{{ url_for('shopfloor.line_day', company_id=company_id, line_id=a.work_center_id) if lines[a.work_center_id].startswith(('QIE', 'PARK', 'RWD', 'SUN')) or a.kind in ('efficiency_low', 'efficiency_high', 'line_starving') else url_for('factory.detail', company_id=company_id, resource='work-centers', record_id=a.work_center_id) }}">{{ lines[a.work_center_id] }}</a>{% endif %}
-        {% if a.machine_id in machines %} · <a href="{{ url_for('factory.detail', company_id=company_id, resource='machines', record_id=a.machine_id) }}">{{ machines[a.machine_id] }}</a>{% endif %}
-        {% if a.production_order_id in orders %} · <a href="{{ url_for('planning.order', company_id=company_id, order_id=a.production_order_id) }}">{{ orders[a.production_order_id] }}</a>{% endif %}
-        {% if a.dye_batch_id in batches %} · <a href="{{ url_for('shopfloor.batch', company_id=company_id, batch_id=a.dye_batch_id) }}">Batch {{ batches[a.dye_batch_id] }}</a>{% endif %}
+        {% if a.work_center_id in lines %} · {% set on_floor = lines[a.work_center_id].startswith(('QIE', 'PARK', 'RWD', 'SUN')) or a.kind in ('efficiency_low', 'efficiency_high', 'line_starving') %}{{ door(sees(company_id, 'floor' if on_floor else 'machines'), url_for('shopfloor.line_day', company_id=company_id, line_id=a.work_center_id) if on_floor else url_for('factory.detail', company_id=company_id, resource='work-centers', record_id=a.work_center_id), lines[a.work_center_id]) }}{% endif %}
+        {% if a.machine_id in machines %} · {{ door(sees(company_id, 'machines'), url_for('factory.detail', company_id=company_id, resource='machines', record_id=a.machine_id), machines[a.machine_id]) }}{% endif %}
+        {% if a.production_order_id in orders %} · {{ door(sees(company_id, 'planning'), url_for('planning.order', company_id=company_id, order_id=a.production_order_id), orders[a.production_order_id]) }}{% endif %}
+        {% if a.dye_batch_id in batches %} · {{ door(sees(company_id, 'floor'), url_for('shopfloor.batch', company_id=company_id, batch_id=a.dye_batch_id), 'Batch ' ~ batches[a.dye_batch_id]) }}{% endif %}
         {% if a.owner_id %} · Owner {{ people.get(a.owner_id, 'a former member') }}{% endif %}
       </p>
       {% if a.status == 'resolved' %}<p class="resolution mb-0"><strong>Resolved {{ a.resolved_at|when }}:</strong> {{ a.resolution_note }}</p>{% endif %}

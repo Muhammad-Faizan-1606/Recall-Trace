@@ -22,7 +22,7 @@
         <thead><tr><th scope="col" class="heat-label">Site</th>{% for d in b.departments %}<th scope="col" class="num">{{ d|capitalize if d != 'embellishment' else 'Printing' }}</th>{% endfor %}</tr></thead>
         <tbody>{% for site in b.sites %}<tr><th scope="row" class="heat-label">{{ site.name }}</th>{% for d in b.departments %}{% set v = b.utilisation.get((site.id, d)) %}<td class="cell">{% if v is none %}<span class="off-cell">—</span>{% else %}<span class="{{ 'u4' if v > 100 else ('u3' if v >= 85 else ('u2' if v >= 50 else ('u1' if v > 0 else 'u0'))) }} f{{ v|level(100, 10) }}">{{ v|round|int }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
       </table></div>
-      <p class="heat-legend fine-print"><span class="u1"></span> under 50% <span class="u2"></span> 50–85% <span class="u3"></span> 85–100% <span class="u4"></span> over capacity · <a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a></p>
+      <p class="heat-legend fine-print"><span class="u1"></span> under 50% <span class="u2"></span> 50–85% <span class="u3"></span> 85–100% <span class="u4"></span> over capacity{% if sees(company_id, 'planning') %} · <a href="{{ url_for('planning.board', company_id=company_id) }}">Planning board</a>{% endif %}</p>
     </section>
 
     <section class="section" aria-labelledby="trend-heading">
@@ -51,7 +51,7 @@
       <ol class="risk-route">
         {% for o, spare in b.at_risk[:8] %}
         <li class="{{ 'is-late' if spare < 0 else 'is-tight' }}">
-          <a class="on-navy" href="{{ url_for('planning.order', company_id=company_id, order_id=o.id) }}">{{ o.reference }}</a>
+          {{ door(sees(company_id, 'planning'), url_for('planning.order', company_id=company_id, order_id=o.id), o.reference, 'on-navy') }}
           <span class="risk-margin">{% if spare < 0 %}{{ -spare }} day{{ 's' if spare != -1 }} late{% else %}{{ spare }} day{{ 's' if spare != 1 }} spare{% endif %}</span>
           <span class="fine-print">Ship date {{ o.ex_factory_on.strftime('%d %b') }} · {{ o.status }}</span>
         </li>

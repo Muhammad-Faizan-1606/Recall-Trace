@@ -19,7 +19,7 @@
   <section class="machine-group" aria-labelledby="wc-{{ center.id }}">
     <div class="machine-group-head">
       <h2 id="wc-{{ center.id }}">{{ center.name }}</h2>
-      <span class="fine-print">{{ center.code }}{% if key == 'sewing' %} · <a href="{{ url_for('balancing.visual', company_id=company_id, line_id=center.id) }}">Open line</a>{% endif %}</span>
+      <span class="fine-print">{{ center.code }}{% if key == 'sewing' and sees(company_id, 'lines') %} · <a href="{{ url_for('balancing.visual', company_id=company_id, line_id=center.id) }}">Open line</a>{% endif %}</span>
     </div>
     <ul class="machine-grid" aria-label="Machines in {{ center.name }}">
       {% for machine, class_name in machines %}

@@ -2,10 +2,10 @@
 <div class="page-head">
   <div><h1>Quality and holds</h1><p>Published criteria and completed observations remain frozen. A different reviewer must authorize release of a lot hold.</p></div>
   <div class="page-actions">
-    <a class="btn btn-outline-secondary" href="{{ url_for('quality.template_form',company_id=company_id) }}">New template</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('quality.inspection_form',company_id=company_id) }}">Inspect lot</a>
-    <a class="btn btn-warning" href="{{ url_for('quality.hold_form',company_id=company_id) }}">Place hold</a>
-    <a class="btn btn-primary" href="{{ url_for('quality.issue_form',company_id=company_id) }}">Report quality issue</a>
+    {% if shows(company_id, 'quality.inspect') %}<a class="btn btn-outline-secondary" href="{{ url_for('quality.template_form',company_id=company_id) }}">New template</a>{% endif %}
+    {% if shows(company_id, 'quality.inspect') %}<a class="btn btn-outline-secondary" href="{{ url_for('quality.inspection_form',company_id=company_id) }}">Inspect lot</a>{% endif %}
+    {% if shows(company_id, 'quality.hold') %}<a class="btn btn-warning" href="{{ url_for('quality.hold_form',company_id=company_id) }}">Place hold</a>{% endif %}
+    {% if shows(company_id, 'quality.inspect') %}<a class="btn btn-primary" href="{{ url_for('quality.issue_form',company_id=company_id) }}">Report quality issue</a>{% endif %}
   </div>
 </div>
 <nav aria-label="On this page"><dl class="facts">

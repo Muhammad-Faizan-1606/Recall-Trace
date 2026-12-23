@@ -464,7 +464,7 @@ def optimizer_apply(company_id):
 @bp.get("/getting-started")
 @login_required
 def getting_started(company_id):
-    ctx = context(company_id, area="dashboard")
+    ctx = context(company_id, area="planning")
     steps = onboarding.steps(company_id)
     return render_template(
         "planner/getting_started.html",

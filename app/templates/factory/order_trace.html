@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}{{ order.reference }} · Traceability{% endblock %}
 {% block content %}
-{% macro lot_link(lot) %}<a href="{{ url_for('master.detail', company_id=company_id, resource='lots', record_id=lot.id) }}">{{ lot.lot_code }}</a>{% endmacro %}
-<p class="back-link"><a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a></p>
+{% macro lot_link(lot) %}{{ door(shows(company_id, 'catalog.read'), url_for('master.detail', company_id=company_id, resource='lots', record_id=lot.id), lot.lot_code) }}{% endmacro %}
+<p class="back-link">{{ door(sees(company_id, 'planning'), url_for('planning.order', company_id=company_id, order_id=order.id), order.reference) }}</p>
 <div class="page-head">
   <div>
     <h1>{{ order.reference }} · yarn to carton</h1>
@@ -36,7 +36,7 @@
   </li>
   <li class="chain-step">
     <h2>Shipped</h2>
-    {% for shipment, line in c.shipments %}<p>{{ shipment.reference }} · {{ line.quantity|qty }} pcs<br><span class="tag {{ 'tag-good' if shipment.status == 'posted' else '' }}">{{ 'dispatched' if shipment.status == 'posted' else shipment.status }}</span></p>{% else %}<p class="fine-print">Not shipped yet. Ship packed garment lots from <a href="{{ url_for('operations.dashboard', company_id=company_id) }}">Operations</a>.</p>{% endfor %}
+    {% for shipment, line in c.shipments %}<p>{{ shipment.reference }} · {{ line.quantity|qty }} pcs<br><span class="tag {{ 'tag-good' if shipment.status == 'posted' else '' }}">{{ 'dispatched' if shipment.status == 'posted' else shipment.status }}</span></p>{% else %}<p class="fine-print">Not shipped yet. Ship packed garment lots from {{ door(shows(company_id, 'catalog.read'), url_for('operations.dashboard', company_id=company_id), 'Operations') }}.</p>{% endfor %}
   </li>
 </ol>
 
