@@ -175,7 +175,7 @@ class Chart:
         """A value as the page shows it: one decimal for percentages and DHU."""
         if value is None:
             return "—"
-        if self.unit == "%" or self.title == "End-line DHU":
+        if self.unit == "%" or self.title == "Defects per 100 pieces":
             return f"{Decimal(value):.1f}{self.unit}"
         return f"{value}{self.unit}"
 
@@ -260,10 +260,16 @@ def _chart(title, unit, weeks, getter, ceiling=None, target=None, higher_is_bett
 def charts(weeks):
     return [
         _chart("On-time delivery", "%", weeks, lambda w: w.otd, Decimal(100), Decimal(95)),
-        _chart("Schedule adherence", "%", weeks, lambda w: w.adherence, Decimal(100), Decimal(90)),
+        _chart("Plan kept", "%", weeks, lambda w: w.adherence, Decimal(100), Decimal(90)),
         _chart("Sewing efficiency", "%", weeks, lambda w: w.efficiency, Decimal(100)),
         _chart(
-            "End-line DHU", "", weeks, lambda w: w.dhu, None, Decimal("7.5"), higher_is_better=False
+            "Defects per 100 pieces",
+            "",
+            weeks,
+            lambda w: w.dhu,
+            None,
+            Decimal("7.5"),
+            higher_is_better=False,
         ),
         _chart(
             "Changeovers",

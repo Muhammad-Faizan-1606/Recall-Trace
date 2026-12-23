@@ -258,7 +258,7 @@ def periods(company_id, windows, priced):
 
 
 def late_orders(company_id):
-    """[(order, days late)] for open orders planned to finish after ex-factory, worst first."""
+    """[(order, days late)] for open orders planned to finish after its ship date, worst first."""
     orders = db.session.scalars(
         select(ProductionOrder).where(
             ProductionOrder.organization_id == company_id,
@@ -271,7 +271,7 @@ def late_orders(company_id):
 
 
 def order_counts(company_id):
-    """(open orders, those planned to finish by their ex-factory date)."""
+    """(open orders, those planned to finish by their ship date)."""
     return db.session.execute(
         select(
             func.count(ProductionOrder.id),

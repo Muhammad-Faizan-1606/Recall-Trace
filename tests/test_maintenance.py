@@ -216,3 +216,47 @@ def test_maintenance_screens_and_permissions(shop, client):
     )
     assert response.status_code == 403
     assert machine("OL-2").status == "active"
+
+
+def test_the_page_lists_stopped_machines_longest_first_with_one_button_each(shop, client):
+    company_id = shop.company_id
+    first = maintenance.report_breakdown(
+        company_id, {"asset_tag": "OL-1", "description": "Belt snapped"}
+    )
+    second = maintenance.report_breakdown(
+        company_id, {"asset_tag": "OL-2", "description": "Motor hot"}
+    )
+    first.reported_at = now() - timedelta(minutes=20)
+    second.reported_at = now() - timedelta(hours=5)
+    db.session.commit()
+    assert [r.machine.asset_tag for r in maintenance.stopped_machines(company_id)][:2] == [
+        "OL-2",
+        "OL-1",
+    ]
+    login(client)
+    url = f"/companies/{company_id}/factory/maintenance"
+    page = client.get(url)
+    assert page.text.index("Motor hot") < page.text.index("Belt snapped")
+    assert page.text.count("Start repair") == 2
+    for action, extra in (("start", {}), ("close", {"work_done": "New motor"})):
+        db.session.refresh(second)
+        response = client.post(
+            f"{url}/tickets/{second.id}/{action}",
+            data={
+                "csrf_token": csrf(page),
+                "version": str(second.version),
+                "after": "list",
+                **extra,
+            },
+        )
+        assert response.status_code == 303 and response.headers["Location"].endswith("/maintenance")
+    page = client.get(url)
+    assert "Motor hot" not in page.text and "Belt snapped" in page.text
+    assert machine("OL-2").status == "active"
+
+
+def test_how_long_a_stop_has_lasted_in_words():
+    words = maintenance.lasting
+    assert words(timedelta(minutes=25)) == "25 min"
+    assert words(timedelta(minutes=230)) == "3 h 50 min" and words(timedelta(hours=2)) == "2 h"
+    assert words(timedelta(hours=26)) == "1 day 2 h" and words(timedelta(days=2)) == "2 days"

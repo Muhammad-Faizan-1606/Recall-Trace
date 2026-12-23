@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Follow a yarn lot · {{ company.name }}{% endblock %}
+{% block extra_head %}<script src="{{ url_for('static', filename='follow.js') }}" defer></script>{% endblock %}
+{% block content %}
+{% macro n(value) %}{{ '{:,}'.format(value) }}{% endmacro %}
+{% if not lot %}
+<div class="page-head"><div><h1>Follow a yarn lot</h1><p>No yarn lots are recorded yet. Receive yarn as a lot and choose it on each knitted roll, and its route to the cartons appears here.</p></div></div>
+{% else %}
+{% set gone = route.shipped_orders|length %}
+<div class="page-head">
+  <div>
+    <h1>{{ lot.lot_code }} {% if route.reached %}went into {{ route.reached|length }} order{{ 's' if route.reached|length != 1 }}{% else %}has not been used yet{% endif %}</h1>
+    <p>{% if gone %}{{ n(route.shipped) }} garments from {{ gone }} of them have already shipped.{% elif route.reached %}Nothing made from it has left the factory.{% endif %}{% if case %} This lot is under investigation.{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    <form class="lot-pick" method="get" action="{{ url_for('shopfloor.follow', company_id=company_id) }}" data-lot-pick>
+      <label class="visually-hidden" for="lot">Yarn lot</label>
+      <select class="form-select" id="lot" name="lot">{% for x in lots %}<option value="{{ x.id }}"{% if x.id == lot.id %} selected{% endif %}>{{ x.lot_code }}</option>{% endfor %}</select>
+      <noscript><button class="btn btn-outline-secondary" type="submit">Follow</button></noscript>
+    </form>
+    {% if case %}<a class="btn btn-primary btn-lg" href="{{ url_for('recall.detail', company_id=company_id, case_id=case.id) }}">Open the investigation</a>
+    {% elif can_trace and route.reached %}<a class="btn btn-primary btn-lg" href="{{ url_for('recall.editor', company_id=company_id) }}">Start an investigation</a>{% endif %}
+  </div>
+</div>
+
+{% if scene %}
+<section class="iso-stage route-stage" aria-label="The lot's route in 3D" data-route='{{ scene|tojson }}'>
+  <svg class="iso-scene" viewBox="0 0 1200 640" role="img" aria-label="{{ lot.lot_code }} moving from the yarn store through dyeing, cutting and packing to {{ gone }} shipment{{ 's' if gone != 1 }}. The list below says the same in words." data-route-scene></svg>
+  <button class="btn btn-sm btn-outline-secondary route-again" type="button" data-route-again hidden>Play again</button>
+</section>
+<dl class="route-sum">
+  <div><dt>Already shipped</dt><dd>{{ n(route.shipped) }}<small>{% if route.customers %}to {{ route.customers|join(', ') }}{% else %}nothing yet{% endif %}</small></dd></div>
+  <div><dt>Still in the factory</dt><dd>{{ n(route.inside) }}<small>pieces that can be held back</small></dd></div>
+  <div><dt>Orders without this yarn</dt><dd>{{ [route.running - route.reached|length, 0]|max }}<small>of {{ route.running }} on the floor</small></dd></div>
+</dl>
+
+<h2 id="each-heading">Order by order</h2>
+<ol class="route-list" aria-labelledby="each-heading">
+  {% for row in route.reached %}
+  <li>
+    <div class="route-order"><strong>{% if sees(company_id, 'planning') %}<a href="{{ url_for('planning.order', company_id=company_id, order_id=row.order.id) }}">{{ row.order.reference }}</a>{% else %}{{ row.order.reference }}{% endif %}</strong><span>{{ row.style.name }}, {{ row.order.colour }}</span></div>
+    <ul>
+      {% for reference, customer, cartons, pieces in row.shipments %}<li class="is-gone"><b>{{ n(pieces) }}</b> shipped to {{ customer }}<small>{{ reference }}{% if cartons %}, cartons {{ cartons }}{% endif %}</small></li>{% endfor %}
+      {% if row.packed > row.shipped %}<li><b>{{ n(row.packed - row.shipped) }}</b> packed, not shipped</li>{% endif %}
+      {% if row.sewn %}<li><b>{{ n(row.sewn) }}</b> sewn, not packed</li>{% endif %}
+      {% if row.on_lines %}<li><b>{{ n(row.on_lines) }}</b> on the sewing lines</li>{% endif %}
+      {% if row.waiting %}<li><b>{{ n(row.waiting) }}</b> cut, waiting</li>{% endif %}
+      {% if not (row.packed or row.sewn or row.on_lines or row.waiting) %}<li><b>{{ n(row.kg|round|int) }} kg</b> dyed, not cut yet</li>{% endif %}
+    </ul>
+  </li>
+  {% endfor %}
+</ol>
+<p class="fine-print">From the rolls, dye batches, bundle tickets and shipments people recorded. If any part of a packed lot used this yarn, the whole lot is counted.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

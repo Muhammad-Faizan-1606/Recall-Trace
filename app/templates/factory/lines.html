@@ -18,7 +18,7 @@
   <div><dt>Pieces per day at plan</dt><dd>{{ pieces|cap }}</dd></div>
 </dl>
 
-<p class="fine-print">Balance efficiency = garment SAM ÷ (stations × busiest station's minutes). Below about 85% the line is waiting on its bottleneck; open the line to move work off it.</p>
+<p class="fine-print">Balance efficiency = sewing time per piece ÷ (stations × busiest station's minutes). Below about 85% the line is waiting on its slowest station; open the line to move work off it.</p>
 
 {% for site, items in groups %}
 <section class="section" aria-labelledby="site-{{ loop.index }}">

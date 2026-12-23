@@ -252,8 +252,10 @@ def map(company_id):  # noqa: A001 - the page is the factory map
     )
 
 
-def problem_href(company_id, station):
+def problem_href(company_id, station, kind):
     """Where a problem in this building is put right, among the screens this person has."""
+    if kind == "machine_down" and jobroles.sees(company_id, "maintenance"):
+        return url_for("maintenance.overview", company_id=company_id)
     if station == "shipped" and jobroles.sees(company_id, "planning"):
         return url_for("planning.board", company_id=company_id)
     if station == "sewing" and jobroles.sees(company_id, "floor"):
@@ -268,8 +270,8 @@ def map_data(company_id):
     stations, flows, _ = factorymap.build(company_id)
     data = factorymap.as_json(stations, flows)
     data["problems"] = {
-        key: {"text": text, "tone": tone, "href": problem_href(company_id, key)}
-        for key, (text, tone) in factorymap.problems(company_id).items()
+        key: {"text": text, "tone": tone, "href": problem_href(company_id, key, kind)}
+        for key, (text, tone, kind) in factorymap.problems(company_id).items()
     }
     response = jsonify(data)
     response.headers["Cache-Control"] = "no-store"

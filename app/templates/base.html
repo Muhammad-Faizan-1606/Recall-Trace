@@ -83,7 +83,7 @@
     </nav>
     {% endfor %}{% endif %}{% endblock %}
     {% block content %}{% endblock %}
-    <footer class="page-footer">{% block workspace_footer %}{{ 'Development' if config.APP_ENV != 'production' else 'Business' }} workspace. Quantities and trace scope show recorded evidence, not confirmed defects.{% endblock %}</footer>
+    <footer class="page-footer">{% block workspace_footer %}Figures come from what people recorded in {{ company.name if company is defined and company else 'RecallTrace' }}.{% endblock %}</footer>
   </main>
 </div>
 </body></html>

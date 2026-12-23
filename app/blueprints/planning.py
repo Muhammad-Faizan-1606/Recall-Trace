@@ -95,7 +95,7 @@ class OrderForm(ActionForm):
         filters=[lambda value: trimmed(str(value)) if value is not None else value],
     )
     ex_factory_on = DateField(
-        "Ex-factory date",
+        "Ship date",
         validators=[DataRequired()],
         description="The day the goods must leave the factory.",
     )
@@ -121,7 +121,7 @@ class OrderForm(ActionForm):
         "Reason for changing quantity or date",
         validators=[Optional(), Length(max=200)],
         filters=[lambda value: trimmed(str(value)) if value is not None else value],
-        description="Needed when a planned order's pieces or ex-factory date change; "
+        description="Needed when a planned order's pieces or ship date change; "
         "kept in the order's amendment history.",
     )
 

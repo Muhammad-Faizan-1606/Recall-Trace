@@ -540,3 +540,149 @@ def yarn_lots(company_id):
         )
         .order_by(Lot.lot_code)
     ).all()
+
+
+# ---------- Following one yarn lot forward ----------
+
+
+@dataclass
+class Reached:
+    """What one yarn lot became in one production order."""
+
+    order: ProductionOrder
+    style: Style
+    batches: list = field(default_factory=list)  # dye batch numbers
+    kg: Decimal = Decimal(0)
+    waiting: int = 0  # pieces cut, not yet on a line
+    on_lines: int = 0
+    sewn: int = 0  # sewn, not yet packed
+    packed: int = 0
+    shipments: list = field(default_factory=list)  # [(reference, customer, cartons, pieces)]
+
+    @property
+    def shipped(self):
+        return sum(pieces for *_, pieces in self.shipments)
+
+    @property
+    def inside(self):
+        """Pieces that have not left the factory."""
+        return self.waiting + self.on_lines + self.sewn + max(0, self.packed - self.shipped)
+
+
+@dataclass
+class YarnRoute:
+    lot: Lot
+    reached: list  # [Reached], most shipped first
+    running: int  # orders on the floor
+    kg: Decimal
+
+    @property
+    def shipped_orders(self):
+        return [r for r in self.reached if r.shipped]
+
+    @property
+    def shipped(self):
+        return sum(r.shipped for r in self.reached)
+
+    @property
+    def inside(self):
+        return sum(r.inside for r in self.reached)
+
+    @property
+    def customers(self):
+        return sorted({customer for r in self.reached for _, customer, *_ in r.shipments})
+
+
+def yarn_route(company_id, lot):
+    """Where a yarn lot went: rolls, dye batches, bundles, garment lots and shipments.
+
+    Read from the floor's own records, so it answers before anyone opens an investigation.
+    Like the recall trace it is conservative: a garment lot packed from any affected bundle
+    counts whole, and so does every shipment of it.
+    """
+    from app.models.master import Partner
+    from app.models.operations import SalesOrder, Shipment, ShipmentLine
+
+    def rows(model, *where):
+        return db.session.scalars(
+            select(model).where(model.organization_id == company_id, *where)
+        ).all()
+
+    rolls = rows(KnitRoll, KnitRoll.yarn_lot_id == lot.id)
+    batch_ids = {r.dye_batch_id for r in rolls if r.dye_batch_id}
+    batches = {b.id: b for b in rows(DyeBatch, DyeBatch.id.in_(batch_ids))} if batch_ids else {}
+    bundles = rows(CutBundle, CutBundle.dye_batch_id.in_(batch_ids)) if batch_ids else []
+    order_ids = {b.production_order_id for b in bundles}
+    order_ids |= {b.production_order_id for b in batches.values() if b.production_order_id}
+    orders = rows(ProductionOrder, ProductionOrder.id.in_(order_ids)) if order_ids else []
+    styles = {s.id: s for s in rows(Style, Style.id.in_({o.style_id for o in orders}))}
+    reached = {o.id: Reached(o, styles[o.style_id]) for o in orders}
+    for batch in sorted(batches.values(), key=lambda b: b.batch_number):
+        if batch.production_order_id in reached:
+            reached[batch.production_order_id].batches.append(batch.batch_number)
+    for roll in rolls:
+        batch = batches.get(roll.dye_batch_id)
+        if batch and batch.production_order_id in reached:
+            reached[batch.production_order_id].kg += roll.kg
+    garment_lots = {}
+    for bundle in bundles:
+        row = reached[bundle.production_order_id]
+        if bundle.garment_lot_id:
+            garment_lots[bundle.garment_lot_id] = row
+        elif bundle.status == "cut":
+            row.waiting += bundle.pieces
+        elif bundle.status == "issued":
+            row.on_lines += bundle.pieces
+        else:
+            row.sewn += bundle.pieces
+    if garment_lots:
+        for lot_id, pieces in db.session.execute(
+            select(CutBundle.garment_lot_id, func.sum(CutBundle.pieces))
+            .where(
+                CutBundle.organization_id == company_id, CutBundle.garment_lot_id.in_(garment_lots)
+            )
+            .group_by(CutBundle.garment_lot_id)
+        ):
+            garment_lots[lot_id].packed += int(pieces)
+        for lot_id, reference, cartons, customer, quantity in db.session.execute(
+            select(
+                ShipmentLine.lot_id,
+                Shipment.reference,
+                Shipment.tracking_reference,
+                Partner.name,
+                ShipmentLine.quantity,
+            )
+            .join(
+                Shipment,
+                (Shipment.id == ShipmentLine.shipment_id)
+                & (Shipment.organization_id == ShipmentLine.organization_id),
+            )
+            .join(
+                SalesOrder,
+                (SalesOrder.id == Shipment.sales_order_id)
+                & (SalesOrder.organization_id == Shipment.organization_id),
+            )
+            .join(
+                Partner,
+                (Partner.id == SalesOrder.customer_id)
+                & (Partner.organization_id == SalesOrder.organization_id),
+            )
+            .where(
+                ShipmentLine.organization_id == company_id,
+                ShipmentLine.lot_id.in_(garment_lots),
+                Shipment.status == "posted",
+            )
+            .order_by(Shipment.reference)
+        ):
+            garment_lots[lot_id].shipments.append((reference, customer, cartons, int(quantity)))
+    running = db.session.scalar(
+        select(func.count(ProductionOrder.id)).where(
+            ProductionOrder.organization_id == company_id, ProductionOrder.status == "released"
+        )
+    )
+    return YarnRoute(
+        lot,
+        sorted(reached.values(), key=lambda r: (-r.shipped, -r.packed, r.order.reference)),
+        running,
+        sum((r.kg for r in rolls if r.dye_batch_id), Decimal(0)),
+    )

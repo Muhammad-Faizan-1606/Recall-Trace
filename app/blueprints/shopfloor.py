@@ -29,10 +29,12 @@ from app.models.factory import (
     WorkCenter,
 )
 from app.models.master import Lot, Site
+from app.models.recall import CaseSource, RecallCase
 from app.policies import allowed, require
 from app.services import (
     alerts,
     balancing,
+    clients,
     factory_trace,
     factorymap,
     linequality,
@@ -178,7 +180,7 @@ def floor(company_id):
             1
             for items in grouped.values()
             for _, figures, target, *_ in items
-            if figures.efficiency is not None and figures.efficiency < target[3] - 5
+            if shopfloor.is_behind(figures, target[3])
         ),
         fallback=fallback,
         dhu_limit=linequality.DHU_LIMIT,
@@ -793,7 +795,7 @@ def check_new(company_id, line_id):
         dhu = check.defects / check.pieces_checked * 100
         flash(
             f"{check.stage.replace('line', '-line').capitalize()} check saved: {check.defects} "
-            f"defects in {check.pieces_checked} pieces (DHU {dhu:.1f}).",
+            f"defects in {check.pieces_checked} pieces, {dhu:.1f} per 100.",
             "success",
         )
     return _back_to_line(company_id, line_id, values.get("day") or local_today().isoformat(), saved)
@@ -841,6 +843,70 @@ def check_entry(company_id, check_id):
 
 
 # ---------- Traceability: posting the yarn-to-carton chain ----------
+
+
+MAX_LANES = 5  # orders drawn on the 3D route; the list below it shows every one
+
+
+@bp.get("/follow")
+@login_required
+def follow(company_id):
+    """Follow one yarn lot from the store to the cartons it reached."""
+    ctx = context(company_id, area="lines")
+    lots = factory_trace.yarn_lots(company_id)
+    flagged = {}  # lots named in an investigation that is still open, for people who see them
+    ctx["can_trace"] = allowed(company_id, "case.prepare")
+    if lots and (ctx["can_trace"] or allowed(company_id, "trace.run")):
+        for lot_id, case in db.session.execute(
+            select(CaseSource.lot_id, RecallCase)
+            .join(
+                RecallCase,
+                (RecallCase.id == CaseSource.case_id)
+                & (RecallCase.organization_id == CaseSource.organization_id),
+            )
+            .where(
+                CaseSource.organization_id == company_id,
+                CaseSource.lot_id.in_([lot.id for lot in lots]),
+                RecallCase.status.not_in(("closed", "cancelled")),
+            )
+            .order_by(RecallCase.created_at)
+        ):
+            flagged[lot_id] = case
+    wanted = request.args.get("lot")
+    lot = next((x for x in lots if str(x.id) == wanted), None)
+    if wanted and lot is None:
+        abort(404)
+    lot = lot or next((x for x in lots if x.id in flagged), lots[0] if lots else None)
+    route = factory_trace.yarn_route(company_id, lot) if lot else None
+    scene = None
+    if route and route.reached:
+        known = {badge.name: badge.short for badge in clients.badges(company_id).values()}
+        scene = {
+            "lot": lot.lot_code,
+            "lanes": [
+                {
+                    "order": row.order.reference,
+                    "style": row.style.name,
+                    "cut": bool(row.waiting or row.on_lines or row.sewn or row.packed),
+                    "packed": row.packed,
+                    "shipped": row.shipped,
+                    "inside": row.inside,
+                    "customer": known.get(row.shipments[0][1], row.shipments[0][1])
+                    if row.shipments
+                    else "",
+                }
+                for row in route.reached[:MAX_LANES]
+            ],
+        }
+    return render_template(
+        "factory/follow.html",
+        lots=lots,
+        lot=lot,
+        case=flagged.get(lot.id) if lot else None,
+        route=route,
+        scene=scene,
+        **ctx,
+    )
 
 
 @bp.get("/orders/<uuid:order_id>/trace")

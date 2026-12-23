@@ -4,7 +4,7 @@
 {% block extra_head %}<script src="{{ url_for('static', filename='record.js') }}" defer></script>{% endblock %}
 {% block place_tabs %}{% endblock %}
 {% block content %}
-<div class="record-page">
+<div class="record-page is-hour">
   {{ line_bar(line, company_id, url_for('record.line', company_id=company_id, line_id=line.id)) }}
   {% if not now.orders %}<p class="empty">No orders are released to the floor yet.</p>
   {% elif not now.next_hour %}<p class="empty">Every hour of today is recorded.</p>
@@ -17,6 +17,7 @@
     {% if now.last %}<button class="record-same" type="button" data-fill="{{ now.last.good_pieces }}" hidden>{{ both('Same as last hour') }}<b>{{ now.last.good_pieces }}</b></button>{% endif %}
     <div class="record-pad" data-pad hidden>{% for key in ['1','2','3','4','5','6','7','8','9'] %}<button type="button" data-key="{{ key }}">{{ key }}</button>{% endfor %}<button type="button" data-key="clear" aria-label="Clear">C</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="Delete the last digit">⌫</button></div>
     <div class="record-row"><label for="rejects">{{ both('Rejects') }}</label><span class="record-step"><button type="button" data-step="-1" data-for="rejects" aria-label="One less reject" hidden>−</button><input id="rejects" name="rejects" type="number" inputmode="numeric" min="0" max="100000" value="0" required><button type="button" data-step="1" data-for="rejects" aria-label="One more reject" hidden>+</button></span></div>
+    <div class="record-save is-flat"><button class="btn btn-primary" type="submit">{{ both('Save') }}</button></div>
     <details class="quiet-details"{% if not now.default_order %} open{% endif %}><summary>Order, hour and people</summary>
       <label class="form-label" for="order">Order</label>
       <select class="form-select" id="order" name="production_order_id">{% for o in now.orders %}<option value="{{ o.id }}"{% if o.id == now.default_order %} selected{% endif %}>{{ o.reference }}, {{ o.colour }}</option>{% endfor %}</select>
@@ -26,7 +27,6 @@
         <div><label class="form-label" for="minutes">Minutes</label><input class="form-control" id="minutes" name="minutes" type="number" inputmode="numeric" min="0" max="60" value="60" required></div>
       </div>
     </details>
-    <div class="record-save"><button class="btn btn-primary" type="submit">{{ both('Save') }}</button></div>
   </form>
   {% endif %}
 </div>

@@ -18,7 +18,7 @@ Delay risk (MCM's formula, with the rate taken from real output):
     remaining   = ordered pieces − good pieces made
     rate        = good pieces over the order's last 5 production days ÷ those days
     days needed = remaining ÷ rate, rounded up
-    score       = (days to ex-factory − buffer) − days needed
+    score       = (days to the ship date − buffer) − days needed
     buffer      = the company's dispatch buffer (planning rules, default 2 days)
 
     score < 0 critical · < 3 warning · < 7 caution · otherwise on track
@@ -314,15 +314,15 @@ class Risk:
     def explanation(self):
         if self.basis == "plan":
             if self.order.planned_finish_on is None:
-                return "Not planned yet: no finish date to compare with ex-factory."
+                return "Not planned yet: no finish date to compare with the ship date."
             return (
                 f"No output yet. Planned finish {self.order.planned_finish_on:%d %b} leaves "
-                f"{self.score} day{'s' if self.score != 1 else ''} before ex-factory, "
+                f"{self.score} day{'s' if self.score != 1 else ''} before the ship date, "
                 f"less {self.buffer} days' buffer."
             )
         return (
             f"{self.remaining:,} pieces left at {self.rate:.0f} a day = {self.days_needed} "
-            f"days; {self.days_left} days to ex-factory − {self.buffer} buffer → "
+            f"days; {self.days_left} days to the ship date − {self.buffer} buffer → "
             f"{self.score} day{'s' if self.score not in (1, -1) else ''} of margin."
         )
 

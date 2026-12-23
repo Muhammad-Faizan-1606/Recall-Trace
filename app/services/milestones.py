@@ -39,7 +39,7 @@ OPEN = ("draft", "planned", "released")
 ANCHOR_NAMES = {
     "plan_start": "plan start",
     "sewing_start": "sewing start",
-    "ex_factory": "ex-factory",
+    "ex_factory": "ship date",
 }
 # A knitwear critical path; factories edit the days and owners.
 STANDARD = (

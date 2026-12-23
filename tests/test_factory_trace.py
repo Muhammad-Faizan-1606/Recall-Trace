@@ -262,6 +262,13 @@ def test_full_chain_reaches_the_shipment_through_the_existing_trace(chain_ready)
     assert [(lot.lot_code, pieces) for lot, pieces in chain.garments] == [("PO-9-G1", 100)]
     assert [s.reference for s, _ in chain.shipments] == ["SH-9"]
 
+    # Following the yarn from the floor's records reaches the same shipment.
+    route = factory_trace.yarn_route(company_id, chain_ready.yarn_lot)
+    assert route.shipped == 100 and route.customers == ["Fictional buyer"]
+    (row,) = route.reached
+    assert row.shipments[0][0] == "SH-9" and row.packed == 100
+    assert row.inside == row.waiting + row.on_lines + row.sewn
+
 
 def test_trace_screens_and_permissions(chain_ready, client):
     company_id = chain_ready.company_id
@@ -284,6 +291,10 @@ def test_trace_screens_and_permissions(chain_ready, client):
     )
     assert response.status_code == 303
     assert "CUT-PO-9-L-1" in client.get(f"{base}/orders/{chain_ready.order.id}/trace").text
+    followed = client.get(f"{base}/follow?lot={chain_ready.yarn_lot.id}")
+    assert "Y1 went into 1 order" in followed.text and "data-route=" in followed.text
+    assert "100</b> cut, waiting" in followed.text
+    assert client.get(f"{base}/follow?lot={chain_ready.batch.id}").status_code == 404
 
     grant(company_id, codes=("factory.read", "factory.read_all"), role_code="auditor")
     client.post("/logout", data={"csrf_token": csrf(page)})

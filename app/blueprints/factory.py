@@ -270,7 +270,7 @@ COLUMNS = {
         ("Style", lambda r, x: label(r)),
         ("Product", lambda r, x: human(r.product_type)),
         ("Buyer", lambda r, x: x["partners"].get(r.buyer_id, "—")),
-        ("Current SAM", lambda r, x: x["sams"].get(r.id, "Not published")),
+        ("Sewing time per piece", lambda r, x: x["sams"].get(r.id, "Not published")),
     ),
     "fabric-specs": (
         ("Fabric", lambda r, x: label(r)),
@@ -1002,7 +1002,7 @@ def bulletin_publish(company_id, bulletin_id):
     except DomainError as exc:
         flash(str(exc), "danger")
     else:
-        flash("Revision published and frozen. Planning now uses this SAM.", "success")
+        flash("Revision published and frozen. Planning now uses these sewing times.", "success")
     return back_to_bulletin(company_id, bulletin_id)
 
 

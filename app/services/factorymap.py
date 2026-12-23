@@ -46,7 +46,7 @@ PROBLEM_TEXT = {
     "machine_down": ("1 machine down", "{n} machines down"),
     "relaxation_breach": ("Fabric cut too early", "Fabric cut too early on {n} orders"),
     "order_late": ("1 order will be late", "{n} orders will be late"),
-    "efficiency_low": ("{line} is slow", "{n} lines are slow"),
+    "efficiency_low": ("{line} is behind", "{n} lines are behind"),
     "line_starving": ("{line} needs bundles", "{n} lines need bundles"),
     "quality_dhu": ("Many defects on {line}", "Many defects on {n} lines"),
 }
@@ -236,10 +236,10 @@ def build(company_id, today=None):
         "knitting": "knitted",
         "dyeing": "batch" if dyeing == 1 else "batches",
         "finishing": "machine on" if stations["finishing"].running == 1 else "machines on",
-        "cutting": "pieces cut",
+        "cutting": "cut, waiting",
         "sewing": f"pieces {when}".strip(),
         "packing": "pieces to pack",
-        "shipped": "pieces shipped",
+        "shipped": "shipped this week",
     }.items():
         stations[key].unit = unit
 
@@ -310,7 +310,7 @@ def build(company_id, today=None):
             "knitting",
             "dyeing",
             f"{_f(waiting_rolls)} kg",
-            "greige rolls waiting",
+            "undyed rolls waiting",
             waiting_rolls > 0,
         ),
         Flow("dyeing", "finishing", f"{dyeing}", "batches dyeing", dyeing > 0),
@@ -329,10 +329,11 @@ def build(company_id, today=None):
 
 
 def problems(company_id):
-    """{station key: (short text, tone)}: the one thing wrong in a building, if anything is.
+    """{station key: [short text, tone, kind]}: the one thing wrong in a building, if anything is.
 
     Taken from the open alerts (conditions that are still true), so the map never says more
-    than the alert list does.
+    than the alert list does. Two counts come from the floor itself, so they match the pages
+    they lead to: lines behind plan over the whole day (Floor) and stopped machines (Machines).
     """
     rows = db.session.execute(
         select(
@@ -355,12 +356,37 @@ def problems(company_id):
     ).all()
     department_of = {d: key for key, _, departments in STATIONS for d in departments}
     places = {"order_late": "shipped", "relaxation_breach": "cutting"}
-    found = {}
+    found, urgent = {}, set()
     for kind, severity, line_id, line, department in rows:
         station = places.get(kind) or department_of.get(department)
-        if station is None or kind not in PROBLEM_TEXT:
+        if station is None or kind not in PROBLEM_TEXT or kind == "efficiency_low":
+            continue
+        if kind == "machine_down":
+            if severity == "critical":
+                urgent.add(station)
             continue
         found.setdefault((station, kind), []).append((severity, line_id, line))
+    # Every stopped machine counts, as on the Machines page, not only those with an alert.
+    for department, machine_id in db.session.execute(
+        select(WorkCenter.department, Machine.id)
+        .join(
+            WorkCenter,
+            (WorkCenter.id == Machine.work_center_id)
+            & (WorkCenter.organization_id == Machine.organization_id),
+        )
+        .where(
+            Machine.organization_id == company_id,
+            Machine.status == "maintenance",
+            Machine.archived_at.is_(None),
+        )
+    ):
+        station = department_of.get(department)
+        if station:
+            severity = "critical" if station in urgent else "warning"
+            found.setdefault((station, "machine_down"), []).append((severity, machine_id, ""))
+    behind = shopfloor.lines_behind(company_id)
+    if behind:
+        found["sewing", "efficiency_low"] = [("warning", line.id, line.name) for line in behind]
     best = {}
     for (station, kind), alerts in found.items():
         one, many = PROBLEM_TEXT[kind]
@@ -369,8 +395,8 @@ def problems(company_id):
         critical = any(a[0] == "critical" for a in alerts)
         rank = (not critical, list(PROBLEM_TEXT).index(kind))
         if station not in best or rank < best[station][0]:
-            best[station] = (rank, text, "bad" if critical else "wait")
-    return {station: (text, tone) for station, (_, text, tone) in best.items()}
+            best[station] = (rank, text, "bad" if critical else "wait", kind)
+    return {station: found for station, (_, *found) in best.items()}
 
 
 def as_json(stations, flows):
@@ -426,6 +452,23 @@ def department_machines(company_id, departments):
 # ---------- The interactive sewing floor of one site ----------
 
 MAX_BOXES = 40
+MAX_BUFFER = 20  # boxes drawn at cutting; the rest are counted
+MAX_WAITING = 1000
+
+
+def _for_these_lines(waiting, orders, targets):
+    """The cut bundles these lines can sew, a few of each order, and how many more there are.
+
+    A site sewing none of the waiting styles still sees them, so nothing looks lost.
+    """
+    styles = {target[1].id for target in targets.values() if target[1]}
+    fits = [b for b in waiting if orders[b.production_order_id].style_id in styles] or waiting
+    by_order = {}
+    for bundle in fits:
+        by_order.setdefault(bundle.production_order_id, []).append(bundle)
+    share = max(1, MAX_BUFFER // len(by_order)) if by_order else 0
+    shown = [bundle for bundles in by_order.values() for bundle in bundles[:share]]
+    return shown, len(fits) - len(shown)
 
 
 def sites_with_lines(company_id):
@@ -489,7 +532,7 @@ def floor(company_id, site_id, today=None):
         select(CutBundle)
         .where(CutBundle.organization_id == company_id, CutBundle.status == "cut")
         .order_by(CutBundle.created_at, CutBundle.bundle_number)
-        .limit(MAX_BOXES)
+        .limit(MAX_WAITING)
     ).all()
     orders = (
         {
@@ -511,6 +554,7 @@ def floor(company_id, site_id, today=None):
     )
     figures = shopfloor.floor(company_id, latest, ids) if latest and ids else {}
     targets = shopfloor.line_targets(company_id, lines) if lines else {}
+    buffer, more = _for_these_lines(buffer, orders, targets)
     badges = clients.order_badges(company_id, orders.values())
     style_codes = dict(
         db.session.execute(
@@ -562,7 +606,7 @@ def floor(company_id, site_id, today=None):
                 "good": day.good if day else 0,
                 # Pieces the plan expected for the hours recorded so far.
                 "plan": round(per_hour * minutes / 60) if per_hour and minutes else None,
-                "behind": bool(day and day.efficiency is not None and day.efficiency < planned - 5),
+                "behind": bool(day and shopfloor.is_behind(day, planned)),
                 "hours_left": round(float(waiting / per_hour), 1) if per_hour else None,
                 "efficiency": round(float(day.efficiency), 1)
                 if day and day.efficiency is not None
@@ -574,5 +618,6 @@ def floor(company_id, site_id, today=None):
     return {
         "lines": result,
         "buffer": [box(b) for b in buffer],
+        "buffer_more": more,
         "day": latest.isoformat() if latest else None,
     }

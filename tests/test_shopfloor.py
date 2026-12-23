@@ -587,6 +587,9 @@ def test_floor_headline_counts_lines_behind_plan(mill, client):
         company_id, mill.center.id, hour_values(mill.order, day=date.today().isoformat(), good=5)
     )
     assert "1 of 1 lines is behind" in client.get(f"{base}/floor").text
+    # Today's map counts the same lines by the same rule.
+    pins = client.get(f"{base}/map.json").json["problems"]
+    assert pins["sewing"]["text"] == f"{mill.center.name} is behind"
     data = client.get(f"{base}/map/floor.json?site={mill.center.site_id}").json
     row = next(entry for entry in data["lines"] if entry["id"] == str(mill.center.id))
     assert row["behind"] and row["good"] == 5

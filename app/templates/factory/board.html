@@ -83,7 +83,7 @@
 </nav>
 
 <section class="section" aria-labelledby="gantt-heading">
-  <div class="section-head"><h2 id="gantt-heading">Order timeline</h2><span class="section-note">Coral line = ex-factory date</span></div>
+  <div class="section-head"><h2 id="gantt-heading">Order timeline</h2><span class="section-note">Coral line = ship date</span></div>
   <div class="gantt-wrap">
     <div class="gantt" role="table" aria-label="Order timeline">
       <div class="gantt-head" role="row">
@@ -95,7 +95,7 @@
         <span class="gantt-label" role="cell">{{ client_mark(badge, company_id, 18) if badge else '' }}<a href="{{ url_for('planning.order', company_id=company_id, order_id=order.id) }}">{{ order.reference }}</a><small>{{ style.code if style else '' }} · {{ '{:,}'.format(order.quantity) }} pcs</small>{% if spare is not none and spare < 0 %}<span class="tag tag-bad">{{ -spare }} d late</span>{% elif order.status == 'released' %}<span class="tag tag-good">released</span>{% elif order.status == 'draft' %}<span class="tag tag-waiting">not planned</span>{% endif %}</span>
         <span class="gantt-track" role="cell">
           {% for stage, column, width, first, last in bars %}<span class="bar stage-{{ stage }} gs-{{ column }} gw-{{ width }}" title="{{ stage_names[stage] }}: {{ first.strftime('%d %b') }} – {{ last.strftime('%d %b') }}"><span class="visually-hidden">{{ stage_names[stage] }} {{ first.strftime('%d %b') }} to {{ last.strftime('%d %b') }}</span></span>{% endfor %}
-          {% if marker %}<span class="ex-factory gs-{{ marker }}" title="Ex-factory {{ order.ex_factory_on.strftime('%d %b') }}"></span>{% endif %}
+          {% if marker %}<span class="ex-factory gs-{{ marker }}" title="Ship date {{ order.ex_factory_on.strftime('%d %b') }}"></span>{% endif %}
         </span>
       </div>
       {% else %}<p class="empty p-3">No open orders.</p>{% endfor %}

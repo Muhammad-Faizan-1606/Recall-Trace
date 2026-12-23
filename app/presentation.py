@@ -184,6 +184,7 @@ PAGES = {
     "planner.attendance_grid": "Attendance & OT",
     "planner.rules_page": "Planning rules",
     "planner.critical_path": "Critical path",
+    "shopfloor.follow": "Follow a lot",
     "planner.adherence_week": "Plan vs actual",
     "planner.risk": "Delay risk",
     "planner.changeovers": "Changeovers",

@@ -425,3 +425,11 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **The Floor leads with what needs a hand.** The headline counts lines behind plan by the same rule as the line page (more than five points under planned efficiency), and each line shows how long its waiting work will last. Lines running out of work come first; the order is kept while the page is open.
 - **Dragging says where a bundle belongs, and does not forbid the rest.** Lines sewing the same style light up. The server still decides what is allowed.
 - **The numbers table is folded, not removed.** "See every line in numbers, or another day" holds it.
+
+## 23 December 2026 — Calmer screens, round 3: Machines, Trace and plain words
+
+- **Today and Floor count lines behind plan with one rule.** `shopfloor.lines_behind` compares the whole day with the plan. The alert keeps looking at the last three hours, because it is an early warning, so the map no longer shows the alert's count.
+- **Machines opens on what is stopped, longest first, with one button each.** The machine halls stay as a picture, but only machines that need someone are links. Planned service and reliability are folded under the list.
+- **"Follow a lot" draws one yarn lot travelling to its cartons in 3D.** It reads rolls, dye batches, bundle tickets, garment lots and shipments, so it answers before an investigation is opened. It counts a packed lot whole if any part of it used the yarn, as the recall trace does. The list under the picture says the same in words. The recall trace remains the record that approvals depend on.
+- **Plain words on screen, trade terms in brackets where engineers need them.** "Defects per 100 pieces" replaces DHU, "ship date" replaces ex-factory, "sewing time per piece" replaces SAM. Order imports still accept the old column names.
+- **The demo factory's figures now fit together.** Cut, sewn, packed and shipped pieces are of the same order of size, four yarn lots feed eight running orders, and one lot reaches four of them. All of it is fictional.

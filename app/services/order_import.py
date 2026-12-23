@@ -93,7 +93,7 @@ def _date(value):
             return datetime.strptime(text, pattern).date()
         except ValueError:
             continue
-    raise DomainError("Write the ex-factory date as YYYY-MM-DD or DD/MM/YYYY.")
+    raise DomainError("Write the ship date as YYYY-MM-DD or DD/MM/YYYY.")
 
 
 def read(text_value):

@@ -22,7 +22,7 @@
   <div class="{{ 'is-alert' if counts.get('error') }}"><dt>Errors</dt><dd>{{ counts.get('error', 0) }}</dd></div>
 </dl>
 <div class="table-responsive"><table class="table">
-  <thead><tr><th scope="col">Row</th><th scope="col">Reference</th><th scope="col">Style</th><th scope="col">Colour</th><th scope="col" class="num">Pieces</th><th scope="col">Ex-factory</th><th scope="col">Result</th></tr></thead>
+  <thead><tr><th scope="col">Row</th><th scope="col">Reference</th><th scope="col">Style</th><th scope="col">Colour</th><th scope="col" class="num">Pieces</th><th scope="col">Ship date</th><th scope="col">Result</th></tr></thead>
   <tbody>{% for row in rows %}
     <tr><td>{{ row.number }}</td><td>{{ row.values.reference or row.raw.get('reference', '') }}</td><td>{{ row.raw.get('style', '') }}</td><td>{{ row.values.colour or row.raw.get('colour', '') }}</td><td class="num">{{ row.values.quantity|qty if row.values.quantity else row.raw.get('quantity', '') }}</td><td>{{ row.values.ex_factory_on|day if row.values.ex_factory_on else row.raw.get('ex_factory', '') }}</td>
     <td>{% if row.kind == 'error' %}<span class="tag tag-bad">Error</span> <span class="fine-print">{{ row.problem }}</span>{% elif row.kind == 'update' %}<span class="tag tag-waiting">Existing</span> <span class="fine-print">{{ row.existing.quantity|qty }} pcs, {{ row.existing.ex_factory_on|day }} now</span>{% elif row.kind == 'skip' %}<span class="tag">Skipped</span> <span class="fine-print">{{ row.problem }}</span>{% else %}<span class="tag tag-good">New</span>{% endif %}</td></tr>

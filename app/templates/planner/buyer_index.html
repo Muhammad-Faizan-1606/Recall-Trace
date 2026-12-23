@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-head">
   <div><h1>Buyer schedules</h1>
-  <p>Each client's orders with sewing dates, planned finish and ex-factory. Print one, download it as CSV, or share a read-only link that expires and can be revoked.</p></div>
+  <p>Each client's orders with sewing dates, planned finish and ship date. Print one, download it as CSV, or share a read-only link that expires and can be revoked.</p></div>
 </div>
 <div class="table-responsive"><table class="table">
   <thead><tr><th scope="col">Client</th><th scope="col" class="num">Orders</th>{% for key in ('on_track', 'at_risk', 'late', 'unplanned', 'shipped') %}<th scope="col" class="num">{{ names[key] }}</th>{% endfor %}</tr></thead>

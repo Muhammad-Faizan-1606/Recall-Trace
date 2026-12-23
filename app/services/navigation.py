@@ -186,6 +186,9 @@ def menu(company_id):
         ),
         place(
             "trace", "Trace", "scan-search",
+            running and sees("lines") and page(
+                "Follow a lot", "scan-search", "shopfloor.follow", factory + "follow", quiet=True
+            ),
             shows("case.prepare", "trace.run", "case.approve", "case.close", "recovery.record")
             and page("Investigations", "scan-search", "recall.dashboard"),
             shows("quality.inspect", "quality.hold", "quality.release")
@@ -207,7 +210,7 @@ def menu(company_id):
                 )),
             ),
             sees("engineering") and page(
-                "Styles & SAM", "list-checks", "factory.listing",
+                "Styles and times", "list-checks", "factory.listing",
                 factory + "styles", factory + "fabric-specs", factory + "bulletins",
                 resource="styles",
             ),

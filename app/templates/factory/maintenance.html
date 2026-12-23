@@ -1,66 +1,77 @@
 {% extends 'base.html' %}
 {% from 'factory/_visuals.html' import machine_rooms with context %}
-{% block title %}Maintenance · {{ company.name }}{% endblock %}
+{% block title %}Machines · {{ company.name }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Maintenance</h1>
-    <p>Breakdowns being repaired, preventive jobs coming due, and which machines fail most. A machine with an open breakdown is out of planned capacity until its ticket is closed.</p>
+    <h1>{% if stopped %}{{ stopped|length }} machine{{ 's are' if stopped|length != 1 else ' is' }} stopped{% else %}Every machine is in service{% endif %}</h1>
+    <p>{% if stopped %}Longest stop first.{% else %}Nothing is waiting for a technician.{% endif %}</p>
   </div>
+  {% if can_record %}<div class="page-actions"><details class="report-drop"><summary class="btn {{ 'btn-outline-secondary' if stopped else 'btn-primary' }} btn-lg">Report a breakdown</summary>
+    <form class="panel" method="post" action="{{ url_for('maintenance.breakdown', company_id=company_id) }}">
+      {{ action_form.hidden_tag() }}<input type="hidden" name="after" value="list">
+      <label class="form-label" for="asset_tag">Machine number, from its label</label>
+      <input class="form-control mb-2" id="asset_tag" name="asset_tag" placeholder="KNT-SJ-07" maxlength="40" autocomplete="off" required>
+      <label class="form-label" for="description">What is wrong?</label>
+      <textarea class="form-control mb-3" id="description" name="description" rows="2" maxlength="400" required></textarea>
+      <button class="btn btn-primary w-100" type="submit">Report it</button>
+    </form>
+  </details></div>{% endif %}
 </div>
-{{ machine_rooms(rooms, company_id, maintenance_links=True, title='Machines and their repairs') }}
 
-<dl class="facts">
-  <div class="{{ 'is-alert' if open_tickets }}"><dt>Unfinished tickets</dt><dd>{{ open_tickets|length }}</dd></div>
-  <div class="{{ 'is-alert' if overdue }}"><dt>Preventive overdue</dt><dd>{{ overdue|length }}<small class="fine-print"> · {{ due|length - overdue|length }} due in 14 days</small></dd></div>
-  <div><dt>Breakdowns, {{ window }} days</dt><dd>{{ breakdowns }}<small class="fine-print"> · {{ down_hours|round|int }} h down</small></dd></div>
-  <div><dt>Mean time to repair</dt><dd>{% if mttr is not none %}{{ '%.1f'|format(mttr) }}<small class="fine-print"> h</small>{% else %}—{% endif %}</dd></div>
-</dl>
+{% if stopped %}
+<ol class="stop-list" aria-label="Stopped machines, longest stop first">
+  {% for row in stopped %}{% set m, t = row.machine, row.ticket %}{% set place = centers.get(m.work_center_id) %}
+  <li{% if t and t.status == 'open' %} class="is-waiting"{% endif %}>
+    <span class="stop-time"><strong>{{ lasting(moment - row.since) if row.since else '—' }}</strong><small>stopped</small></span>
+    <div class="stop-what"><strong>{{ t.description if t else 'No repair ticket yet' }}</strong><span><a href="{{ url_for('maintenance.machine', company_id=company_id, machine_id=m.id) }}">{{ m.asset_tag }}</a> · {{ place.name if place else '' }}{% if t %} · {{ 'technician working' if t.status == 'in_progress' else 'no technician yet' }}{% endif %}</span></div>
+    {% if t and can_record %}
+      {% if t.status == 'open' %}<form method="post" action="{{ url_for('maintenance.ticket_action', company_id=company_id, ticket_id=t.id, action='start') }}">{{ ticket_forms[t.id].hidden_tag() }}<input type="hidden" name="after" value="list"><button class="btn btn-primary" type="submit">Start repair</button></form>
+      {% else %}<details class="stop-done"><summary class="btn btn-outline-secondary">It is fixed</summary><form method="post" action="{{ url_for('maintenance.ticket_action', company_id=company_id, ticket_id=t.id, action='close') }}">{{ ticket_forms[t.id].hidden_tag() }}<input type="hidden" name="after" value="list"><label class="form-label" for="done-{{ loop.index }}">What was done?</label><input class="form-control" id="done-{{ loop.index }}" name="work_done" maxlength="400" autocomplete="off" required><button class="btn btn-primary" type="submit">Back to work</button></form></details>{% endif %}
+    {% elif t %}<a class="btn btn-outline-secondary" href="{{ url_for('maintenance.ticket', company_id=company_id, ticket_id=t.id) }}">Open</a>
+    {% else %}<a class="btn btn-outline-secondary" href="{{ url_for('maintenance.machine', company_id=company_id, machine_id=m.id) }}">Open</a>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
 
-<div class="split">
-  <div>
-    <section class="section" aria-labelledby="open-heading">
-      <div class="section-head"><h2 id="open-heading">Unfinished tickets</h2></div>
-      <div class="table-responsive"><table class="table">
-        <thead><tr><th scope="col">Ticket</th><th scope="col">Machine</th><th scope="col">Problem</th><th scope="col">Status</th><th scope="col" class="num">Waiting</th></tr></thead>
-        <tbody>{% for t in open_tickets %}{% set m = machines.get(t.machine_id) %}
-          <tr data-href="{{ url_for('maintenance.ticket', company_id=company_id, ticket_id=t.id) }}">
-            <td><a href="{{ url_for('maintenance.ticket', company_id=company_id, ticket_id=t.id) }}">{{ t.number }}</a><div class="fine-print">{{ t.kind }}</div></td>
-            <td>{{ m.asset_tag if m else '—' }}<div class="fine-print">{{ centers.get(m.work_center_id, '') if m else '' }}</div></td>
-            <td>{{ t.description|truncate(70) }}</td>
-            <td>{{ t.status|tag }}</td>
-            <td class="num">{{ '%.1f'|format(hours(moment - t.reported_at)) }} h</td>
-          </tr>
-        {% else %}<tr><td colspan="5" class="empty">Nothing waiting for a technician.</td></tr>{% endfor %}</tbody>
-      </table></div>
-    </section>
+{{ machine_rooms(rooms, company_id, maintenance_links=True, title='The machine halls, live') }}
 
+<details class="quiet-details"{% if chosen %} open{% endif %}>
+<summary>Planned service: {{ overdue|length }} overdue, {{ due|length - overdue|length }} due in 14 days</summary>
+{% if waiting %}<p>Planned but not started: {% for t in waiting %}{% set m = machines.get(t.machine_id) %}<a href="{{ url_for('maintenance.ticket', company_id=company_id, ticket_id=t.id) }}">{{ m.asset_tag if m else t.number }}</a>{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
     <section class="section" aria-labelledby="due-heading">
-      <div class="section-head"><h2 id="due-heading">Preventive jobs due</h2><span class="section-note">Overdue and the next 14 days, by plan</span></div>
+      <h2 class="visually-hidden" id="due-heading">Planned service</h2>
       <div class="table-responsive"><table class="table">
-        <thead><tr><th scope="col">Plan</th><th scope="col" class="num">Overdue</th><th scope="col" class="num">Due in 14 days</th><th scope="col"><span class="visually-hidden">Show</span></th></tr></thead>
-        <tbody>{% for plan, late, soon, first in plan_summary %}<tr{% if chosen == plan.id|string %} class="is-current-row"{% endif %}><td>{{ plan.name }}<div class="fine-print">every {{ plan.interval_days }} days · {{ plan.duration_minutes }} min</div></td><td class="num">{% if late %}<span class="tag tag-bad">{{ late }}</span>{% else %}0{% endif %}</td><td class="num">{{ soon }}</td><td class="text-end"><a href="{{ url_for('maintenance.overview', company_id=company_id, plan=plan.id) }}#due-list">Show machines</a></td></tr>{% else %}<tr><td colspan="4" class="empty">No preventive work due in the next 14 days.</td></tr>{% endfor %}</tbody>
+        <thead><tr><th scope="col">Service</th><th scope="col" class="num">Overdue</th><th scope="col" class="num">Due in 14 days</th><th scope="col"><span class="visually-hidden">Show</span></th></tr></thead>
+        <tbody>{% for plan, late, soon, first in plan_summary %}<tr{% if chosen == plan.id|string %} class="is-current-row"{% endif %}><td>{{ plan.name }}<div class="fine-print">every {{ plan.interval_days }} days · {{ plan.duration_minutes }} min</div></td><td class="num">{% if late %}<span class="tag tag-bad">{{ late }}</span>{% else %}0{% endif %}</td><td class="num">{{ soon }}</td><td class="text-end"><a href="{{ url_for('maintenance.overview', company_id=company_id, plan=plan.id) }}#due-list">Show machines</a></td></tr>{% else %}<tr><td colspan="4" class="empty">No service due in the next 14 days.</td></tr>{% endfor %}</tbody>
       </table></div>
-      <h3 class="h6 mt-3" id="due-list">{% if chosen %}Machines for the chosen plan · <a href="{{ url_for('maintenance.overview', company_id=company_id) }}#due-list">show all overdue</a>{% else %}Overdue machines{% endif %}</h3>
+      <h3 class="h6 mt-3" id="due-list">{% if chosen %}Machines for the chosen plan · <a href="{{ url_for('maintenance.overview', company_id=company_id) }}#due-list">show all overdue</a>{% else %}Machines past their service date{% endif %}</h3>
       <div class="table-responsive"><table class="table">
-        <thead><tr><th scope="col">Machine</th><th scope="col">Plan</th><th scope="col">Last done</th><th scope="col">Due</th>{% if can_record %}<th scope="col"><span class="visually-hidden">Action</span></th>{% endif %}</tr></thead>
+        <thead><tr><th scope="col">Machine</th><th scope="col">Service</th><th scope="col">Last done</th><th scope="col">Due</th>{% if can_record %}<th scope="col"><span class="visually-hidden">Action</span></th>{% endif %}</tr></thead>
         <tbody>{% for d in shown[:60] %}{% set left = d.days_left(today) %}
           <tr>
             <td><a href="{{ url_for('maintenance.machine', company_id=company_id, machine_id=d.machine.id) }}">{{ d.machine.asset_tag }}</a><div class="fine-print">{{ classes.get(d.machine.machine_class_id, '') }}</div></td>
             <td>{{ d.plan.name }}<div class="fine-print">every {{ d.plan.interval_days }} days · {{ d.plan.duration_minutes }} min</div></td>
             <td>{{ d.last_done|day if d.last_done else 'Never' }}</td>
             <td>{% if left < 0 %}<span class="tag tag-bad">{{ -left }} day{{ 's' if left != -1 }} overdue</span>{% elif left == 0 %}<span class="tag tag-waiting">today</span>{% else %}{{ d.due_on|day }}<div class="fine-print">in {{ left }} day{{ 's' if left != 1 }}</div>{% endif %}</td>
-            {% if can_record %}<td class="text-end">{% if d.open_ticket %}<a href="{{ url_for('maintenance.ticket', company_id=company_id, ticket_id=d.open_ticket.id) }}">{{ d.open_ticket.number }}</a>{% else %}<form class="m-0" method="post" action="{{ url_for('maintenance.plan_job', company_id=company_id) }}">{{ action_form.hidden_tag() }}<input type="hidden" name="plan_id" value="{{ d.plan.id }}"><input type="hidden" name="machine_id" value="{{ d.machine.id }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Open job</button></form>{% endif %}</td>{% endif %}
+            {% if can_record %}<td class="text-end">{% if d.open_ticket %}<a href="{{ url_for('maintenance.ticket', company_id=company_id, ticket_id=d.open_ticket.id) }}">{{ d.open_ticket.number }}</a>{% else %}<form class="m-0" method="post" action="{{ url_for('maintenance.plan_job', company_id=company_id) }}">{{ action_form.hidden_tag() }}<input type="hidden" name="plan_id" value="{{ d.plan.id }}"><input type="hidden" name="machine_id" value="{{ d.machine.id }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Plan this service</button></form>{% endif %}</td>{% endif %}
           </tr>
-        {% else %}<tr><td colspan="5" class="empty">{% if chosen %}Nothing due for this plan.{% else %}No preventive job is overdue.{% endif %}</td></tr>{% endfor %}</tbody>
+        {% else %}<tr><td colspan="5" class="empty">{% if chosen %}Nothing due for this plan.{% else %}No service is overdue.{% endif %}</td></tr>{% endfor %}</tbody>
       </table></div>
       {% if shown|length > 60 %}<p class="fine-print">Showing the first 60 of {{ shown|length }}.</p>{% endif %}
     </section>
 
+<p><a href="{{ url_for('factory.listing', company_id=company_id, resource='maintenance-plans') }}">Change how often each kind of machine is serviced</a></p>
+</details>
+
+<details class="quiet-details">
+<summary>Machines that fail most: {{ breakdowns }} breakdowns in {{ window }} days</summary>
+<p>Together they were stopped for {{ down_hours|round|int }} hours.{% if mttr is not none %} A repair took {{ '%.1f'|format(mttr) }} hours on average.{% endif %}</p>
     <section class="section" aria-labelledby="rel-heading">
-      <div class="section-head"><h2 id="rel-heading">Machines that fail most</h2><span class="section-note">Last {{ window }} days</span></div>
+      <h2 class="visually-hidden" id="rel-heading">Machines that fail most</h2>
       <div class="table-responsive"><table class="table">
-        <thead><tr><th scope="col">Machine</th><th scope="col" class="num">Breakdowns</th><th scope="col" class="num">MTBF</th><th scope="col" class="num">MTTR</th><th scope="col" class="num">Response</th></tr></thead>
+        <thead><tr><th scope="col">Machine</th><th scope="col" class="num">Breakdowns</th><th scope="col" class="num">Runs between breakdowns</th><th scope="col" class="num">Time to repair</th><th scope="col" class="num">Wait for a technician</th></tr></thead>
         <tbody>{% for r in worst %}
           <tr data-href="{{ url_for('maintenance.machine', company_id=company_id, machine_id=r.machine.id) }}">
             <td><a href="{{ url_for('maintenance.machine', company_id=company_id, machine_id=r.machine.id) }}">{{ r.machine.asset_tag }}</a><div class="fine-print">{{ classes.get(r.machine.machine_class_id, '') }}</div></td>
@@ -71,30 +82,7 @@
           </tr>
         {% else %}<tr><td colspan="5" class="empty">No breakdowns recorded in the last {{ window }} days.</td></tr>{% endfor %}</tbody>
       </table></div>
-      <p class="fine-print">MTBF = hours in service ÷ breakdowns. MTTR = average hours from report to repair. Response = time from report until work started.</p>
+      <p class="fine-print">All three are averages over the last {{ window }} days: running time between two breakdowns (MTBF), report to repair (MTTR), and report to work starting.</p>
     </section>
-  </div>
-
-  <aside class="rail" aria-label="Breakdowns and plans">
-    {% if can_record %}
-    <section class="panel next-step floor-entry" aria-labelledby="report-title">
-      <h2 id="report-title">Report a breakdown</h2>
-      <form method="post" action="{{ url_for('maintenance.breakdown', company_id=company_id) }}">
-        {{ action_form.hidden_tag() }}
-        <label class="form-label" for="asset_tag">Machine asset tag</label>
-        <input class="form-control mb-2" id="asset_tag" name="asset_tag" placeholder="KNT-SJ-07" maxlength="40" autocomplete="off" required>
-        <label class="form-label" for="description">What is wrong</label>
-        <textarea class="form-control mb-3" id="description" name="description" rows="3" maxlength="400" required></textarea>
-        <button class="btn btn-primary w-100" type="submit">Report breakdown</button>
-      </form>
-      <p class="fine-print mt-2 mb-0">The machine goes into maintenance at once, so planning stops counting its capacity.</p>
-    </section>
-    {% endif %}
-    <section class="panel" aria-labelledby="plans-title">
-      <h2 id="plans-title" class="mb-2">Plans</h2>
-      <p class="mb-2">Preventive work is scheduled from maintenance plans per machine class.</p>
-      <a href="{{ url_for('factory.listing', company_id=company_id, resource='maintenance-plans') }}">Maintenance plans</a>
-    </section>
-  </aside>
-</div>
+</details>
 {% endblock %}

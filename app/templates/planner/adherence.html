@@ -47,7 +47,7 @@
 <section class="section" aria-labelledby="hist-heading">
   <div class="section-head"><h2 id="hist-heading">Last eight weeks</h2></div>
   <div class="table-responsive"><table class="table">
-    <thead><tr><th scope="col">Week</th><th scope="col" class="num">Lines with output</th><th scope="col" class="num">Adherence</th></tr></thead>
+    <thead><tr><th scope="col">Week</th><th scope="col" class="num">Lines with output</th><th scope="col" class="num">Plan kept</th></tr></thead>
     <tbody>{% for week_monday, percent, counted in history %}<tr><td><a href="{{ url_for('planner.adherence_week', company_id=company_id, week=week_monday.isoformat()) }}">{{ week_monday|day }}</a></td><td class="num">{{ counted }}</td><td class="num">{{ '%.0f%%'|format(percent) if percent is not none else '—' }}</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>

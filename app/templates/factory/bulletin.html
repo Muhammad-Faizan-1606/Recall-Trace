@@ -23,7 +23,7 @@
 <div class="split rail-first">
   <div>
     <section class="section" aria-labelledby="ops-heading">
-      <div class="section-head"><h2 id="ops-heading">Operations</h2><span class="section-note">SAM = basic minutes × (1 + allowance)</span></div>
+      <div class="section-head"><h2 id="ops-heading">Operations</h2><span class="section-note">Sewing time (SAM) = basic minutes × (1 + allowance)</span></div>
       <div class="table-responsive"><table class="table">
         <thead><tr><th scope="col" class="num">Seq</th><th scope="col">Operation</th><th scope="col">Machine</th><th scope="col" class="num">Basic min</th><th scope="col" class="num">Allowance</th><th scope="col" class="num">SAM</th>{% if draft and can_manage %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}</tr></thead>
         <tbody>{% for operation, machine_class in rows %}
@@ -64,7 +64,7 @@
     <section class="panel" aria-labelledby="preview-title">
       <h2 id="preview-title" class="mb-2">Line preview</h2>
       <dl class="kv mb-3">
-        <dt>Garment SAM</dt><dd>{{ summary.sam|two }} min</dd>
+        <dt>Sewing time per piece (SAM)</dt><dd>{{ summary.sam|two }} min</dd>
         <dt>Target per shift</dt><dd>{{ target|cap }} pcs</dd>
         <dt>Per hour</dt><dd>{{ (target / inputs.minutes * 60)|cap if inputs.minutes else '—' }} pcs</dd>
         <dt>Pitch time</dt><dd>{{ pitch|two }} min</dd>

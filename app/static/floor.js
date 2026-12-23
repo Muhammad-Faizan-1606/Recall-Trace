@@ -58,6 +58,7 @@
     pile.textContent = "";
     if (!data.buffer.length) pile.appendChild(text("p", "Nothing waiting at cutting.", "fine-print"));
     data.buffer.forEach(function (b) { pile.appendChild(boxNode(b, "buffer")); });
+    if (data.buffer_more) pile.appendChild(text("p", "and " + data.buffer_more + " more bundles", "fine-print pile-more"));
     linesNode.textContent = "";
     // Lines about to run out of work come first. The order is set when a site opens and then
     // kept, so a line never jumps away under someone's finger.

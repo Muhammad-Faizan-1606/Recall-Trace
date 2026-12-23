@@ -94,12 +94,12 @@ def steps(company_id):
             "Clients",
         ),
         Step(
-            "Styles and SAM",
+            "Styles and sewing times",
             "Add styles with their fabric and publish an operation bulletin (or import one).",
             styles,
             "styles ready to order",
             url_for("factory.listing", company_id=company_id, resource="styles"),
-            "Styles & SAM",
+            "Styles and times",
         ),
         Step(
             "Production orders",
@@ -127,7 +127,7 @@ def steps(company_id):
         ),
         Step(
             "Lock the week",
-            "Lock this week's sewing plan as the baseline that adherence is measured against.",
+            "Lock this week's sewing plan as what the real output is compared with.",
             _count(PlanBaseline, company_id),
             "baselines",
             url_for("planner.adherence_week", company_id=company_id),
@@ -135,7 +135,7 @@ def steps(company_id):
         ),
         Step(
             "Record output",
-            "Supervisors record hourly output on the shop floor; risk and adherence follow.",
+            "Supervisors record hourly output on the shop floor; delay risk and plan against actual follow.",
             _count(OutputLog, company_id),
             "hourly entries",
             url_for("shopfloor.floor", company_id=company_id),
