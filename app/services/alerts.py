@@ -566,6 +566,13 @@ def resolve(company_id, alert_id, version, note):
     return _transaction(action)
 
 
+# What a job without a line of its own is asked to look at.
+ABOUT = {
+    "machines": ("machine_down", "maintenance_overdue"),
+    "quality": ("quality_dhu", "relaxation_breach"),
+}
+
+
 def open_counts(company_id):
     """{severity: unresolved count} for the navigation badge and dashboard."""
     return dict(

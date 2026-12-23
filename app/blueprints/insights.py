@@ -78,6 +78,11 @@ def listing(company_id):
     if request.args.get("line"):  # one line's alerts, from the home page of who works there
         line = scoped(WorkCenter, company_id, request.args["line"])
         query = query.where(FactoryAlert.work_center_id == line.id)
+    about = request.args.get("about")
+    if about:
+        if about not in alerts.ABOUT:
+            abort(404)
+        query = query.where(FactoryAlert.kind.in_(alerts.ABOUT[about]))
     if show == "open":
         rows = db.session.scalars(query.where(FactoryAlert.status != "resolved")).all()
         rows.sort(
@@ -103,6 +108,7 @@ def listing(company_id):
         "factory/alerts.html",
         rows=rows,
         line=line,
+        about=about,
         show=show,
         counts=alerts.open_counts(company_id),
         lines=names(company_id, WorkCenter, [a.work_center_id for a in rows], "code"),

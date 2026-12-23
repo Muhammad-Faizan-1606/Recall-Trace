@@ -13,7 +13,7 @@ from app.extensions import db, limiter
 from app.models import Membership, MembershipRole, Organization, Role, User
 from app.models.factory import FactoryAlert
 from app.policies import allowed, membership_for, require
-from app.services import access, jobroles, navigation, value
+from app.services import access, alerts, jobroles, navigation, value
 from app.services.business import DomainError
 
 bp = Blueprint("home", __name__, url_prefix="/companies/<uuid:company_id>")
@@ -196,19 +196,26 @@ def index(company_id):
         if set(need) & codes
     ]
     line = record.last_line(company_id) if "factory.record" in codes else None
-    alerts = 0
-    # Someone who records at a line sees that line's problems, not the whole factory's.
+    count, about = 0, None
+    # Everyone sees the problems their own job can fix: their line, machines, or quality.
     if "factory.read" in codes and (line or "factory.record" not in codes):
         query = select(func.count(FactoryAlert.id)).where(
             FactoryAlert.organization_id == company_id, FactoryAlert.status != "resolved"
         )
         if line:
             query = query.where(FactoryAlert.work_center_id == line.id)
-        alerts = db.session.scalar(query)
+        elif "factory.maintain" in codes and "quality.inspect" not in codes:
+            about = "machines"
+        elif "quality.inspect" in codes and "factory.maintain" not in codes:
+            about = "quality"
+        if about:
+            query = query.where(FactoryAlert.kind.in_(alerts.ABOUT[about]))
+        count = db.session.scalar(query)
     return render_template(
         "home.html",
         tiles=tiles,
-        alerts=alerts,
+        alerts=count,
+        about=about,
         line=line,
         records="factory.record" in codes,
         roles=[jobroles.ROLE_INFO[preview][0]] if preview else role_names(company_id, member.id),

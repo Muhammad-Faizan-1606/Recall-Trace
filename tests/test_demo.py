@@ -11,7 +11,7 @@ from test_shopfloor import floor, hour_values, mill  # noqa: F401
 
 from app.extensions import db
 from app.models import Membership, Organization, Permission, Role, RolePermission, User
-from app.models.factory import OutputLog, PlanBaseline, WorkCenter
+from app.models.factory import FactoryAlert, OutputLog, PlanBaseline, WorkCenter
 from app.services import demo, factory_demo, jobroles
 
 PASSWORD = "a-long-demo-password"
@@ -118,14 +118,29 @@ def test_people_and_starting_over(mill, client):  # noqa: F811
     assert landed.headers["Location"].endswith(f"/companies/{fresh.id}/home")
     home = client.get(landed.headers["Location"]).text
     assert "Hello, Imran" in home and "Choose your line" in home and "home-alerts" not in home
+    # A sewing line that has a problem now; which lines do depends on the time of day.
     center = db.session.scalar(
-        select(WorkCenter).where(
-            WorkCenter.organization_id == fresh.id, WorkCenter.code == "PARK-L04"
+        select(WorkCenter)
+        .join(FactoryAlert, FactoryAlert.work_center_id == WorkCenter.id)
+        .where(
+            WorkCenter.organization_id == fresh.id,
+            WorkCenter.department == "sewing",
+            FactoryAlert.status != "resolved",
         )
+        .limit(1)
     )
     client.get(f"/companies/{fresh.id}/factory/record/{center.id}")
     home = client.get(f"/companies/{fresh.id}/home").text
     assert center.name in home and re.search(r"problems? on your line", home)
+    client.post("/logout", data={"csrf_token": csrf(client.get(f"/companies/{fresh.id}/home"))})
+    # The technician is shown machines only, on the home page and behind its link.
+    sign_in(client, "bilal@lahoreknit.test")
+    home = client.get(f"/companies/{fresh.id}/home").text
+    assert re.search(r"</strong> machine problems?<", home)
+    page = client.get(f"/companies/{fresh.id}/factory/alerts?about=machines")
+    assert "Alerts about machines" in page.text and "machine down" in page.text
+    assert "order late" not in page.text
+    assert client.get(f"/companies/{fresh.id}/factory/alerts?about=other").status_code == 404
     # Nobody in the story can manage access or start the demo over.
     assert client.get(f"/companies/{fresh.id}/demo").status_code == 403
     people = {u.id for u in demo.people_accounts().values()}

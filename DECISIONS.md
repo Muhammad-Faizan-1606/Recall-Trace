@@ -441,3 +441,11 @@ Owner request: smoother motion and flow, Poppins and Montserrat as the only font
 - **Names a factory typed itself are shown as typed:** sites, orders and its own stop reasons. A reason takes its category's Urdu word only when no other reason would then read the same.
 - **Number pads read left to right in both languages,** like a phone's own keypad.
 - **The Urdu still needs a check** by someone who reads it on a factory floor.
+
+## 23 December 2026 — A demo the audience takes part in
+
+- **Today updates by itself.** While the owner's page is open it asks `pulse.json` every four seconds for what was last recorded. An hour recorded on a phone shows within seconds, with what it adds to the estimated loss. Asking keeps the page's figures honest: nothing is animated that was not recorded.
+- **Signing in goes straight to the person's own company** when they have only one. The address asked for in the link is still never trusted.
+- **Everyone's home shows the problems their own job can fix:** their line, machines, or quality. The full list stays one tap away.
+- **The demo factory has five people with their own sign-ins.** The addresses end in `.test`, which can never receive mail. The presenter picks one password on "Run the demo"; none is stored in the code. None of the five can manage access.
+- **Starting the demo over builds a new factory and swaps it in.** Records are append-only, so nothing is erased. The new factory is dated today and built in many short steps, because one request on the host may last 60 seconds. The old one is archived. All of this works only in the fictional company, for its administrators.
