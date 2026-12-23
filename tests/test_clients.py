@@ -274,7 +274,7 @@ def test_section_panels_show_recorded_data(mill, client):  # noqa: F811
         ("/orders", "Where every open order is today"),
         ("", "How full each department is"),
         ("/machines", "Every machine, live"),
-        ("/maintenance", "Machines and their repairs"),
+        ("/maintenance", "The machine halls, live"),
         ("/lines", "Every line"),
         ("/bundles", "Bundles moving through the floor"),
         ("/dye-batches", "Dye house"),

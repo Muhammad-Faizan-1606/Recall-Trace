@@ -60,7 +60,7 @@ def test_c10_deduplicates_recorded_lots_and_shipments_and_separates_skus(app, re
     login(client)
     response = client.get(f"/companies/{company_id}/cases/traces/{run_id}")
     assert response.status_code == 200
-    assert b"<svg" in response.data and b"Accessible evidence table" in response.data
+    assert b"<svg" in response.data and b"The same in a table" in response.data
     assert b"C10-LAMP-01" in response.data
 
 
